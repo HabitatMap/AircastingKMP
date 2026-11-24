@@ -49,6 +49,8 @@ actual fun ExploreMap(
   onCameraIdle: (MapViewport) -> Unit,
   onStationClick: (uuid: String) -> Unit,
   modifier: Modifier,
+  startZoom: Float,
+  flyToZoom: Float?,
 ) {
   // Pinned at first composition: later idles update state.camera, but must not move this map.
   val restored = remember { initialCamera }
@@ -79,12 +81,15 @@ actual fun ExploreMap(
   }
   LaunchedEffect(startCentre) {
     if (restored != null) return@LaunchedEffect // re-created map: stay where the user left it
-    startCentre?.let { camera.move(CameraUpdateFactory.newLatLngZoom(it.toLatLng(), USER_ZOOM)) }
+    startCentre?.let { camera.move(CameraUpdateFactory.newLatLngZoom(it.toLatLng(), startZoom)) }
   }
   val currentOnFlownTo by rememberUpdatedState(onFlownTo)
   LaunchedEffect(flyTo) {
     flyTo?.let {
-      camera.move(CameraUpdateFactory.newLatLngZoom(it.toLatLng(), USER_ZOOM))
+      // newLatLng only re-centres: the zoom stays where the user left it.
+      val update = flyToZoom?.let { zoom -> CameraUpdateFactory.newLatLngZoom(it.toLatLng(), zoom) }
+        ?: CameraUpdateFactory.newLatLng(it.toLatLng())
+      camera.move(update)
       currentOnFlownTo()
     }
   }
@@ -146,4 +151,3 @@ private fun GeoLocation.toLatLng() = LatLng(latitude, longitude)
 private val CENTER = androidx.compose.ui.geometry.Offset(0.5f, 0.5f)
 private val START = GeoLocation(39.8, -98.6) // contiguous US
 private const val START_ZOOM = 3f
-private const val USER_ZOOM = 10f

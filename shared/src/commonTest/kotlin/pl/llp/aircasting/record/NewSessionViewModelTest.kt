@@ -521,7 +521,7 @@ class NewSessionViewModelTest {
     assertEquals(NewSessionStep.Details, vm.state.value.step) // the pin step is skipped
     vm.next()
     assertEquals(NewSessionStep.Confirm, vm.state.value.step)
-    assertEquals(NewSessionStep.Details, vm.state.value.form.steps.first()) // so Back on Details leaves
+    assertEquals(NewSessionStep.Details, vm.state.value.form.steps(vm.state.value.bluetoothOff).first()) // so Back on Details leaves
   }
 
   private val rooftop = GeoLocation(latitude = 50.06, longitude = 19.94)

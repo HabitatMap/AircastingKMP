@@ -52,7 +52,7 @@ fun NewSessionDestination(onExit: () -> Unit, onStarted: () -> Unit, onRequestLo
   LaunchedEffect(startState) { if (startState == StartState.Started) onStarted() }
   val sessionRegistered by recorder.sessionRegistered.collectAsStateWithLifecycle()
   LaunchedEffect(sessionRegistered) { if (sessionRegistered) vm.lockToWifi() }
-  val back: () -> Unit = { if (state.step == state.form.steps.first()) onExit() else vm.back() }
+  val back: () -> Unit = { if (state.step == state.form.steps(state.bluetoothOff).first()) onExit() else vm.back() }
 
   when (state.step) {
     NewSessionStep.Method -> RecordMethodScreen(

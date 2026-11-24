@@ -66,12 +66,12 @@ val NewSessionForm.usesAirBeam: Boolean
 /** The steps this form walks: the phone mic needs no device, only an outdoor fixed session needs a pin. */
 fun NewSessionForm.steps(bluetoothOff: Boolean): List<NewSessionStep> =
   if (wifiOnly) listOf(NewSessionStep.Details, NewSessionStep.Confirm)
-else {
-  NewSessionStep.entries.filter { step ->
-    when (step) {
-      NewSessionStep.Bluetooth -> usesAirBeam && bluetoothOff
-      NewSessionStep.PowerOn, NewSessionStep.Device, NewSessionStep.Connect -> method != RecordingMethod.PhoneMicrophone
-      NewSessionStep.Location -> method == RecordingMethod.AirBeamFixed && !indoor
+  else {
+    NewSessionStep.entries.filter { step ->
+      when (step) {
+        NewSessionStep.Bluetooth -> usesAirBeam && bluetoothOff
+        NewSessionStep.PowerOn, NewSessionStep.Device, NewSessionStep.Connect -> method != RecordingMethod.PhoneMicrophone
+        NewSessionStep.Location -> method == RecordingMethod.AirBeamFixed && !indoor
       else -> true
     }
   }

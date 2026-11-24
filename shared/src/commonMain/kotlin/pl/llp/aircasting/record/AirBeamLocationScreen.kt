@@ -35,6 +35,9 @@ import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 
+/** Production's opening zoom for the pin (legacy ChooseLocationViewMvcImpl.DEFAULT_ZOOM). */
+private const val PIN_ZOOM = 13f
+
 /** "Where's your AirBeam?": pan the map under a fixed pin; the pin is wherever the map settles. */
 @Composable
 fun AirBeamLocationScreen(
@@ -78,6 +81,8 @@ fun AirBeamLocationScreen(
           onCameraIdle = { onPinMoved(it.centre) },
           onStationClick = {}, // no markers here
           modifier = Modifier.fillMaxSize(),
+          startZoom = PIN_ZOOM,
+          flyToZoom = null, // a picked place moves the pin, never the zoom (legacy updateMapCamera)
         )
         Icon(
           painterResource(Res.drawable.ic_location_on),

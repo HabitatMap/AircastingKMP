@@ -71,6 +71,13 @@ fun PowerOnScreen(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
       )
+      Spacer(Modifier.height(16.dp))
+      Text(
+        strings.powerOnAirBeam2Hint,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+      )
     }
   }
 }

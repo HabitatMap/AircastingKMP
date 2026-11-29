@@ -61,6 +61,8 @@ actual fun ExploreMap(
   onCameraIdle: (MapViewport) -> Unit,
   onStationClick: (uuid: String) -> Unit,
   modifier: Modifier,
+  startZoom: Float,
+  flyToZoom: Float?,
 ) {
   val currentOnCameraIdle by rememberUpdatedState(onCameraIdle)
   val currentOnStationClick by rememberUpdatedState(onStationClick)
@@ -99,9 +101,9 @@ actual fun ExploreMap(
     update = { map ->
       delegate.style(map, style)
       delegate.show(map, styled)
-      if (restored == null) delegate.centre(map, startCentre) // re-created map: stay where the user left it
+      if (restored == null) delegate.centre(map, startCentre, startZoom) // re-created map: stay where the user left it
       flyTo?.let {
-        map.setCamera(GMSCameraPosition.cameraWithLatitude(it.latitude, it.longitude, USER_ZOOM))
+        map.setCamera(GMSCameraPosition.cameraWithLatitude(it.latitude, it.longitude, flyToZoom ?: map.camera.zoom))
         onFlownTo()
       }
     },
@@ -174,10 +176,10 @@ private class ExploreMapDelegate(
     }
   }
 
-  fun centre(map: GMSMapView, centre: GeoLocation?) {
+  fun centre(map: GMSMapView, centre: GeoLocation?, zoom: Float) {
     if (centre == null || centre == centredOn) return
     centredOn = centre
-    map.setCamera(GMSCameraPosition.cameraWithLatitude(centre.latitude, centre.longitude, USER_ZOOM))
+    map.setCamera(GMSCameraPosition.cameraWithLatitude(centre.latitude, centre.longitude, zoom))
   }
 }
 
@@ -270,6 +272,5 @@ private val LABEL_COLOUR = UIColor(red = 0x00 / 255.0, green = 0x40 / 255.0, blu
 // Same camera numbers as ExploreMap.android.kt — both platforms now speak Google zoom levels.
 private val START = GeoLocation(39.8, -98.6) // contiguous US
 private const val START_ZOOM = 3f
-private const val USER_ZOOM = 10f
 
 private fun Color.toUIColor() = UIColor(red = red.toDouble(), green = green.toDouble(), blue = blue.toDouble(), alpha = alpha.toDouble())

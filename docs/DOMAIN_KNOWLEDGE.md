@@ -193,7 +193,11 @@ Paths below are under legacy `app/src/main/java/pl/llp/aircasting/`.
   New York without one (`NewSessionViewModel.setIndoor`). A pin already moved is kept.
 - The pin is drawn at the map's centre. Each time the camera settles, the pin becomes the
   camera target the map SDK reports (`MapViewport.centre`), which is what legacy read on Continue.
-- The map opens at zoom 10, not 13, because it reuses the shared `ExploreMap`.
+- The map opens at zoom 13, as in production (`DEFAULT_ZOOM`). It is the shared `ExploreMap`,
+  given `startZoom = 13` (`AirBeamLocationScreen.PIN_ZOOM`).
+- Picking a search suggestion, or tapping "my location", only re-centres the map and keeps the
+  user's zoom. Legacy `updateMapCamera` without a zoom reuses `cameraPosition.zoom`. In the rewrite
+  this is `flyToZoom = null`. Explore keeps zooming to 10 on a fly-to.
 
 **Streaming method.** (`FixedSessionDetailsViewMvcImpl:68-97`)
 - AirBeam2 and AirBeam3 get a WiFi/Cellular toggle, with WiFi as the default.

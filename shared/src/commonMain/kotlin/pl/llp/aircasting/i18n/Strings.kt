@@ -397,7 +397,6 @@ interface Strings {
   val startFailedNotConnected: String
   val startFailedGeneric: String
   val startFailedMicBusy: String
-  val wifiNearbyHeader: String
   val wifiPermissionHint: String
   val wifiSearching: String
 
@@ -450,4 +449,8 @@ interface Strings {
   val networkHeader: String
   val networkWifi: String
   val networkCellular: String
+  val wifiLocationOffHint: String
+  val wifiTurnOnLocation: String
+  val wifiRetryHint: String
+  val powerOnAirBeam2Hint: String
 }

@@ -452,4 +452,5 @@ interface Strings {
   val wifiLocationOffHint: String
   val wifiTurnOnLocation: String
   val wifiRetryHint: String
+  val powerOnAirBeam2Hint: String
 }

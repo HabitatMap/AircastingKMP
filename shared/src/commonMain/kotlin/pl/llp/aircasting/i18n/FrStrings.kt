@@ -466,4 +466,5 @@ object FrStrings : Strings {
   override val wifiLocationOffHint = "Activez la localisation pour lister les réseaux Wi-Fi autour de vous."
   override val wifiTurnOnLocation = "Activer la localisation"
   override val wifiRetryHint = "Cette session existe déjà sur AirCasting : seuls ses identifiants Wi-Fi peuvent encore changer. Vérifiez le mot de passe et réessayez."
+  override val powerOnAirBeam2Hint = "Si vous utilisez AirBeam2, attendez que l'indicateur de connexion passe du rouge au vert avant de continuer."
 }

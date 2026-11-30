@@ -42,6 +42,32 @@ Phone Microphone — a MOBILE session with device_id = "Builtin" (legacy Microph
    with a level dot; chevron expands the chart.
 5. Footer: **Finish recording** · **See details**.
 
+## Card ⋯ menu (*added 2026-11-30*)
+
+Figma draws the ⋯ on every Active card (`461:2780`) but no sheet behind it, so it opens an **Actions**
+sheet styled like My Data's (`1014:31165`, shared `ActionGroup` / `ActionRow` in `ui/components/ActionList.kt`).
+Rows, in this order (*decided 2026-11-30* with the developer):
+
+| Row | Mobile · Phone mic | Fixed | Status |
+|-----|--------------------|-------|--------|
+| Add to favorites | ✓ | ✓ | stub |
+| Set notification › | ✓ | ✓ | stub — legacy `CreateThresholdAlertBottomSheet` (fixed only there) |
+| Add note | ✓ | — | built — the details screen's note sheet, over the tab |
+| Share a session | — | ✓ | built — platform share sheet, as My Data's |
+| Export to CSV › | ✓ | ✓ | stub |
+
+Stubs are shown and inert, like "Finish & sync now". The split of Add notes / Share follows legacy:
+`MobileActiveSessionActionsBottomSheet` offers Add note, `FixedSessionActionsBottomSheet` offers Share.
+**Add note** (mobile, phone mic): closes the Actions sheet and opens the details screen's `NoteEditorSheet`
+in its place (legacy opens `AddNoteBottomSheet` from the dashboard the same way). `ActiveViewModel.addingNote`
+holds the uuid; `TabContent.AddNoteSheet` gets a `SessionNotesViewModel` keyed by it. A fixed uuid is ignored:
+notes exist only on mobile sessions.
+**Share** (fixed): `sessions.share_url` from the list sync (`ActiveFixedSession.shareUrl`) +
+`?sensor_name=<selected chip>` — same link as My Data (`sessionShareLink`, see `MY_DATA_SCREEN.md` → Share).
+No link from the server → the row is disabled with "Available once the session is uploaded".
+State: `ActiveViewModel.actions` (uuid resolved to the card on each emission — a session that leaves the tab
+closes its sheet).
+
 ## Mobile card states
 
 | State | When | Body | Footer |

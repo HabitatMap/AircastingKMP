@@ -36,11 +36,12 @@ class MobileSessionUpload(
     val session = sessions.find(sessionUuid) ?: return
     val local = streams.findBySession(sessionUuid)
     if (local.any { it.sensorTypeId == null }) {
-      val assigned = createOrReadBack(token, session, local)
+      val created = createOrReadBack(token, session, local)
       local.forEach { stream ->
-        assigned[stream.sensorName]?.let { streams.setSensorTypeId(stream.id, it) }
+        created.sensorTypeIds[stream.sensorName]?.let { streams.setSensorTypeId(stream.id, it) }
           ?: log.e { "$sessionUuid: server assigned no sensor_type_id to ${stream.sensorName}" }
       }
+      created.shareUrl?.let { sessions.setShareUrl(sessionUuid, it) }
     }
 
     uploader.upload(sessionUuid)
@@ -52,20 +53,24 @@ class MobileSessionUpload(
       sessions.markFinishedOnServer(sessionUuid)
     }
   }
-  /** @return sensor_type_id by sensor_name. */
+  /** What the server answers a create with: sensor_type_id by sensor_name, and the session's link. */
+  private class Created(val sensorTypeIds: Map<String, Int>, val shareUrl: String?)
+
   private suspend fun createOrReadBack(
     token: String,
     session: Session,
     local: List<MeasurementStream>,
-  ): Map<String, Int> = try {
-    api.createSession(token, session.toCreateRequest(local))
-      .streams.associate { it.sensorName to it.sensorTypeId }
+  ): Created = try {
+    val created = api.createSession(token, session.toCreateRequest(local))
+    Created(created.streams.associate { it.sensorName to it.sensorTypeId }, created.shareUrl)
   } catch (e: ClientRequestException) {
     if (e.response.status != HttpStatusCode.Conflict) throw e
     // session_uuid_taken: an earlier create landed but its response never reached us.
-    api.getSession(token, session.uuid)
-      .streams.mapNotNull { (name, stream) -> stream.sensorTypeId?.let { name to it } }
-      .toMap()
+    val existing = api.getSession(token, session.uuid)
+    Created(
+      existing.streams.mapNotNull { (name, stream) -> stream.sensorTypeId?.let { name to it } }.toMap(),
+      existing.shareUrl,
+    )
   }
 }
 

@@ -333,6 +333,29 @@ class FixedSessionsSyncTest {
     assertEquals("Commute", db.sessionQueries.selectSessionByUuid("m1").executeAsOne().name)
   }
 
+  @Test
+  fun a_synced_session_keeps_its_share_url() = runTest {
+    auth.start("user-token", PROFILE)
+
+    sync().syncList()
+
+    assertEquals("https://aircasting.org/s/ab12c", db.sessionQueries.selectSessionByUuid("f1").executeAsOne().share_url)
+    // The Active card's Share reads it from here.
+    assertEquals("https://aircasting.org/s/ab12c", repository().observeFixed().first().single().shareUrl)
+  }
+
+  /** The list still has it until the upload loop's DELETE lands: a sync must not bring it back. */
+  @Test
+  fun a_list_sync_keeps_a_session_deleted_on_the_phone_deleted() = runTest {
+    auth.start("user-token", PROFILE)
+    sync().syncList()
+    db.sessionQueries.markDeleted("f1")
+
+    sync().syncList()
+
+    assertEquals(true, db.sessionQueries.selectSessionByUuid("f1").executeAsOne().deleted)
+  }
+
   private fun HttpRequestData.startTime() = url.parameters["start_time"]!!.toLong()
   private fun HttpRequestData.endTime() = url.parameters["end_time"]!!.toLong()
 
@@ -389,6 +412,7 @@ class FixedSessionsSyncTest {
         LatestReading("AirBeam3-PM2.5", "µg/m³", 12.5, Instant.fromEpochMilliseconds(1786706940000)),
         LatestReading("AirBeam3-PM1", "µg/m³"),
       ),
+      shareUrl = "https://aircasting.org/s/ab12c",
     )
     const val FINISH_JSON = """{"uuid":"f1","finished_at":$FINISHED_AT,"version":2}"""
     const val EMPTY_LIST_JSON = """{"meta":{"total":0,"page":1,"per_page":50,"total_pages":0},"sessions":[]}"""

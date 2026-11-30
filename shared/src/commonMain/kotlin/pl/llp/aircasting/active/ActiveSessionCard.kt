@@ -5,6 +5,7 @@ import pl.llp.aircasting.domain.MeasurementLevel
 import pl.llp.aircasting.domain.Thresholds
 import pl.llp.aircasting.domain.session.Session
 import pl.llp.aircasting.domain.session.SessionStatus
+import pl.llp.aircasting.domain.session.sessionShareLink
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -60,6 +61,10 @@ data class ActiveSessionCard(
   val selected: CardStream?,
   /** Fixed only: leads the meta row as Indoor / Outdoor. Null = mobile, no placement shown. */
   val isIndoor: Boolean? = null,
+  /** Picks the ⋯ sheet's rows: fixed shares, mobile adds notes (as legacy). */
+  val isFixed: Boolean = false,
+  /** Fixed only: the server's link opened on [selected]. */
+  val shareLink: String? = null,
 )
 
 fun activeSessionCard(
@@ -99,6 +104,7 @@ fun activeFixedSessionCard(
   now: Instant,
 ): ActiveSessionCard {
   val streams = session.readings.toCardStreams(thresholds)
+  val selected = streams.preferred(savedSensor) { it.sensorName }
   val lastSeen = session.readings.mapNotNull { it.time }.maxOrNull()
   val lastHeard = session.lastReportedAt ?: lastSeen
   return ActiveSessionCard(
@@ -115,8 +121,10 @@ fun activeFixedSessionCard(
     timeZone = TimeZone.of(session.timeZone),
     lastSeen = lastSeen,
     streams = streams,
-    selected = streams.preferred(savedSensor) { it.sensorName },
+    selected = selected,
     isIndoor = session.isIndoor,
+    isFixed = true,
+    shareLink = sessionShareLink(session.shareUrl, selected?.sensorName),
   )
 }
 

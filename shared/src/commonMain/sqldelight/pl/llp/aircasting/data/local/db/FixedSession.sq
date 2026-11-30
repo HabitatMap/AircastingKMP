@@ -18,7 +18,7 @@ updateFixed:
 UPDATE sessions
 SET name = :name, tags = :tags, device_model = :deviceModel, start_time = :startTime,
     latitude = :latitude, longitude = :longitude, is_indoor = :isIndoor,
-    time_zone = :timeZone, last_reported_at = :lastReportedAt
+    time_zone = :timeZone, last_reported_at = :lastReportedAt, share_url = :shareUrl
 WHERE uuid = :uuid AND type = 'FIXED';
 
 finishFixed:

@@ -40,9 +40,9 @@ data class NewSessionState(
     else recentTags.filter { it.startsWith(form.tagDraft, ignoreCase = true) && it !in form.tags }
 }
 
-private val TagSeparators = Regex("[\\s,]+")
+internal val TagSeparators = Regex("[\\s,]+")
 
-private fun List<String>.plusTags(words: List<String>) =
+internal fun List<String>.plusTags(words: List<String>) =
   (this + words.map { it.trim() }.filter { it.isNotEmpty() }).distinct()
 
 class NewSessionViewModel(

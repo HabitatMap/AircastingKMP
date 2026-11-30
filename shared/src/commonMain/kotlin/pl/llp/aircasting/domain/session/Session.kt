@@ -30,4 +30,8 @@ data class Session(
   val sessionToken: String? = null,
   /** Mobile only: the server has our `end_time` as `finished_at`. */
   val isFinishedOnServer: Boolean = false,
+  /** Deleted on the phone, not yet on the server: hidden, waiting for the upload loop's DELETE. */
+  val isDeleted: Boolean = false,
+  /** The server's link (`<host>/s/<token>`), null until the server has the session. */
+  val shareUrl: String? = null,
 )

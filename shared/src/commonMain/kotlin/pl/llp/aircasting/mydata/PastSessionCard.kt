@@ -1,5 +1,6 @@
 package pl.llp.aircasting.mydata
 
+import pl.llp.aircasting.domain.session.sessionShareLink
 import kotlinx.datetime.TimeZone
 import pl.llp.aircasting.active.chipRank
 import pl.llp.aircasting.active.preferred
@@ -35,6 +36,8 @@ data class PastSessionCard(
   /** In chip order. */
   val streams: List<SummaryStream>,
   val selected: SummaryStream?,
+  /** The server's link opened on [selected]; null until the server has the session (or with no streams). */
+  val shareLink: String?,
 )
 
 fun pastSessionCard(past: PastSession, thresholds: Thresholds, savedSensor: String? = null): PastSessionCard {
@@ -42,6 +45,7 @@ fun pastSessionCard(past: PastSession, thresholds: Thresholds, savedSensor: Stri
   val streams = past.streams
     .sortedBy { chipRank(it.sensorName) }
     .map { it.graded(thresholds) }
+  val selected = streams.preferred(savedSensor) { it.sensorName }
   return PastSessionCard(
     uuid = session.uuid,
     name = session.name,
@@ -53,7 +57,8 @@ fun pastSessionCard(past: PastSession, thresholds: Thresholds, savedSensor: Stri
     endTime = session.endTime ?: session.startTime,
     timeZone = TimeZone.of(session.timeZone),
     streams = streams,
-    selected = streams.preferred(savedSensor) { it.sensorName },
+    selected = selected,
+    shareLink = sessionShareLink(session.shareUrl, selected?.sensorName),
   )
 }
 

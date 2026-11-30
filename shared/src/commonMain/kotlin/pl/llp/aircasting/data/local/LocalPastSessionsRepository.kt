@@ -34,6 +34,8 @@ class LocalPastSessionsRepository(
       .map { withContext(ioDispatcher) { queries.transactionWithResult { snapshot() } } }
       .distinctUntilChanged()
 
+  override suspend fun delete(uuid: String): Unit = withContext(ioDispatcher) { queries.markDeleted(uuid) }
+
   private fun snapshot(): List<PastSession> {
     val stats = queries.selectPastStreamStats().executeAsList().groupBy(
       keySelector = { it.session_uuid },

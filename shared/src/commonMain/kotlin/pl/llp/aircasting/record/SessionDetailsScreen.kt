@@ -258,13 +258,13 @@ fun SessionDetailsScreen(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagsField(
+internal fun TagsField(
   chips: List<String>,
   draft: String,
   onDraft: (String) -> Unit,
   onCommit: () -> Unit,
   onRemove: (String) -> Unit,
-  enabled: Boolean,
+  enabled: Boolean = true,
 ) {
   val strings = LocalStrings.current
   val colors = MaterialTheme.colorScheme
@@ -332,7 +332,7 @@ private fun TagSuggestion(label: String, description: String?, onClick: () -> Un
 }
 
 @Composable
-private fun SessionField(
+internal fun SessionField(
   value: String,
   onValueChange: (String) -> Unit,
   label: String,
@@ -340,6 +340,8 @@ private fun SessionField(
   imeAction: ImeAction,
   hint: String? = null,
   enabled: Boolean = true,
+  /** [hint] is an error message: red, like the field's indicator. */
+  isError: Boolean = false,
 ) {
   val strings = LocalStrings.current
   val fieldState = rememberReportingFieldState(value, onValueChange)
@@ -362,6 +364,7 @@ private fun SessionField(
       }
     },
     supportingText = hint?.let { { Text(it) } },
+    isError = isError,
     keyboardOptions = KeyboardOptions(imeAction = imeAction),
     lineLimits = TextFieldLineLimits.SingleLine,
     colors = sessionFieldColors(),

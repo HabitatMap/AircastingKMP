@@ -126,6 +126,22 @@ class MobileSessionUploadTest {
   }
 
   @Test
+  fun create_stores_the_share_url() = runTest {
+    upload().upload(UUID)
+
+    assertEquals("https://aircasting.org/s/ab12c", sessions.session.shareUrl)
+  }
+
+  @Test
+  fun uuid_taken_reads_the_share_url_back_too() = runTest {
+    createStatus = HttpStatusCode.Conflict
+
+    upload().upload(UUID)
+
+    assertEquals("https://aircasting.org/s/zz99", sessions.session.shareUrl)
+  }
+
+  @Test
   fun stopped_session_sends_its_end_time_to_finish_exactly_once() = runTest {
     sessions.session = SESSION.copy(endTime = END)
     val upload = upload()
@@ -228,6 +244,9 @@ class MobileSessionUploadTest {
     override suspend fun finish(uuid: String, endTime: Instant) = error("unused")
     override suspend fun delete(uuid: String) = error("unused")
     override fun observeAwaitingFinish(): Flow<List<String>> = error("unused")
+    override fun observeDeleted(): Flow<List<String>> = error("unused")
+    override suspend fun updateDetails(uuid: String, name: String, tags: List<String>) = error("unused")
+    override suspend fun setShareUrl(uuid: String, shareUrl: String) { session = session.copy(shareUrl = shareUrl) }
   }
   private companion object {
     const val UUID = "8d7a3f2e-0000-4000-8000-000000000001"
@@ -257,7 +276,7 @@ class MobileSessionUploadTest {
                    {"sensor_name": "AirBeamMini-PM1", "sensor_type_id": 1}]}
     """.trimIndent()
     val SHOW_JSON = """
-    {"uuid": "$UUID", "title": "Morning ride", "time_zone": "Europe/Warsaw",
+    {"uuid": "$UUID", "title": "Morning ride", "time_zone": "Europe/Warsaw", "share_url": "https://aircasting.org/s/zz99",
        "streams": {"AirBeamMini-PM2.5": {"sensor_name": "AirBeamMini-PM2.5", "sensor_type_id": 2, "measurements_count": 0},
                    "AirBeamMini-PM1": {"sensor_name": "AirBeamMini-PM1", "sensor_type_id": 1, "measurements_count": 0}}}
     """.trimIndent()

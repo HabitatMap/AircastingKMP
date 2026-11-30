@@ -20,4 +20,10 @@ interface PastSessionsRepository {
    * aggregates (always null for fixed ones until the server sends them).
    */
   fun observe(): Flow<List<PastSession>>
+
+  /**
+   * Hides the session at once and leaves the server's DELETE to the upload loop, so it works offline
+   * (legacy `markForRemoval` + sync). The row is purged once the server has deleted it.
+   */
+  suspend fun delete(uuid: String)
 }

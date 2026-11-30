@@ -79,6 +79,7 @@ class LocalActiveFixedSessionsRepository(
         startTime = it.start_time,
         lastReportedAt = it.last_reported_at,
         readings = readings[it.uuid].orEmpty(),
+        shareUrl = it.share_url,
       )
     }
   }

@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import pl.llp.aircasting.mydata.PastSessionsScreen
 import pl.llp.aircasting.mydata.PastSessionsViewModel
+import pl.llp.aircasting.mydata.menuActions
 
 /** My Data → Past Sessions → "View all". */
 @Serializable
@@ -23,5 +24,6 @@ fun PastSessionsDestination(
   PastSessionsScreen(
     state, onBack = onBack, onSelectStream = vm::selectStream,
     onSeeDetails = onOpenSession, onSeeFixedDetails = onOpenFixedSession,
+    onOpenActions = vm::openActions, menuActions = vm.menuActions(),
   )
 }

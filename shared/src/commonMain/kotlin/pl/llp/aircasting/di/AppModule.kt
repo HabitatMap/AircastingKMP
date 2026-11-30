@@ -17,6 +17,8 @@ import org.koin.dsl.module
 import pl.llp.aircasting.active.ActiveFixedSessionsRepository
 import pl.llp.aircasting.active.ActiveViewModel
 import pl.llp.aircasting.mydata.PastSessionsViewModel
+import pl.llp.aircasting.mydata.SessionEdits
+import pl.llp.aircasting.data.network.RemoteSessionEdits
 import pl.llp.aircasting.notes.SessionNotesViewModel
 import pl.llp.aircasting.active.SessionDetailsRepository
 import pl.llp.aircasting.active.SessionGraphViewModel
@@ -187,6 +189,7 @@ val networkModule = module {
   // Modern v3 APIs
   single { MobileSessionsApi(get()) }
   single { FixedSessionsApi(get()) }
+  single<SessionEdits> { RemoteSessionEdits(get(), get(), get(), get()) }
   single { FixedSessionsSync(get(), get(), get()) }
   single<ActiveFixedSessionsRepository> { LocalActiveFixedSessionsRepository(get(), get()) }
   // Search & Regional Exploration (Home screen)

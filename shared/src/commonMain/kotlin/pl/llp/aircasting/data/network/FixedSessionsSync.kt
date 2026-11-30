@@ -149,7 +149,7 @@ class FixedSessionsSync(
     )
     fixedSessionQueries.updateFixed(
       dto.title, tags, dto.device?.model, start, latitude, longitude, dto.isIndoor, dto.timeZone, reported,
-      dto.uuid,
+      dto.shareUrl, dto.uuid,
     )
     dto.streams.values.forEach { stream ->
       measurementStreamQueries.insertStreamIfAbsent(dto.uuid, stream.sensorName, stream.unitSymbol, null)

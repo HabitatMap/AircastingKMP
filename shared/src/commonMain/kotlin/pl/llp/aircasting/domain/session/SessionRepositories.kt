@@ -7,14 +7,21 @@ interface SessionRepository {
   suspend fun insert(session: Session)
   suspend fun find(uuid: String): Session?
   suspend fun markFinishedOnServer(uuid: String)
+  suspend fun setShareUrl(uuid: String, shareUrl: String)
+  /** Name and tags, as the user edited them. */
+  suspend fun updateDetails(uuid: String, name: String, tags: List<String>)
   fun observe(uuid: String): Flow<Session?>
   fun observeAll(): Flow<List<Session>>
   suspend fun updateStatus(uuid: String, status: SessionStatus)
   suspend fun finish(uuid: String, endTime: Instant)
+  /** Removes the row for good, its streams, measurements, notes and outbox rows with it (cascade). */
   suspend fun delete(uuid: String)
 
   /** Uuids of mobile sessions stopped locally whose `end_time` the server doesn't have yet. */
   fun observeAwaitingFinish(): Flow<List<String>>
+
+  /** Uuids of sessions deleted on the phone whose DELETE the server hasn't had yet. */
+  fun observeDeleted(): Flow<List<String>>
 }
 
 interface MeasurementStreamRepository {

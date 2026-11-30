@@ -53,6 +53,7 @@ class StringsCompletenessTest {
     "streamHumidity",
     "networkWifi",
     "notesTitle", // "Notes" is French too
+    "pastSessionActions", // "Actions" is French too
   ) + onboardingPlaceholders
 
   /**

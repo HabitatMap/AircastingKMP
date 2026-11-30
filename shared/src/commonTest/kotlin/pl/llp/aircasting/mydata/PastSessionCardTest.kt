@@ -100,4 +100,27 @@ class PastSessionCardTest {
     assertTrue(pastSessionCard(past(type = SessionType.FIXED), thresholds).isFixed)
     assertFalse(pastSessionCard(past(), thresholds).isFixed)
   }
+
+  /** The server's link opens only with a stream: legacy ShareHelper appends the chosen sensor the same way. */
+  @Test
+  fun the_share_link_opens_the_selected_stream() {
+    val session = past(streams = listOf(StreamSummary("AirBeamMini-PM2.5", "µg/m³")))
+    val card = pastSessionCard(session.copy(session = session.session.copy(shareUrl = "https://aircasting.org/s/ab12c")), thresholds)
+
+    assertEquals("https://aircasting.org/s/ab12c?sensor_name=AirBeamMini-PM2.5", card.shareLink)
+  }
+
+  @Test
+  fun the_share_link_encodes_the_sensor_name() {
+    val session = past(deviceId = PhoneMicDeviceId, streams = listOf(StreamSummary("Phone Microphone", "dB")))
+    val card = pastSessionCard(session.copy(session = session.session.copy(shareUrl = "https://aircasting.org/s/x")), thresholds)
+
+    assertEquals("https://aircasting.org/s/x?sensor_name=Phone%20Microphone", card.shareLink)
+  }
+
+  /** Not on the server yet (recorded offline): nothing to share. */
+  @Test
+  fun no_share_url_means_no_share_link() {
+    assertNull(pastSessionCard(past(streams = listOf(StreamSummary("AirBeamMini-PM2.5", "µg/m³"))), thresholds).shareLink)
+  }
 }

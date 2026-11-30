@@ -56,7 +56,8 @@ The rewrite doesn't need that, because the list payload carries each stream's ne
 `[{ uuid, deleted, version }]` (`SyncSessionParams`) — to `/api/user/sessions/sync_with_versioning.json`.
 The server diffs it against its own copy and answers three lists:
 - `deleted` — delete locally. Also how the phone's own deletes went out: `SessionManager.deleteSession` →
-  `markForRemoval` (soft delete) → `sync()`.
+  `markForRemoval` (soft delete) → `sync()`. The rewrite keeps the soft delete (`sessions.deleted`) and
+  sends a plain v3 `DELETE` from the upload loop instead — see `design/MY_DATA_SCREEN.md` → *Card ⋯ menu*.
 - `upload` — the server lacks these; the phone sends the whole session.
 - `download` — the server's `version` is newer; the phone fetches the session (`SessionDownloadService`:
   session + streams, no measurements — those come from §1's poller).

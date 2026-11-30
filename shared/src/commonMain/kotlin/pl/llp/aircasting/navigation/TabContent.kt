@@ -1,6 +1,7 @@
 package pl.llp.aircasting.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -8,6 +9,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.llp.aircasting.home.HomeScreen
 import pl.llp.aircasting.home.HomeViewModel
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+import pl.llp.aircasting.notes.NoteEditorSheet
+import pl.llp.aircasting.notes.SessionNotesViewModel
+import pl.llp.aircasting.notes.rememberPhotoCapture
 import pl.llp.aircasting.active.ActiveScreen
 import pl.llp.aircasting.active.ActiveViewModel
 import pl.llp.aircasting.domain.ExploreFilters
@@ -16,6 +21,7 @@ import pl.llp.aircasting.explore.ExploreScreen
 import pl.llp.aircasting.explore.ExploreViewModel
 import pl.llp.aircasting.mydata.MyDataScreen
 import pl.llp.aircasting.mydata.PastSessionsViewModel
+import pl.llp.aircasting.mydata.menuActions
 import pl.llp.aircasting.record.RecordStartScreen
 
 @Composable
@@ -55,6 +61,8 @@ private fun MyDataRoute(
     onViewAllPast = onViewAllPast,
     onSeeDetails = onOpenSession,
     onSeeFixedDetails = onOpenFixedSession,
+    onOpenActions = vm::openActions,
+    menuActions = vm.menuActions(),
   )
 }
 
@@ -78,6 +86,31 @@ private fun ActiveRoute(
     onSeeDetails = onOpenSession,
     onSeeFixedDetails = onOpenFixedSession,
     onReconnect = vm::reconnect,
+    onOpenActions = vm::openActions,
+    onCloseActions = vm::closeActions,
+    onAddNote = vm::addNote,
+  )
+  state.addingNote?.let { AddNoteSheet(it, onClose = vm::closeNote) }
+}
+
+/**
+ * The Active card's Add note: the details screen's note sheet, opened over the tab. One
+ * [SessionNotesViewModel] per session, keyed by uuid in the tab's ViewModel store.
+ */
+@Composable
+private fun AddNoteSheet(sessionUuid: String, onClose: () -> Unit) {
+  val notes = koinViewModel<SessionNotesViewModel>(key = "notes-$sessionUuid") { parametersOf(sessionUuid) }
+  val sheet by notes.sheet.collectAsStateWithLifecycle()
+  LaunchedEffect(sessionUuid) { notes.openAdd() }
+  val photoCapture = rememberPhotoCapture(onPhoto = notes::attachPhoto)
+  NoteEditorSheet(
+    sheet, onSave = notes::save, onDelete = notes::delete,
+    // Also after a save: the sheet slides out, then dismisses.
+    onDismiss = {
+      notes.dismiss()
+      onClose()
+    },
+    onTakePhoto = photoCapture::launch, loadPhoto = notes::photo,
   )
 }
 

@@ -3,6 +3,7 @@ package pl.llp.aircasting.data.network
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
@@ -58,13 +59,18 @@ class FixedSessionsApi(private val client: HttpClient) {
   }
     .body()
 
-  /** Replace the session's tags (space-separated); create takes none. */
-  suspend fun updateTags(userToken: String, uuid: String, tagList: String) {
+  /** Replace the session's tags (space-separated), and its [title] unless null; create takes no tags. */
+  suspend fun updateTags(userToken: String, uuid: String, tagList: String, title: String? = null) {
     client.patch(ApiEndpoints.v3FixedSession(uuid)) {
       aircastingBearerAuth(userToken)
       contentType(ContentType.Application.Json)
-      setBody(UpdateFixedSessionRequestDto(tagList))
+      setBody(UpdateFixedSessionRequestDto(tagList, title))
     }
+  }
+
+  /** Deletes the session with its streams and readings. `404` = not there (any more). */
+  suspend fun deleteSession(userToken: String, uuid: String) {
+    client.delete(ApiEndpoints.v3FixedSession(uuid)) { aircastingBearerAuth(userToken) }
   }
 
   private companion object {

@@ -69,11 +69,20 @@ class LocalSessionRepository(
   override suspend fun markFinishedOnServer(uuid: String): Unit =
     withContext(ioDispatcher) { queries.markFinishedOnServer(uuid) }
 
+  override suspend fun updateDetails(uuid: String, name: String, tags: List<String>): Unit =
+    withContext(ioDispatcher) { queries.updateDetails(name, tags, uuid) }
+
+  override suspend fun setShareUrl(uuid: String, shareUrl: String): Unit =
+    withContext(ioDispatcher) { queries.setShareUrl(shareUrl, uuid) }
+
   override suspend fun delete(uuid: String): Unit =
     withContext(ioDispatcher) { queries.deleteSession(uuid) }
 
   override fun observeAwaitingFinish(): Flow<List<String>> =
     queries.selectAwaitingFinish().asFlow().mapToList(ioDispatcher)
+
+  override fun observeDeleted(): Flow<List<String>> =
+    queries.selectDeleted().asFlow().mapToList(ioDispatcher)
 }
 
 internal fun Sessions.toDomain() = Session(
@@ -93,4 +102,6 @@ internal fun Sessions.toDomain() = Session(
   isContributingToCrowdMap = is_contributing_to_crowd_map,
   sessionToken = session_token,
   isFinishedOnServer = is_finished_on_server,
+  isDeleted = deleted,
+  shareUrl = share_url,
 )

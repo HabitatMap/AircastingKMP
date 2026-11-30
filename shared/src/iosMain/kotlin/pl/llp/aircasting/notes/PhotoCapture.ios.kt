@@ -63,7 +63,7 @@ private class PickerDelegate(private val onPhoto: (ByteArray) -> Unit) :
 }
 
 /** Compose's own view controller may itself be presenting something (a sheet): present above the top one. */
-private fun topViewController(): UIViewController? {
+internal fun topViewController(): UIViewController? {
   var top = UIApplication.sharedApplication.keyWindow?.rootViewController
   while (top?.presentedViewController != null) top = top.presentedViewController
   return top

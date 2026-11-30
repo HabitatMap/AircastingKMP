@@ -89,4 +89,17 @@ class PastSessionsRepositoryTest {
       assertEquals(listOf("s1"), awaitItem().map { it.session.uuid })
     }
   }
+
+  /** Deleting on the phone is a tombstone: hidden at once, purged once the server has deleted it. */
+  @Test
+  fun `a deleted session leaves Past Sessions at once`() = runTest {
+    finished("a")
+    finished("b", start = t0 + 3600.seconds)
+
+    repo.observe().test {
+      assertEquals(listOf("b", "a"), awaitItem().map { it.session.uuid })
+      repo.delete("a")
+      assertEquals(listOf("b"), awaitItem().map { it.session.uuid })
+    }
+  }
 }

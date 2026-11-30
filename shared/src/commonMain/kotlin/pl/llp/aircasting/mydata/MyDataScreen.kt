@@ -31,8 +31,8 @@ import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.ui.components.CountBadge
 
 /**
- * My Data tab (Figma 925:18415, empty 925:19406). Only Past Sessions so far; Favorites, search
- * and the card menu come later.
+ * My Data tab (Figma 925:18415, empty 925:19406). Only Past Sessions so far, with the card's ⋯ menu;
+ * Favorites and search come later.
  */
 @Composable
 fun MyDataScreen(
@@ -41,6 +41,8 @@ fun MyDataScreen(
   onViewAllPast: () -> Unit,
   onSeeDetails: (uuid: String, sensorName: String?) -> Unit,
   onSeeFixedDetails: (uuid: String, sensorName: String?) -> Unit,
+  onOpenActions: (uuid: String) -> Unit,
+  menuActions: PastSessionMenuActions,
 ) {
   val strings = LocalStrings.current
   LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 48.dp)) {
@@ -65,6 +67,7 @@ fun MyDataScreen(
               summaryOnly = true,
               onSelectStream = { onSelectStream(card.uuid, it) },
               onSeeDetails = { (if (card.isFixed) onSeeFixedDetails else onSeeDetails)(card.uuid, card.selected?.sensorName) },
+              onOpenActions = { onOpenActions(card.uuid) },
               modifier = Modifier.width(320.dp),
             )
           }
@@ -72,6 +75,7 @@ fun MyDataScreen(
       }
     }
   }
+  PastSessionMenuHost(state.menu, menuActions)
 }
 
 /** Title + count, and "View all ›" once there's something to view. */

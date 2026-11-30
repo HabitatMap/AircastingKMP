@@ -3,6 +3,7 @@ package pl.llp.aircasting.active
 import aircasting.shared.generated.resources.Res
 import aircasting.shared.generated.resources.ic_arrow_forward_ios
 import aircasting.shared.generated.resources.ic_bluetooth_disabled
+import aircasting.shared.generated.resources.ic_more_horiz
 import aircasting.shared.generated.resources.ic_stop_circle
 import aircasting.shared.generated.resources.ic_wifi_alert
 import androidx.compose.foundation.BorderStroke
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -84,6 +87,9 @@ fun ActiveScreen(
   /** Fixed sessions' details sync from the backend and map one dot: a different destination. */
   onSeeFixedDetails: (uuid: String, sensorName: String?) -> Unit,
   onReconnect: () -> Unit,
+  onOpenActions: (uuid: String) -> Unit,
+  onCloseActions: () -> Unit,
+  onAddNote: (uuid: String) -> Unit,
 ) {
   val strings = LocalStrings.current
   val clock = koinInject<Clock>()
@@ -116,6 +122,7 @@ fun ActiveScreen(
         card, now, strings.activeTagAirBeamMobile, strings.activeNoDataBody,
         onSelectStream = { onSelectStream(card.uuid, it) },
         onFinish = { onFinish(card.uuid) },
+        onOpenActions = { onOpenActions(card.uuid) },
         onSeeDetails = { onSeeDetails(card.uuid, card.selected?.sensorName) },
       )
     }
@@ -138,6 +145,7 @@ fun ActiveScreen(
         card, now, strings.activeTagAirBeamFixed, strings.activeNoDataBody,
         onSelectStream = { onSelectStream(card.uuid, it) },
         onFinish = { onFinish(card.uuid) },
+        onOpenActions = { onOpenActions(card.uuid) },
         onSeeDetails = { onSeeFixedDetails(card.uuid, card.selected?.sensorName) },
         onReconnect = onReconnect,
       )
@@ -161,6 +169,7 @@ fun ActiveScreen(
         card, now, strings.activeTagPhoneMic, strings.activeNoMicDataBody,
         onSelectStream = { onSelectStream(card.uuid, it) },
         onFinish = { onFinish(card.uuid) },
+        onOpenActions = { onOpenActions(card.uuid) },
         onSeeDetails = { onSeeDetails(card.uuid, card.selected?.sensorName) },
       )
     }
@@ -169,6 +178,7 @@ fun ActiveScreen(
   state.confirmingFinish?.let { card ->
     FinishDialog(card.name, onConfirm = onConfirmFinish, onDismiss = onDismissFinish)
   }
+  state.actions?.let { card -> ActiveActionsSheet(card, onClose = onCloseActions, onAddNote = { onAddNote(card.uuid) }) }
 }
 
 /** Header with count, then the cards — or the empty card when there are none (Figma 1137:27447). */
@@ -229,6 +239,7 @@ private fun SessionCard(
   onSelectStream: (sensorName: String) -> Unit,
   onFinish: () -> Unit,
   onSeeDetails: () -> Unit,
+  onOpenActions: () -> Unit,
   onReconnect: () -> Unit = {},
 ) {
   val strings = LocalStrings.current
@@ -239,7 +250,7 @@ private fun SessionCard(
       .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
-    CardHeader(card, now, tag)
+    CardHeader(card, now, tag, onOpenActions)
     when (card.state) {
       CardState.Live -> StreamPicker(card, onSelectStream)
       CardState.NoDataYet -> {
@@ -264,7 +275,7 @@ private fun SessionCard(
 }
 
 @Composable
-private fun CardHeader(card: ActiveSessionCard, now: Instant, tag: String) {
+private fun CardHeader(card: ActiveSessionCard, now: Instant, tag: String, onOpenActions: () -> Unit) {
   val strings = LocalStrings.current
   Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(
@@ -277,6 +288,11 @@ private fun CardHeader(card: ActiveSessionCard, now: Instant, tag: String) {
         CardState.NoDataYet -> Unit // Figma 1009:28154: nothing to grade yet
         CardState.ConnectionLost -> AlertBadge(Res.drawable.ic_bluetooth_disabled, strings.activeConnectionLost)
         CardState.Offline -> AlertBadge(Res.drawable.ic_wifi_alert, strings.activeOffline)
+      }
+      Spacer(Modifier.weight(1f))
+      // Same ⋯ as the Past card: a 48 dp target around the 24 dp icon, pulled right to the card's padding.
+      IconButton(onClick = onOpenActions, modifier = Modifier.offset(x = 12.dp).height(32.dp)) {
+        Icon(painterResource(Res.drawable.ic_more_horiz), strings.pastSessionMoreActions, tint = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -6,6 +6,8 @@ import pl.llp.aircasting.domain.Thresholds
 import pl.llp.aircasting.i18n.EnStrings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -44,6 +46,21 @@ class FixedSessionCardTest {
 
     assertEquals(listOf("Indoor", "AirBeam Mini", "1 min ago"), indoor.meta(now, EnStrings))
     assertEquals("Outdoor", outdoor.meta(now, EnStrings).first())
+  }
+
+  @Test
+  fun share_link_opens_the_selected_stream() {
+    val card = activeFixedSessionCard(
+      fixed(reportedAgo = 90.seconds).copy(shareUrl = "https://aircasting.org/s/ab12c"), thresholds, now = now,
+    )
+
+    assertEquals("https://aircasting.org/s/ab12c?sensor_name=AirBeam3-PM2.5", card.shareLink)
+    assertTrue(card.isFixed)
+  }
+
+  @Test
+  fun no_share_url_from_the_server_means_no_link() {
+    assertNull(activeFixedSessionCard(fixed(reportedAgo = 90.seconds), thresholds, now = now).shareLink)
   }
 
   private fun fixed(reportedAgo: kotlin.time.Duration?) = ActiveFixedSession(

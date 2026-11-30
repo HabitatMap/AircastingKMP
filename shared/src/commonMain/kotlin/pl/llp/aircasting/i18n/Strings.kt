@@ -444,6 +444,25 @@ interface Strings {
   val pastSessionsAvg: String
   val pastSessionsMin: String
   val pastSessionsMax: String
+  val pastSessionMoreActions: String
+  val pastSessionActions: String
+  val pastSessionDelete: String
+  val pastSessionEdit: String
+  val pastSessionRename: String
+  val pastSessionEditTags: String
+  val pastSessionNameEmpty: String
+  val pastSessionEditFailed: String
+  val pastSessionShare: String
+  val pastSessionShareUnavailable: String
+  val pastSessionShareSubject: String
+  fun pastSessionShareText(link: String): String
+  fun pastSessionDeleteTitle(sessionName: String): String
+  val pastSessionDeleteBody: String
+  val pastSessionDeleteKeep: String
+  val pastSessionDeleteConfirm: String
+  val sessionAddToFavorites: String
+  val sessionExportCsv: String
+  val sessionSetNotification: String
   val streamTemperature: String
   val streamHumidity: String
   val networkHeader: String

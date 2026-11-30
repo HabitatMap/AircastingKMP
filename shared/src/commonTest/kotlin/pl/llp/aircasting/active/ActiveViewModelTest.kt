@@ -120,6 +120,62 @@ class ActiveViewModelTest {
   }
 
   @Test
+  fun the_card_menu_opens_on_that_card_and_closes() = runTest {
+    repo.mobile.value = listOf(mini("a"), mini("b"))
+    fixedRepo.fixed.value = listOf(fixed("f"))
+    val vm = subscribedViewModel()
+
+    vm.openActions("f")
+    advanceUntilIdle()
+    assertEquals("f", vm.state.value.actions?.uuid)
+
+    vm.closeActions()
+    advanceUntilIdle()
+    assertNull(vm.state.value.actions)
+  }
+
+  @Test
+  fun the_card_menu_closes_when_its_session_leaves_the_tab() = runTest {
+    repo.mobile.value = listOf(mini("a"))
+    val vm = subscribedViewModel()
+    vm.openActions("a")
+    advanceUntilIdle()
+
+    repo.mobile.value = emptyList() // finished from the details screen meanwhile
+    advanceUntilIdle()
+
+    assertNull(vm.state.value.actions)
+  }
+
+  @Test
+  fun add_note_swaps_the_menu_for_the_note_sheet_of_that_session() = runTest {
+    repo.mobile.value = listOf(mini("a"), mic("m"))
+    val vm = subscribedViewModel()
+
+    vm.openActions("m")
+    vm.addNote("m")
+    advanceUntilIdle()
+    assertNull(vm.state.value.actions)
+    assertEquals("m", vm.state.value.addingNote)
+
+    vm.closeNote()
+    advanceUntilIdle()
+    assertNull(vm.state.value.addingNote)
+  }
+
+  @Test
+  fun fixed_sessions_take_no_notes() = runTest {
+    // Notes exist only on mobile sessions (/mobile_sessions/{uuid}/notes).
+    fixedRepo.fixed.value = listOf(fixed("f"))
+    val vm = subscribedViewModel()
+
+    vm.addNote("f")
+    advanceUntilIdle()
+
+    assertNull(vm.state.value.addingNote)
+  }
+
+  @Test
   fun mobile_cards_show_while_the_fixed_fetch_has_not_answered() = runTest {
     // The server timed out: the fixed flow emits nothing. combine must not wait on it.
     fixedRepo.flow = flow { awaitCancellation() }

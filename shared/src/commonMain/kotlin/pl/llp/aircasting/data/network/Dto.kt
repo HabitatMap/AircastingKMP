@@ -64,6 +64,7 @@ data class DeviceDto(
 @Serializable
 data class CreateMobileSessionResponseDto(
   val streams: List<CreatedStreamDto>,
+  @SerialName("share_url") val shareUrl: String? = null,
 )
 @Serializable
 data class FinishMobileSessionRequestDto(
@@ -145,6 +146,8 @@ data class FixedSessionDto(
   val device: FixedSessionDeviceDto? = null,
   /** Keyed by sensor_name. */
   val streams: Map<String, FixedSessionStreamDto> = emptyMap(),
+  /** `<host>/s/<token>`; opens only with `?sensor_name=<stream>` appended. */
+  @SerialName("share_url") val shareUrl: String? = null,
 )
 
 /** `POST /fixed_sessions/{uuid}/finish`: only these are guaranteed. */
@@ -194,6 +197,8 @@ data class CreateFixedSessionRequestDto(
 @Serializable
 data class UpdateFixedSessionRequestDto(
   @SerialName("tag_list") val tagList: String,
+  /** Null = left as it is (explicitNulls = false drops the key). */
+  val title: String? = null,
 )
 @Serializable
 data class CreateFixedSessionResponseDto(

@@ -20,6 +20,8 @@ data class ActiveFixedSession(
   /** When the AirBeam last reached the server; null = never. Drives the "Offline" state. */
   val lastReportedAt: Instant?,
   val readings: List<LatestReading>,
+  /** The server's link to the session; the card adds the selected stream. */
+  val shareUrl: String? = null,
 )
 
 interface ActiveFixedSessionsRepository {

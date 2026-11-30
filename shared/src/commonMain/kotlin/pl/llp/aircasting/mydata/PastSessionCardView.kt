@@ -1,5 +1,7 @@
 package pl.llp.aircasting.mydata
 
+import aircasting.shared.generated.resources.Res
+import aircasting.shared.generated.resources.ic_more_horiz
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -7,13 +9,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.painterResource
 import pl.llp.aircasting.active.chipLabel
 import pl.llp.aircasting.active.valueText
 import pl.llp.aircasting.i18n.LocalStrings
@@ -41,6 +49,7 @@ fun PastSessionCardView(
   summaryOnly: Boolean,
   onSelectStream: (sensorName: String) -> Unit,
   onSeeDetails: () -> Unit,
+  onOpenActions: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val strings = LocalStrings.current
@@ -52,13 +61,20 @@ fun PastSessionCardView(
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      TintedTag(
-        when {
-          card.isFixed -> strings.activeTagAirBeamFixed
-          card.isPhoneMic -> strings.activeTagPhoneMic
-          else -> strings.activeTagAirBeamMobile
-        },
-      )
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        TintedTag(
+          when {
+            card.isFixed -> strings.activeTagAirBeamFixed
+            card.isPhoneMic -> strings.activeTagPhoneMic
+            else -> strings.activeTagAirBeamMobile
+          },
+        )
+        Spacer(Modifier.weight(1f))
+        // A 48 dp touch target around the 24 dp icon, pulled right so the icon lines up with the card's padding.
+        IconButton(onClick = onOpenActions, modifier = Modifier.offset(x = 12.dp).height(32.dp)) {
+          Icon(painterResource(Res.drawable.ic_more_horiz), strings.pastSessionMoreActions, tint = colors.onSurfaceVariant)
+        }
+      }
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(card.name, style = MaterialTheme.typography.titleSmallEmphasized, color = colors.onSurface, maxLines = 1)

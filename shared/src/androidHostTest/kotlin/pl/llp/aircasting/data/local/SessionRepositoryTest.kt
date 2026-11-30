@@ -108,4 +108,28 @@ class SessionRepositoryTest {
     repo.insert(session.copy(type = SessionType.FIXED, endTime = session.startTime + 60.seconds))
     assertEquals(emptyList(), repo.observeAwaitingFinish().first())
   }
+
+  /** The upload loop's delete work: tombstones wait here until the server has deleted them. */
+  @Test
+  fun `a deleted session is reported until it is purged`() = runTest {
+    repo.insert(session)
+    val past = LocalPastSessionsRepository(db.sessionQueries)
+    repo.observeDeleted().test {
+      assertEquals(emptyList(), awaitItem())
+      past.delete(session.uuid)
+      assertEquals(listOf(session.uuid), awaitItem())
+      assertEquals(true, repo.find(session.uuid)?.isDeleted)
+      repo.delete(session.uuid)
+      assertEquals(emptyList(), awaitItem())
+    }
+  }
+
+  @Test
+  fun `an edit replaces the name and tags`() = runTest {
+    repo.insert(session)
+
+    repo.updateDetails(session.uuid, "Evening walk", listOf("dog"))
+
+    assertEquals("Evening walk" to listOf("dog"), repo.find(session.uuid)?.let { it.name to it.tags })
+  }
 }

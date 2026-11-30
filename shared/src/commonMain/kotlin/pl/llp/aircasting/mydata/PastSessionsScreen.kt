@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.settings.SettingsScaffold
 
-/** Figma 925:21111, big cards. Search, filters and the list/card toggle come later. */
+/** Figma 925:21111, big cards, with the card's ⋯ menu. Search, filters and the list/card toggle come later. */
 @Composable
 fun PastSessionsScreen(
   state: PastSessionsUiState,
@@ -23,6 +23,8 @@ fun PastSessionsScreen(
   onSelectStream: (uuid: String, sensorName: String) -> Unit,
   onSeeDetails: (uuid: String, sensorName: String?) -> Unit,
   onSeeFixedDetails: (uuid: String, sensorName: String?) -> Unit,
+  onOpenActions: (uuid: String) -> Unit,
+  menuActions: PastSessionMenuActions,
 ) {
   SettingsScaffold(title = LocalStrings.current.pastSessionsTitle, onBack = onBack) { padding ->
     val direction = LocalLayoutDirection.current
@@ -42,9 +44,11 @@ fun PastSessionsScreen(
           summaryOnly = false,
           onSelectStream = { onSelectStream(card.uuid, it) },
           onSeeDetails = { (if (card.isFixed) onSeeFixedDetails else onSeeDetails)(card.uuid, card.selected?.sensorName) },
+          onOpenActions = { onOpenActions(card.uuid) },
           modifier = Modifier.fillMaxWidth(),
         )
       }
     }
   }
+  PastSessionMenuHost(state.menu, menuActions)
 }

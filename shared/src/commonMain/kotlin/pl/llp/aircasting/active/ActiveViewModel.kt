@@ -21,6 +21,10 @@ data class ActiveUiState(
   /** Phone-mic sessions: also MOBILE rows, told apart by [PhoneMicDeviceId]. */
   val microphone: List<ActiveSessionCard> = emptyList(),
   val confirmingFinish: ActiveSessionCard? = null,
+  /** The card whose ⋯ Actions sheet is open. */
+  val actions: ActiveSessionCard? = null,
+  /** Uuid of the mobile / phone-mic session whose Add note sheet is open. */
+  val addingNote: String? = null,
 )
 
 class ActiveViewModel(
@@ -34,6 +38,8 @@ class ActiveViewModel(
   /** Chosen chip per session uuid. Kept in memory only; legacy also persists it (SelectedStreams). */
   private val selectedSensors = MutableStateFlow(emptyMap<String, String>())
   private val confirming = MutableStateFlow<String?>(null)
+  private val actionsFor = MutableStateFlow<String?>(null)
+  private val noteFor = MutableStateFlow<String?>(null)
 
   val state: StateFlow<ActiveUiState> = combine(
     sessions.observeMobile(),
@@ -42,8 +48,9 @@ class ActiveViewModel(
     fixedSessions.observeFixed().onStart { emit(emptyList()) },
     thresholds.observe(),
     selectedSensors,
-    confirming,
-  ) { all, fixed, levels, selected, confirmingUuid ->
+    // One source for the overlays: combine's typed overloads stop at five flows.
+    combine(confirming, actionsFor, noteFor, ::Triple),
+  ) { all, fixed, levels, selected, (confirmingUuid, actionsUuid, noteUuid) ->
     fun List<ActiveMobileSession>.cards() =
       map { activeSessionCard(it.session, it.readings, levels, selected[it.session.uuid]) }
     val (mic, airBeam) = all.partition { it.session.deviceId == PhoneMicDeviceId }
@@ -51,11 +58,16 @@ class ActiveViewModel(
     val microphone = mic.cards()
     val now = clock.now()
     val fixedCards = fixed.map { activeFixedSessionCard(it, levels, selected[it.uuid], now) }
+    val cards = mobile + fixedCards + microphone
     ActiveUiState(
       mobile = mobile,
       fixed = fixedCards,
       microphone = microphone,
-      confirmingFinish = (mobile + fixedCards + microphone).firstOrNull { it.uuid == confirmingUuid },
+      confirmingFinish = cards.firstOrNull { it.uuid == confirmingUuid },
+      // Resolved on every emission: a session that leaves the tab closes its sheet.
+      actions = cards.firstOrNull { it.uuid == actionsUuid },
+      // Notes exist only on mobile sessions (/mobile_sessions/{uuid}/notes): never a fixed card.
+      addingNote = (mobile + microphone).firstOrNull { it.uuid == noteUuid }?.uuid,
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActiveUiState())
 
@@ -64,6 +76,24 @@ class ActiveViewModel(
 
   /** The Offline card's Reconnect: re-config over BLE isn't built, so it checks the server now. */
   fun reconnect() = fixedSessions.refresh()
+
+  fun openActions(uuid: String) {
+    actionsFor.value = uuid
+  }
+
+  fun closeActions() {
+    actionsFor.value = null
+  }
+
+  /** The sheet's Add notes: closes it and opens the note sheet in its place, as legacy does. */
+  fun addNote(uuid: String) {
+    actionsFor.value = null
+    noteFor.value = uuid
+  }
+
+  fun closeNote() {
+    noteFor.value = null
+  }
 
   fun requestFinish(uuid: String) {
     confirming.value = uuid

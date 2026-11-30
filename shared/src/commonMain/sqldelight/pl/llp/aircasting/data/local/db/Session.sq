@@ -24,7 +24,12 @@ CREATE TABLE sessions (
     session_token TEXT,
     is_finished_on_server INTEGER AS Boolean NOT NULL DEFAULT 0,
     -- Fixed only: when the AirBeam last reached the server (/fixed_sessions last_measurement_at).
-    last_reported_at INTEGER AS Instant
+    last_reported_at INTEGER AS Instant,
+    -- Deleted on the phone: a tombstone, hidden from Past Sessions, until the upload loop has sent the
+    -- DELETE and purged the row. Never an immediate DELETE: the server must hear of it, maybe much later.
+    deleted INTEGER AS Boolean NOT NULL DEFAULT 0,
+    -- The server's link to the session (`<host>/s/<token>`); NULL until the server has the session.
+    share_url TEXT
 );
 
 insertSession:
@@ -62,6 +67,27 @@ WHERE uuid = :uuid;
 deleteSession:
 DELETE FROM sessions
 WHERE uuid = :uuid;
+
+updateDetails:
+UPDATE sessions
+SET name = :name, tags = :tags
+WHERE uuid = :uuid;
+
+setShareUrl:
+UPDATE sessions
+SET share_url = :shareUrl
+WHERE uuid = :uuid;
+
+markDeleted:
+UPDATE sessions
+SET deleted = 1
+WHERE uuid = :uuid;
+
+-- The upload loop's delete work, mobile and fixed alike.
+selectDeleted:
+SELECT uuid
+FROM sessions
+WHERE deleted = 1;
 
 selectAwaitingFinish:
 SELECT uuid
@@ -126,7 +152,7 @@ selectSessionStreamTrack:
 selectPast:
 SELECT *
 FROM sessions
-WHERE end_time IS NOT NULL
+WHERE end_time IS NOT NULL AND deleted = 0
 ORDER BY start_time DESC;
 
 -- Whole-session aggregates per stream of every finished session. A stream with no
@@ -139,6 +165,6 @@ SELECT st.session_uuid, st.sensor_name, st.unit_symbol,
 FROM measurement_streams st
 JOIN sessions se ON se.uuid = st.session_uuid
 LEFT JOIN measurements m ON m.stream_id = st.id AND se.type = 'MOBILE'
-WHERE se.end_time IS NOT NULL
+WHERE se.end_time IS NOT NULL AND se.deleted = 0
 GROUP BY st.id
 ORDER BY st.id;

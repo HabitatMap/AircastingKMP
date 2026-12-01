@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.llp.aircasting.domain.ThresholdsRepository
+import pl.llp.aircasting.domain.session.SessionsRefresh
 import pl.llp.aircasting.record.TagSeparators
 import pl.llp.aircasting.record.plusTags
 
@@ -36,12 +37,15 @@ data class PastSessionsUiState(
   val sessions: List<PastSessionCard> = emptyList(),
   /** Null = closed. */
   val menu: PastSessionMenu? = null,
+  /** A list walk is running: the pull-to-refresh indicator. */
+  val refreshing: Boolean = false,
 )
 
 class PastSessionsViewModel(
   private val sessions: PastSessionsRepository,
   private val edits: SessionEdits,
   thresholds: ThresholdsRepository,
+  private val refresher: SessionsRefresh,
 ) : ViewModel() {
   /** Chosen chip per session uuid, in memory only — same as ActiveViewModel. */
   private val selectedSensors = MutableStateFlow(emptyMap<String, String>())
@@ -55,13 +59,25 @@ class PastSessionsViewModel(
     thresholds.observe(),
     selectedSensors,
     menu,
-  ) { all, levels, selected, open ->
+    refresher.refreshing,
+  ) { all, levels, selected, open, refreshing ->
     val cards = all.map { pastSessionCard(it, levels, selected[it.session.uuid]) }
     PastSessionsUiState(
       sessions = cards,
       menu = open?.let { m -> cards.firstOrNull { it.uuid == m.uuid }?.let { PastSessionMenu(it, m.step, m.form) } },
+      refreshing = refreshing,
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PastSessionsUiState())
+
+  /** Pull-to-refresh: every session the user owns, whatever the throttle (docs/SYNC.md §3). */
+  fun refresh() {
+    viewModelScope.launch { refresher.refreshNow() }
+  }
+
+  /** The screen came on screen (also back from the background): walks unless it just did. */
+  fun onShown() {
+    viewModelScope.launch { refresher.refreshIfStale() }
+  }
 
   fun selectStream(uuid: String, sensorName: String) = selectedSensors.update { it + (uuid to sensorName) }
 

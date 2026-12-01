@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -90,6 +91,8 @@ fun ActiveScreen(
   onOpenActions: (uuid: String) -> Unit,
   onCloseActions: () -> Unit,
   onAddNote: (uuid: String) -> Unit,
+  /** Pull-to-refresh: the active fixed sessions and the whole session lists. */
+  onRefresh: () -> Unit,
 ) {
   val strings = LocalStrings.current
   val clock = koinInject<Clock>()
@@ -98,6 +101,7 @@ fun ActiveScreen(
   var mobileExpanded by rememberSaveable { mutableStateOf(true) }
   var fixedExpanded by rememberSaveable { mutableStateOf(true) }
   var micExpanded by rememberSaveable { mutableStateOf(true) }
+  PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
   LazyColumn(
     Modifier.fillMaxSize(),
     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 48.dp),
@@ -173,6 +177,7 @@ fun ActiveScreen(
         onSeeDetails = { onSeeDetails(card.uuid, card.selected?.sensorName) },
       )
     }
+  }
   }
 
   state.confirmingFinish?.let { card ->

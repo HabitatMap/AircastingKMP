@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.setMain
 import pl.llp.aircasting.domain.MeasurementLevel
 import pl.llp.aircasting.domain.SensorThreshold
 import pl.llp.aircasting.domain.session.Session
+import pl.llp.aircasting.domain.session.SessionsRefresh
 import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.explore.FakeThresholdsRepository
@@ -38,6 +39,19 @@ class FakePastSessionsRepository : PastSessionsRepository {
   }
 }
 
+/** Counts the walks each trigger asks for; [refreshing] is set by the test. */
+class FakeSessionsRefresh : SessionsRefresh {
+  override val refreshing = MutableStateFlow(false)
+  var staleWalks = 0
+  var forcedWalks = 0
+  override suspend fun refreshIfStale() {
+    staleWalks++
+  }
+  override suspend fun refreshNow() {
+    forcedWalks++
+  }
+}
+
 /** Records each save; answers [succeeds]. */
 class FakeSessionEdits : SessionEdits {
   var succeeds = true
@@ -57,13 +71,14 @@ class PastSessionsViewModelTest {
 
   private val repo = FakePastSessionsRepository()
   private val edits = FakeSessionEdits()
+  private val refresh = FakeSessionsRefresh()
   private val thresholds = FakeThresholdsRepository(
     defaults = listOf(SensorThreshold("AirBeam-PM2.5", 0, 9, 35, 55, 150)),
     aliases = mapOf("AirBeamMini-PM2.5" to "AirBeam-PM2.5"),
   )
 
   private fun TestScope.subscribedViewModel(): PastSessionsViewModel {
-    val vm = PastSessionsViewModel(repo, edits, thresholds)
+    val vm = PastSessionsViewModel(repo, edits, thresholds, refresh)
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
     advanceUntilIdle() // the first state, as a screen would have shown before any tap
     return vm
@@ -87,6 +102,40 @@ class PastSessionsViewModelTest {
       StreamSummary("AirBeamMini-PM2.5", "µg/m³", pm25Avg, pm25Avg, pm25Avg),
     ),
   )
+
+  @Test
+  fun pull_to_refresh_walks_the_session_lists_now() = runTest {
+    val vm = subscribedViewModel()
+
+    vm.refresh()
+    advanceUntilIdle()
+
+    assertEquals(1, refresh.forcedWalks)
+  }
+
+  @Test
+  fun coming_on_screen_walks_the_lists_unless_walked_recently() = runTest {
+    val vm = subscribedViewModel()
+
+    vm.onShown()
+    advanceUntilIdle()
+
+    assertEquals(1, refresh.staleWalks)
+    assertEquals(0, refresh.forcedWalks)
+  }
+
+  @Test
+  fun the_state_shows_the_refresh_indicator_while_a_walk_runs() = runTest {
+    val vm = subscribedViewModel()
+
+    refresh.refreshing.value = true
+    advanceUntilIdle()
+    assertEquals(true, vm.state.value.refreshing)
+
+    refresh.refreshing.value = false
+    advanceUntilIdle()
+    assertEquals(false, vm.state.value.refreshing)
+  }
 
   @Test
   fun each_past_session_becomes_a_card_in_the_repository_order() = runTest {

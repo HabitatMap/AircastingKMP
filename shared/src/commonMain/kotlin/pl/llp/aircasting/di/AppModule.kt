@@ -44,6 +44,10 @@ import pl.llp.aircasting.data.network.FixedStationsRepository
 import pl.llp.aircasting.data.network.HttpServerProbe
 import pl.llp.aircasting.data.network.MobileSessionsApi
 import pl.llp.aircasting.data.network.FixedSessionsSync
+import pl.llp.aircasting.data.network.MobileSessionsSync
+import pl.llp.aircasting.data.network.SessionsWalk
+import pl.llp.aircasting.domain.session.SessionsRefresh
+import pl.llp.aircasting.data.local.MobileSessionDetailsRepository
 import pl.llp.aircasting.data.local.LocalActiveFixedSessionsRepository
 import pl.llp.aircasting.data.local.FixedSessionDetailsRepository
 import pl.llp.aircasting.data.network.ServerProbe
@@ -126,10 +130,11 @@ val recordModule = module {
   viewModel {
     val mic = get<MicrophoneRecorder>()
     val engine = get<RecordingEngine>()
-    ActiveViewModel(get(), get(), get(), get(), finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) })
+    ActiveViewModel(get(), get(), get(), get(), get(), finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) })
   }
   viewModel(SessionDetailsQualifier) { (uuid: String, sensorName: String?) ->
-    StationDetailsViewModel(get<SessionDetailsRepository>().observe(uuid), get(), preferredSensor = sensorName)
+    val details = MobileSessionDetailsRepository(get<SessionDetailsRepository>(), get())
+    StationDetailsViewModel(details.observe(uuid), get(), preferredSensor = sensorName)
   }
   viewModel { (uuid: String, sensorName: String, timeZone: TimeZone) ->
     SessionGraphViewModel(uuid, sensorName, timeZone, get())
@@ -191,6 +196,13 @@ val networkModule = module {
   single { FixedSessionsApi(get()) }
   single<SessionEdits> { RemoteSessionEdits(get(), get(), get(), get()) }
   single { FixedSessionsSync(get(), get(), get()) }
+  single { MobileSessionsSync(get(), get(), get()) }
+  single {
+    val fixed = get<FixedSessionsSync>()
+    val mobile = get<MobileSessionsSync>()
+    SessionsWalk(fixed = fixed::syncAll, mobile = mobile::syncAll, auth = get(), clock = get())
+  }
+  single<SessionsRefresh> { get<SessionsWalk>() }
   single<ActiveFixedSessionsRepository> { LocalActiveFixedSessionsRepository(get(), get()) }
   // Search & Regional Exploration (Home screen)
   single { FixedStationsApi(get()) }
@@ -252,7 +264,8 @@ fun initKoin(extra: KoinAppDeclaration = {}) = startKoin {
   )
 }.also {
   startUploadLoop(it.koin)
-  clearFixedSessionsOnSignOut(it.koin)
+  clearSessionsOnSignOut(it.koin)
+  walkSessionsOnSignIn(it.koin)
   startRecordingEngine(it.koin)
   refreshThresholdDefaults(it.koin)
 }
@@ -274,9 +287,19 @@ private fun startUploadLoop(koin: Koin) {
 }
 
 /** Runs for the life of the process; nothing cancels it. */
-private fun clearFixedSessionsOnSignOut(koin: Koin) {
-  val sync = koin.get<FixedSessionsSync>()
-  CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { sync.clearWhenSignedOut() }
+private fun clearSessionsOnSignOut(koin: Koin) {
+  val fixed = koin.get<FixedSessionsSync>()
+  val mobile = koin.get<MobileSessionsSync>()
+  CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+    launch { fixed.clearWhenSignedOut() }
+    launch { mobile.clearWhenSignedOut() }
+  }
+}
+
+/** Runs for the life of the process: the list walk at launch (if signed in) and on every sign-in. */
+private fun walkSessionsOnSignIn(koin: Koin) {
+  val walk = koin.get<SessionsWalk>()
+  CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { walk.walkOnEverySignIn() }
 }
 
 /** One-shot, fire-and-forget. On failure the stored defaults (first launch: the bundled seed) stay. */

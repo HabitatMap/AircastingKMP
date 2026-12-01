@@ -2,6 +2,7 @@ package pl.llp.aircasting.data.network
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -13,7 +14,10 @@ import io.ktor.http.contentType
 import kotlin.time.Instant
 
 class MobileSessionsApi(private val client: HttpClient) {
-  /** List the signed-in user's mobile sessions, paginated. */
+  /**
+   * One page of the signed-in user's mobile sessions, newest upload first. Authoritative: walked to the
+   * last page (docs/SYNC.md §3). 500 is the server's page maximum; same timeout as the fixed list.
+   */
   suspend fun listSessions(
     userToken: String,
     page: Int = 1,
@@ -22,6 +26,10 @@ class MobileSessionsApi(private val client: HttpClient) {
     aircastingBearerAuth(userToken)
     parameter("page", page)
     parameter("per_page", perPage)
+    timeout {
+      requestTimeoutMillis = LIST_TIMEOUT_MS
+      socketTimeoutMillis = LIST_TIMEOUT_MS
+    }
   }
     .body()
 
@@ -71,6 +79,16 @@ class MobileSessionsApi(private val client: HttpClient) {
     }
   }
 
+  /** One stream's readings. Both bounds inclusive, true UTC, at most 12 h apart. Oldest first. */
+  suspend fun measurements(
+    userToken: String, uuid: String, sensorName: String, start: Instant, end: Instant,
+  ): List<MobileMeasurementDto> = client.get(ApiEndpoints.v3MobileSessionMeasurements(uuid)) {
+    aircastingBearerAuth(userToken)
+    parameter("sensor_name", sensorName)
+    parameter("start_time", start.toEpochMilliseconds())
+    parameter("end_time", end.toEpochMilliseconds())
+  }.body()
+
   /** Upload recorded binary measurements for a mobile session. */
   suspend fun uploadMeasurementsBinary(
     userToken: String,
@@ -90,6 +108,9 @@ class MobileSessionsApi(private val client: HttpClient) {
       aircastingBearerAuth(userToken)
     }
       .body()
+
+  /** A note's photo: `photo_location` is a full URL (600 px max), no auth. */
+  suspend fun notePhoto(url: String): ByteArray = client.get(url).body()
 
   /** Add a note; a photo rides along base64-encoded in the same JSON body. */
   suspend fun addNote(userToken: String, uuid: String, note: CreateNoteRequestDto): NoteDto =
@@ -118,5 +139,9 @@ class MobileSessionsApi(private val client: HttpClient) {
     client.delete(ApiEndpoints.v3MobileSessionNote(uuid, noteId)) {
       aircastingBearerAuth(userToken)
     }
+  }
+
+  private companion object {
+    const val LIST_TIMEOUT_MS = 20_000L
   }
 }

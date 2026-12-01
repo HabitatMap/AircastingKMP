@@ -39,11 +39,29 @@ data class MobileSessionSummaryDto(
   @SerialName("time_zone") val timeZone: String,
   @SerialName("start_time") val startTime: Long? = null,
   @SerialName("end_time") val endTime: Long? = null,
+  /** Set once the recording phone declared it over; null while still recording or uploading. */
+  @SerialName("finished_at") val finishedAt: Long? = null,
   val version: Int = 0,
   val latitude: Double? = null,
   val longitude: Double? = null,
   @SerialName("share_url") val shareUrl: String? = null,
+  val device: MobileSessionDeviceDto? = null,
   val streams: Map<String, SessionStreamDto> = emptyMap(),
+)
+
+/** One reading of `GET /mobile_sessions/{uuid}/measurements`: true UTC epoch ms, with where it was taken. */
+@Serializable
+data class MobileMeasurementDto(
+  val time: Long,
+  val value: Double,
+  val latitude: Double? = null,
+  val longitude: Double? = null,
+)
+
+@Serializable
+data class MobileSessionDeviceDto(
+  @SerialName("mac_address") val macAddress: String? = null,
+  val model: String? = null,
 )
 /** `POST /api/v3/mobile_sessions` — flat body, no `session` wrapper. */
 @Serializable
@@ -70,10 +88,12 @@ data class CreateMobileSessionResponseDto(
 data class FinishMobileSessionRequestDto(
   @SerialName("finished_at") val finishedAt: Long,
 )
-/** One entry of a session's `streams` object (keyed by sensor_name); aggregates ignored. */
+/** One entry of a session's `streams` object (keyed by sensor_name). Of the aggregates, only the average. */
 @Serializable
 data class SessionStreamDto(
   @SerialName("sensor_type_id") val sensorTypeId: Int? = null,
+  @SerialName("unit_symbol") val unitSymbol: String = "",
+  @SerialName("average_value") val averageValue: Double? = null,
 )
 
 @Serializable

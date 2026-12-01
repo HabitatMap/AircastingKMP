@@ -42,6 +42,12 @@ LEFT JOIN measurements m
 WHERE se.type = 'FIXED' AND se.end_time IS NULL
 ORDER BY st.id;
 
+-- The walk's deletion candidates; rows deleted on the phone are the upload loop's.
+selectStoredFixedUuids:
+SELECT uuid
+FROM sessions
+WHERE type = 'FIXED' AND deleted = 0;
+
 -- Signed out: they're the account's own sessions. Cascades to their streams and measurements.
 deleteAllFixed:
 DELETE FROM sessions

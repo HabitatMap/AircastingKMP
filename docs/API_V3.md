@@ -54,8 +54,8 @@ Re-read the spec before building against one.
 
 AirBeam mobile (moving) sessions.
 
-> Server → phone changes (web edits/deletes) are to come through the proposed `GET /api/v3/sessions/changes`
-> feed — see [`SYNC.md`](./SYNC.md).
+> Server → phone changes (web edits/deletes): the phone walks the list to its last page, as the spec
+> says (*"the list is authoritative"*) — see [`SYNC.md` §3](./SYNC.md).
 
 | Method | Path | Query / body | |
 |---|---|---|---|
@@ -117,8 +117,8 @@ itself: the uploader backs off and retries, and by then the server clock has cau
 
 AirBeam fixed (roof-mounted) sessions — the AirBeamMini path this project is building.
 
-> **Proposed, not in the spec yet:** `status=active|finished` on the list below and a new
-> `GET /api/v3/sessions/changes` change feed (mobile + fixed) — see [`SYNC.md` §5](./SYNC.md#5-the-backend-ask-drafted-2026-11-25-not-yet-agreed).
+> **Proposed, not in the spec yet:** `status=active|finished` on the list below — see
+> [`SYNC.md` §5.2](./SYNC.md). The list is walked to its last page like the mobile one ([`SYNC.md` §3](./SYNC.md)).
 
 | Method | Path | Query / body | |
 |---|---|---|---|

@@ -909,8 +909,13 @@ first offline launch). Server floats are rounded to the integer columns.
   ends only if it still holds the token the request was sent with.
 - **Navigation/auth/onboarding:** imperative Activity/Fragment + Wizard navigators (no
   Jetpack nav graph). Launcher routes onboarding/login/dashboard. **CHANGE-LIKELY** → KMP nav.
-- **CSV export:** `CSVHelper` (OpenCSV) builds a zipped CSV, shared via `ACTION_SEND`; plus a
-  server-side email-export endpoint. Row formatting **KEEP**; file/share **PLATFORM**.
+- **CSV export:** legacy `ShareSessionBottomSheet` → for a session with a location, `ExportSessionEvent` →
+  `ExportSessionService` → `GET /api/sessions/export_by_uuid.json?email&uuid` (the server emails the CSV;
+  toast `exported_session_service_success`; any refusal → `SessionUploadPendingError`). Only a
+  **locationless** session (never uploaded) gets a local zipped CSV (`CSVHelper`, OpenCSV) shared via
+  `ACTION_SEND`. Email checked with `isValidEmail` (`Patterns.EMAIL_ADDRESS`).
+  **Rewrite** (*2026-12-01*): server email export only — no locationless sessions exist; see
+  `design/MY_DATA_SCREEN.md` → *Card ⋯ menu* → Export.
 - **Notes with photos:** note model carries lat/lng + `photo_location`; camera via ImagePicker,
   EXIF rotate/compress. Model/repo/API **KEEP**; capture **PLATFORM**.
   Rewrite (*2026-11-26*, Figma `2174:10249`) — `notes` table, `LocalNoteRepository`, `SessionNotesViewModel`:

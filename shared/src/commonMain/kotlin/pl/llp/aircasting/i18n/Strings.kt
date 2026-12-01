@@ -462,6 +462,15 @@ interface Strings {
   val pastSessionDeleteConfirm: String
   val sessionAddToFavorites: String
   val sessionExportCsv: String
+  val sessionExportTitle: String
+  val sessionExportBody: String
+  val sessionExportEmailLabel: String
+  val sessionExportEmailPlaceholder: String
+  val sessionExportSend: String
+  val sessionExportSent: String
+  val sessionExportInvalidEmail: String
+  val sessionExportNotUploaded: String
+  val sessionExportFailed: String
   val sessionSetNotification: String
   val streamTemperature: String
   val streamHumidity: String

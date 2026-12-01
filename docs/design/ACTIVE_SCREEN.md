@@ -54,9 +54,12 @@ Rows, in this order (*decided 2026-11-30* with the developer):
 | Set notification › | ✓ | ✓ | stub — legacy `CreateThresholdAlertBottomSheet` (fixed only there) |
 | Add note | ✓ | — | built — the details screen's note sheet, over the tab |
 | Share a session | — | ✓ | built — platform share sheet, as My Data's |
-| Export to CSV › | ✓ | ✓ | stub |
+| Export to CSV › | ✓ | ✓ | built — My Data's CSV Export sheet |
 
-Stubs are shown and inert, like "Finish & sync now". The split of Add notes / Share follows legacy:
+Stubs are shown and inert, like "Finish & sync now".
+**Export to CSV** (*added 2026-12-01*): closes the Actions sheet and opens the same CSV Export sheet as My Data
+(`SessionExportViewModel`, see `MY_DATA_SCREEN.md` → Export). A recording mobile session exists on the server
+once the upload loop has created it; before that the server answers 400 and the sheet says "upload pending". The split of Add notes / Share follows legacy:
 `MobileActiveSessionActionsBottomSheet` offers Add note, `FixedSessionActionsBottomSheet` offers Share.
 **Add note** (mobile, phone mic): closes the Actions sheet and opens the details screen's `NoteEditorSheet`
 in its place (legacy opens `AddNoteBottomSheet` from the dashboard the same way). `ActiveViewModel.addingNote`

@@ -91,6 +91,8 @@ fun ActiveScreen(
   onOpenActions: (uuid: String) -> Unit,
   onCloseActions: () -> Unit,
   onAddNote: (uuid: String) -> Unit,
+  /** Export to CSV ›: the route closes the Actions sheet and opens the CSV Export sheet. */
+  onExport: (uuid: String) -> Unit,
   /** Pull-to-refresh: the active fixed sessions and the whole session lists. */
   onRefresh: () -> Unit,
 ) {
@@ -183,7 +185,9 @@ fun ActiveScreen(
   state.confirmingFinish?.let { card ->
     FinishDialog(card.name, onConfirm = onConfirmFinish, onDismiss = onDismissFinish)
   }
-  state.actions?.let { card -> ActiveActionsSheet(card, onClose = onCloseActions, onAddNote = { onAddNote(card.uuid) }) }
+  state.actions?.let { card ->
+    ActiveActionsSheet(card, onClose = onCloseActions, onAddNote = { onAddNote(card.uuid) }, onExport = { onExport(card.uuid) })
+  }
 }
 
 /** Header with count, then the cards — or the empty card when there are none (Figma 1137:27447). */

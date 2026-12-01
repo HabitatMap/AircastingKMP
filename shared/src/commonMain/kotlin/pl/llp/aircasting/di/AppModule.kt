@@ -38,6 +38,9 @@ import pl.llp.aircasting.data.network.AuthApi
 import pl.llp.aircasting.data.network.DefaultBackendUrl
 import pl.llp.aircasting.data.network.ExploreMapApi
 import pl.llp.aircasting.data.network.ExportApi
+import pl.llp.aircasting.data.network.RemoteSessionExport
+import pl.llp.aircasting.export.SessionExport
+import pl.llp.aircasting.export.SessionExportViewModel
 import pl.llp.aircasting.data.network.FixedSessionsApi
 import pl.llp.aircasting.data.network.FixedStationsApi
 import pl.llp.aircasting.data.network.FixedStationsRepository
@@ -160,6 +163,7 @@ val recordModule = module {
     )
   }
   viewModelOf(::PastSessionsViewModel)
+  viewModelOf(::SessionExportViewModel)
   viewModelOf(::NewSessionViewModel)
   viewModelOf(::PinPickerViewModel)
   viewModel { RecordingViewModel(get(), get(), get(), get(), get()) }
@@ -213,6 +217,7 @@ val networkModule = module {
   single { ThresholdSetsApi(get()) }
   single { ThresholdDefaultsSync(get(), get()) }
   single { ExportApi(get()) }
+  single<SessionExport> { RemoteSessionExport(get()) }
   single<Clock> { Clock.System }
   single<HomeRepository> { FakeHomeRepository() }
   viewModelOf(::HomeViewModel)

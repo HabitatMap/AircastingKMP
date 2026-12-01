@@ -55,6 +55,8 @@ private fun MyDataRoute(
 ) {
   val vm = koinViewModel<PastSessionsViewModel>()
   val state by vm.state.collectAsStateWithLifecycle()
+  // Also on the return from the background: the walk is throttled, so this costs nothing right after one.
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
   MyDataScreen(
     state,
     onSelectStream = vm::selectStream,
@@ -63,6 +65,7 @@ private fun MyDataRoute(
     onSeeFixedDetails = onOpenFixedSession,
     onOpenActions = vm::openActions,
     menuActions = vm.menuActions(),
+    onRefresh = vm::refresh,
   )
 }
 
@@ -89,6 +92,7 @@ private fun ActiveRoute(
     onOpenActions = vm::openActions,
     onCloseActions = vm::closeActions,
     onAddNote = vm::addNote,
+    onRefresh = vm::refresh,
   )
   state.addingNote?.let { AddNoteSheet(it, onClose = vm::closeNote) }
 }

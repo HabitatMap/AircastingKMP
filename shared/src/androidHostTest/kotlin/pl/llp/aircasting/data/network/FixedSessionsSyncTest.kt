@@ -47,6 +47,11 @@ class FixedSessionsSyncTest {
   private var listJson = LIST_JSON
   private var sessionJson = SESSION_JSON
   private var measurementsJson = "[]"
+  /** Walk answers by page number; a page past the list answers [listJson]. */
+  private var pages = emptyList<String>()
+  private var failingPage: Int? = null
+  /** Uuids whose own GET answers 404: deleted on the server. */
+  private var goneOnServer = emptySet<String>()
 
   @Test
   fun lists_one_full_page_of_own_sessions_with_the_user_token_and_a_20s_timeout() = runTest {
@@ -356,6 +361,98 @@ class FixedSessionsSyncTest {
     assertEquals(true, db.sessionQueries.selectSessionByUuid("f1").executeAsOne().deleted)
   }
 
+  @Test
+  fun the_walk_requests_every_page_and_stores_each_session() = runTest {
+    auth.start("user-token", PROFILE)
+    pages = listOf(listPage(page = 1, totalPages = 2, total = 2, "f1"), listPage(page = 2, totalPages = 2, total = 2, "f2"))
+
+    val complete = sync().syncAll()
+
+    assertEquals(true, complete)
+    assertEquals(listOf("1", "2"), requests.map { it.url.parameters["page"] })
+    assertEquals(listOf("500", "500"), requests.map { it.url.parameters["per_page"] })
+    assertEquals(setOf("f1", "f2"), db.fixedSessionQueries.selectActiveFixed().executeAsList().map { it.uuid }.toSet())
+  }
+
+  @Test
+  fun a_session_the_complete_walk_never_saw_and_the_server_404s_is_deleted_with_its_readings() = runTest {
+    auth.start("user-token", PROFILE)
+    sync().syncList()
+    pages = listOf(listPage(page = 1, totalPages = 1, total = 1, "f2"))
+    goneOnServer = setOf("f1")
+
+    sync().syncAll()
+
+    assertEquals(null, db.sessionQueries.selectSessionByUuid("f1").executeAsOneOrNull())
+    assertEquals(null, db.measurementStreamQueries.selectStream("f1", PM25).executeAsOneOrNull())
+    assertEquals("Bearer user-token", requests.single { it.url.encodedPath == "/api/v3/fixed_sessions/f1" }.headers[HttpHeaders.Authorization])
+  }
+
+  /** Offset paging skips one when a session is deleted mid-walk: the rest shift up by one. */
+  @Test
+  fun a_session_the_walk_skipped_but_the_server_still_has_is_kept() = runTest {
+    auth.start("user-token", PROFILE)
+    sync().syncList()
+    pages = listOf(listPage(page = 1, totalPages = 1, total = 1, "f2"))
+
+    sync().syncAll()
+
+    assertEquals("Living room", db.sessionQueries.selectSessionByUuid("f1").executeAsOne().name)
+  }
+
+  @Test
+  fun a_walk_that_failed_midway_deletes_nothing_and_reports_incomplete() = runTest {
+    auth.start("user-token", PROFILE)
+    sync().syncList()
+    pages = listOf(listPage(page = 1, totalPages = 2, total = 2, "f2"), listPage(page = 2, totalPages = 2, total = 2, "f3"))
+    failingPage = 2
+    goneOnServer = setOf("f1")
+
+    val complete = sync().syncAll()
+
+    assertEquals(false, complete)
+    assertEquals("Living room", db.sessionQueries.selectSessionByUuid("f1").executeAsOne().name)
+    assertEquals("f2", db.sessionQueries.selectSessionByUuid("f2").executeAsOne().uuid) // page 1 still stored
+  }
+
+  /** A session uploaded mid-walk pushes the last one onto a page past total_pages. */
+  @Test
+  fun a_walk_that_saw_fewer_sessions_than_the_total_deletes_nothing() = runTest {
+    auth.start("user-token", PROFILE)
+    sync().syncList()
+    pages = listOf(listPage(page = 1, totalPages = 1, total = 2, "f2"))
+    goneOnServer = setOf("f1")
+
+    val complete = sync().syncAll()
+
+    assertEquals(false, complete)
+    assertEquals("Living room", db.sessionQueries.selectSessionByUuid("f1").executeAsOne().name)
+  }
+
+  @Test
+  fun the_walk_leaves_a_session_deleted_on_the_phone_to_the_upload_loop() = runTest {
+    auth.start("user-token", PROFILE)
+    sync().syncList()
+    db.sessionQueries.markDeleted("f1")
+    pages = listOf(listPage(page = 1, totalPages = 0, total = 0))
+    goneOnServer = setOf("f1")
+
+    sync().syncAll()
+
+    assertEquals(true, db.sessionQueries.selectSessionByUuid("f1").executeAsOne().deleted)
+    assertEquals(emptyList(), requests.filter { it.url.encodedPath == "/api/v3/fixed_sessions/f1" })
+  }
+
+  @Test
+  fun signed_out_the_walk_asks_nothing_and_reports_incomplete() = runTest {
+    assertEquals(false, sync().syncAll())
+    assertEquals(emptyList(), requests)
+  }
+
+  private fun listPage(page: Int, totalPages: Int, total: Int, vararg uuids: String) =
+    """{"meta":{"total":$total,"page":$page,"per_page":500,"total_pages":$totalPages},"sessions":[""" +
+      uuids.joinToString(",") { SESSION_JSON.replace(""""uuid":"f1"""", """"uuid":"$it"""") } + "]}"
+
   private fun HttpRequestData.startTime() = url.parameters["start_time"]!!.toLong()
   private fun HttpRequestData.endTime() = url.parameters["end_time"]!!.toLong()
 
@@ -369,14 +466,20 @@ class FixedSessionsSyncTest {
         dispatcher = UnconfinedTestDispatcher(testScheduler)
         addHandler { request ->
           requests += request
-          val body = when (request.url.encodedPath) {
-            "/api/v3/fixed_sessions/f1/finish" -> FINISH_JSON
-            "/api/v3/fixed_sessions/f1" -> sessionJson
-            "/api/v3/fixed_sessions/f1/measurements" -> measurementsJson
+          val path = request.url.encodedPath
+          val page = request.url.parameters["page"]?.toInt()
+          val body = when {
+            path == "/api/v3/fixed_sessions/f1/finish" -> FINISH_JSON
+            path.endsWith("/measurements") -> measurementsJson
+            path.startsWith("/api/v3/fixed_sessions/") -> sessionJson
+            page != null && page <= pages.size -> pages[page - 1]
             else -> listJson
           }
-          if (failing) respondError(HttpStatusCode.InternalServerError)
-          else respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+          when {
+            failing || (page != null && page == failingPage) -> respondError(HttpStatusCode.InternalServerError)
+            path.removePrefix("/api/v3/fixed_sessions/") in goneOnServer -> respondError(HttpStatusCode.NotFound)
+            else -> respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+          }
         }
       },
     )

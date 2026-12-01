@@ -74,7 +74,7 @@ and Done both just close it: each row acts on its own. State lives in `PastSessi
   means its DELETE never races its own create.
 - A tombstoned **fixed** session stays hidden through list syncs (`insertFixedIfAbsent` ignores it,
   `updateFixed` doesn't touch `deleted`). A list fetched before the DELETE landed and stored after the
-  purge could bring it back until the next sync — accepted; the change feed (`SYNC.md` §4) ends that.
+  purge could bring it back until the next walk — accepted; the walk's deletion check (`SYNC.md` §3) ends that.
 
 **Edit ›** → an **Edit** sheet with **Rename ›** and **Edit tags ›** (*decided 2026-11-27*: Figma draws
 the Rename `958:14626` and Edit tags `958:14911` sheets but not how Edit reaches them — confirm with
@@ -106,10 +106,12 @@ matching tag suggestions are parked.
 - **Only when the backend says finished:** a fixed row has an `end_time` only from the backend's
   `finished_at` (see `ACTIVE_SCREEN.md` → *Fixed sessions*), so Past Sessions lists exactly those. Legacy
   fixed sessions all have `finished_at: null`: none show here until the backend finishes them.
-- **No sync of its own** (*decided 2026-11-26*; the every-page walk of 2026-11-25 was removed as a
-  workaround): Past lists the finished fixed sessions already in the DB — finished in the app, reported
-  finished in Active's list sync (newest 500), or finished when their details were opened. Older ones
-  appear once the proposed change feed exists — [`SYNC.md` §4](../SYNC.md#4-target--a-change-feed-of-the-users-sessions-proposed-2026-11-25-waits-on-backend).
+- **Every session, via the list walk** (*decided 2026-11-30*, reverses 2026-11-26): `SessionsWalk` walks
+  both lists to the last page on app start, sign-in, this screen coming on screen (throttled to 10 min)
+  and pull-to-refresh — see [`SYNC.md` §3](../SYNC.md). Mobile sessions recorded elsewhere (another phone,
+  the legacy app, the web) show too; their card shows the server's average until their details open.
+- **Pull-to-refresh** on My Data and the full Past list (and on Active) forces a walk, whatever the
+  throttle.
 - **Card values: `--`** (*decided 2026-11-25*): whole-session Avg / Min / Max need a server aggregate
   (`/fixed_sessions` sends only the last reading; locally we keep at most 24 h), so a fixed card's
   aggregates are null — grey dot, `--`. The stats query doesn't join fixed streams' readings at all.

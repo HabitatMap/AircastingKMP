@@ -6,8 +6,12 @@ CREATE TABLE measurement_streams (
     sensor_name TEXT NOT NULL,
     unit_symbol TEXT NOT NULL,
     sensor_type_id INTEGER,
-    -- Fixed only: the newest reading time the graph's history was fetched up to (FixedSessionsSync).
-    synced_until INTEGER AS Instant
+    -- The newest reading time the history was fetched up to. Fixed: the graph's 24 h (FixedSessionsSync).
+    -- Mobile, downloaded: the session's end, set once its readings are in (MobileSessionsSync).
+    synced_until INTEGER AS Instant,
+    -- Mobile, downloaded by the walk: the list's whole-session average_value, shown in Past until the
+    -- session's own measurements are downloaded (docs/SYNC.md §3).
+    server_average REAL
 );
 CREATE UNIQUE INDEX measurement_streams_session_sensor
 ON measurement_streams(session_uuid, sensor_name);
@@ -31,6 +35,11 @@ updateSensorTypeId:
 UPDATE measurement_streams
 SET sensor_type_id = :sensorTypeId
 WHERE id = :id;
+
+setServerAverage:
+UPDATE measurement_streams
+SET server_average = :serverAverage
+WHERE session_uuid = :sessionUuid AND sensor_name = :sensorName;
 
 updateSyncedUntil:
 UPDATE measurement_streams

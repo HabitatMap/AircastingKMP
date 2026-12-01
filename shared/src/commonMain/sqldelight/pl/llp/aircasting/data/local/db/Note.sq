@@ -105,3 +105,19 @@ DELETE FROM notes WHERE id = :id;
 
 selectSessionsWithPending:
 SELECT DISTINCT session_uuid FROM notes WHERE remote_id IS NULL OR edited = 1 OR deleted = 1;
+
+-- Notes from the server (docs/SYNC.md §3), on a session the server owns: already uploaded, never pending.
+insertDownloaded:
+INSERT INTO notes(session_uuid, time, text, latitude, longitude, photo, remote_id)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- Every note the server has an id for, tombstones and unsent edits included: they match by remote_id.
+selectWithRemoteId:
+SELECT id, remote_id, edited, deleted
+FROM notes
+WHERE session_uuid = :sessionUuid AND remote_id IS NOT NULL;
+
+-- Edited elsewhere. A note edited or deleted here and not sent yet keeps the phone's version.
+updateDownloaded:
+UPDATE notes SET text = :text, time = :time, latitude = :latitude, longitude = :longitude
+WHERE id = :id AND edited = 0 AND deleted = 0;

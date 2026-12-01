@@ -32,7 +32,8 @@ The rewrite doesn't need that, because the list payload carries each stream's ne
 - **Own session, graph:** fetched only when its details open (`FixedSessionsSync.syncMeasurements`; the
   24 h cursor rules are in [`DOMAIN_KNOWLEDGE.md` §4 item 5](./DOMAIN_KNOWLEDGE.md#4-sync-mechanisms)).
   *Open:* polling it while the details of an active session stay on screen.
-- **Own finished:** fully lazy; the cursor means a revisit fetches nothing new.
+- **Own finished:** fully lazy; the cursor means a revisit fetches nothing new. A finished **mobile**
+  session downloaded by the walk fetches its whole history once, on details open (§3).
 - **Favourites (not built):** eager for the **latest value only**, refreshed while the Favourites screen
   is visible, routed by what the favourite is. *Own active:* the same `syncList` as Active, one request
   for all of them. *Own finished:* nothing, because the value never changes. *Someone else's AirBeam or a
@@ -78,23 +79,94 @@ mechanism. That's §4.
 
 ---
 
-## 3. Today — TEMPORARY client workarounds
+## 3. Today — the authoritative list walk (*decided 2026-11-30*)
 
-- **Active:** `syncList` takes one page of the server's maximum (500, newest first) from
-  `GET /fixed_sessions`, with a 20 s timeout (a full page took 11 s for 212 sessions, past OkHttp's
-  default 10 s). An active session older than the newest 500 is missed. Entries the backend reports
-  finished are stored as finished, so they land in Past.
-- **Past** has no sync of its own (*decided 2026-11-26*; the every-page walk was removed): it lists the
-  finished fixed sessions already in the DB — finished in the app, reported finished among Active's
-  newest 500, or finished when their details were opened. Older ones wait for the change feed.
-- **Deletions made elsewhere never reach the phone.** Plain paging can't report them.
-- **Finished mobile sessions** in Past come from the local DB only; nothing pulls server-side changes
-  to them.
+Every session the user owns is in the DB once the phone has been online: Past must not depend on how far
+someone scrolled. So the phone walks both lists to the last page, metadata only; measurements stay lazy
+(§1). This reverses the 2026-11-26 "Past has no sync of its own" call, and replaces the change feed as the
+plan (§4 is shelved, not dropped).
+
+**Why the walk, not the feed.** The spec now makes the list the sync mechanism. `GET /api/v3/mobile_sessions`:
+*"The list is authoritative: walk it to the last page, and a session the client holds locally but never
+saw has been deleted server-side."* The deprecated `sync_with_versioning` points to it as its replacement.
+`/sessions/changes` is not in the spec. The walk exists today, and its cost is acceptable: ~1–2 KB of JSON
+per session, a few hundred KB gzipped for 1000 sessions, 2–3 requests per type at `per_page=500`.
+
+### `SessionsWalk` — when it runs
+- **Triggers:** app start, sign-in, My Data or the full Past list coming on screen (`ON_RESUME`, so also
+  the return to the foreground there), and pull-to-refresh on Active, My Data and the full Past list.
+- **Throttle:** an automatic trigger within 10 min of the last *successful* walk does nothing.
+  Pull-to-refresh always walks.
+- **One at a time:** a trigger while a walk runs waits for it rather than starting another.
+- **Fixed and mobile walk in parallel**, each its own failure: one failing doesn't stop the other.
+- **Active keeps its own 60 s `syncList`** (one page, for each stream's latest value). Pull-to-refresh
+  on Active runs both.
+
+### Walk rules (`FixedSessionsSync.syncAll`, `MobileSessionsSync.syncAll`)
+- **Pages `1..total_pages`**, each stored as it arrives (the UI fills from the DB as pages land). The
+  list is ordered by upload time, newest first; screens sort by `start_time`.
+- **Upsert by uuid, server-owned columns only.** Never `INSERT OR REPLACE` (it cascades the streams and
+  measurements away). Rows deleted on the phone stay deleted (`deleted = 1` is never touched).
+- **Fixed:** as `syncList` (§1), on every page. A `finished_at` finishes the row; a null one never
+  reopens it.
+- **Mobile — only finished ones:** `finished_at == null` means it's still recording or uploading
+  somewhere; the server copy is behind that phone's. Skipped until a later walk sees it finished.
+- **Mobile — only ones the server owns:** a row this phone recorded is left alone until its upload
+  finished (`is_finished_on_server = 1`). A downloaded row is stored with `is_finished_on_server = 1`, so
+  the upload loop never touches it.
+- **Mobile — card values:** the list's streams carry `average_value` only (no min/max), stored as
+  `measurement_streams.server_average`. Past shows it until the session's measurements are downloaded;
+  then avg/min/max come from them.
+- **Deleted elsewhere:** after a **complete** walk (every page answered, and the unique uuids seen ≥
+  `meta.total` from page 1), each stored session the server owns but the walk never saw is a candidate.
+  Offset paging can skip one when a session is deleted mid-walk (the rest shift up by one), so each
+  candidate is confirmed with `GET /{type}_sessions/{uuid}`: deleted locally only on `404`. Deletions
+  are rare, so that's a few extra calls.
+- **Signed out → no request; signing out deletes** the fixed sessions and the mobile ones the server
+  has (`is_finished_on_server = 1`). A mobile session still uploading stays.
+
+### Mobile measurements — on details open
+A downloaded mobile session has no readings. When its details open, each stream with none stored and no
+`synced_until` fetches `[start_time, end_time]` in 12 h windows (the endpoint's max, both bounds
+inclusive, de-duplicated by the `(stream_id, time)` key), with their locations, then sets `synced_until`.
+Once only: a finished session never changes. A session recorded on this phone already has its readings
+and fetches nothing.
+
+### Mobile notes — on every details open (*added 2026-11-30*)
+Notes can still change on the web after a session finishes, so every details open of a session the
+server owns (`is_finished_on_server = 1`, including one recorded here) runs
+`GET /mobile_sessions/{uuid}/notes` (`MobileSessionsSync.syncNotes`). Matched by `notes.remote_id`:
+- **New there** → stored with its `remote_id` (so it isn't sent back) and its photo, downloaded from
+  `photo_location` (a full URL, no auth). A failed photo download stores nothing, and the next open retries.
+- **Edited there** → text, time and location updated, unless the note has an unsent edit or delete
+  here: the phone's version wins and the outbox sends it.
+- **Gone from the list** → removed, but only notes whose `remote_id` was already known before the list
+  was fetched. A note uploaded while the list loads isn't in it yet.
+- **A note being created right now** (`remote_id IS NULL`) → nothing is written for that session. The
+  list may already hold its server copy, which would otherwise land here as a duplicate. The next open
+  syncs.
+- `date` is the recording phone's wall clock in the session's zone (as sent, §API_V3 "Add-note body");
+  only its first 19 characters are read, so a `.000Z` suffix doesn't shift it.
+
+### Asks for the backend (instead of the feed)
+1. **List latency.** 212 fixed sessions took 11 s (hence the 20 s list timeout). Likely an N+1 on the
+   stream aggregates; fixing it helps the web too.
+2. **Stable order.** Confirm "upload time" never changes once set, or sort by `(created_at, id)`.
+3. **`status=active` on `/fixed_sessions`** (§5.2): still wanted for Active, independent of the walk.
+
+### When to reopen the feed
+Measure a walk on a real 1000+ session account (time, bytes). Ask for `/sessions/changes` if a walk takes
+over ~1–2 min, or if changes made elsewhere must show faster than "on the next walk".
+
+### Still true
 - Legacy fixed sessions all have `finished_at: null` until the backend finishes them itself.
-
 ---
 
-## 4. Target — a change feed of the user's sessions (*proposed 2026-11-25, waits on backend*)
+## 4. Shelved — a change feed of the user's sessions (*proposed 2026-11-25, shelved 2026-11-30*)
+
+> **Shelved for the list walk (§3).** The backend made the list authoritative and never specced the
+> feed. Kept as the design to ask for if the walk's measured cost gets too high (§3 → *When to reopen
+> the feed*).
 
 Read **changes since a cursor**, not the whole state: the cost grows with what changed (usually 0–2
 sessions per visit), not with the account's size.
@@ -160,7 +232,9 @@ locally at once, the later tombstone is a no-op.
 
 ---
 
-## 5. The backend ask (*drafted 2026-11-25, not yet agreed*)
+## 5. The backend ask (*drafted 2026-11-25; 5.1 shelved 2026-11-30*)
+
+What we ask for now is in §3 → *Asks for the backend*; 5.2 stays wanted.
 
 ### 5.1 New: `GET /api/v3/sessions/changes` — bearer, own sessions
 
@@ -241,7 +315,7 @@ instead of one 500-entry page of every session, so its 20 s timeout can go back 
 3. Does any existing write path change session metadata without touching `updated_at`?
 
 ### Open on our side
-- Should mobile sessions recorded on another phone (or in the legacy app) show in Past? The feed makes
-  it possible; it's a product call. If not, the client ignores entries for unknown mobile uuids and
-  still applies tombstones.
+- ~~Should mobile sessions recorded on another phone (or in the legacy app) show in Past?~~ **Yes**
+  (*decided 2026-11-30*, product): the walk (§3) stores them; their measurements download when their
+  details open.
 - Polling the details graph while an active session's details stay open (§1).

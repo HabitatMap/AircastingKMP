@@ -1,0 +1,30 @@
+-- Mobile sessions downloaded by the list walk (MobileSessionsSync, docs/SYNC.md §3): finished on the
+-- server, so the server owns them. is_finished_on_server = 1 keeps the upload loop away from them.
+
+-- Insert-or-ignore + update, as for fixed rows: INSERT OR REPLACE would cascade the readings away.
+insertDownloadedIfAbsent:
+INSERT OR IGNORE INTO sessions(
+    uuid, type, status, name, tags, device_id, device_model, start_time, end_time, latitude, longitude,
+    is_contributing_to_crowd_map, time_zone, measurement_interval_millis, is_finished_on_server, share_url
+) VALUES (
+    :uuid, 'MOBILE', 'FINISHED', :name, :tags, :deviceId, :deviceModel, :startTime, :endTime, :latitude,
+    :longitude, :contribute, :timeZone, 1000, 1, :shareUrl
+);
+
+-- Only what can change after the finish (edits on the web or another phone). A row this phone is still
+-- uploading (is_finished_on_server = 0) or deleted on the phone is never touched.
+updateDownloaded:
+UPDATE sessions
+SET name = :name, tags = :tags, is_contributing_to_crowd_map = :contribute, share_url = :shareUrl
+WHERE uuid = :uuid AND type = 'MOBILE' AND is_finished_on_server = 1 AND deleted = 0;
+
+-- The walk's deletion candidates: only rows the server owns.
+selectOnServerUuids:
+SELECT uuid
+FROM sessions
+WHERE type = 'MOBILE' AND is_finished_on_server = 1 AND deleted = 0;
+
+-- Signed out: the server keeps them. A session still uploading stays, so nothing recorded is lost.
+deleteAllOnServer:
+DELETE FROM sessions
+WHERE type = 'MOBILE' AND is_finished_on_server = 1;

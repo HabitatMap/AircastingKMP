@@ -155,13 +155,14 @@ FROM sessions
 WHERE end_time IS NOT NULL AND deleted = 0
 ORDER BY start_time DESC;
 
--- Whole-session aggregates per stream of every finished session. A stream with no
+-- Whole-session aggregates per stream of every finished session. A mobile session downloaded by the walk
+-- has no readings until its details open: its avg is then the server's (server_average), min/max null. A stream with no
 -- measurements still comes back (LEFT JOIN), its aggregates null. Fixed streams never join their
 -- readings (the type check sits in ON, not WHERE, so the streams themselves still come back): we keep
 -- at most their last 24 h, so any aggregate would be wrong (-- until the server sends one).
 selectPastStreamStats:
 SELECT st.session_uuid, st.sensor_name, st.unit_symbol,
-       AVG(m.value) AS avg_value, MIN(m.value) AS min_value, MAX(m.value) AS max_value
+       COALESCE(AVG(m.value), st.server_average) AS avg_value, MIN(m.value) AS min_value, MAX(m.value) AS max_value
 FROM measurement_streams st
 JOIN sessions se ON se.uuid = st.session_uuid
 LEFT JOIN measurements m ON m.stream_id = st.id AND se.type = 'MOBILE'

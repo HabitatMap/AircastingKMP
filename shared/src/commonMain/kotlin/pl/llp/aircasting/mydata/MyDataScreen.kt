@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,8 +44,11 @@ fun MyDataScreen(
   onSeeFixedDetails: (uuid: String, sensorName: String?) -> Unit,
   onOpenActions: (uuid: String) -> Unit,
   menuActions: PastSessionMenuActions,
+  /** Pull-to-refresh: walks the whole session lists (docs/SYNC.md §3). */
+  onRefresh: () -> Unit,
 ) {
   val strings = LocalStrings.current
+  PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
   LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 48.dp)) {
     item(key = "past-header") {
       SectionTitle(
@@ -74,6 +78,7 @@ fun MyDataScreen(
         }
       }
     }
+  }
   }
   PastSessionMenuHost(state.menu, menuActions)
 }

@@ -1,13 +1,9 @@
 package pl.llp.aircasting.data.network
 
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -40,6 +36,23 @@ class FixedSessionsSync(
     write { sessions.forEach { sync(it) } }
   }
 
+  /**
+   * The whole list, page by page (docs/SYNC.md §3), each page stored as [syncList] stores one. After a
+   * complete walk, a stored session the walk never saw is deleted once its own GET answers 404. Rows
+   * deleted on the phone are left to the upload loop. Returns whether the walk completed.
+   */
+  suspend fun syncAll(): Boolean = auth.attempt(log, "fixed_sessions walk") { token ->
+    val seen = walkList(
+      fetchPage = { page -> api.listSessions(token, page).let { it.meta to it.sessions } },
+      uuidOf = FixedSessionDto::uuid,
+      store = { sessions -> write { sessions.forEach { sync(it) } } },
+    ) ?: return@attempt false
+    val unseen = withContext(ioDispatcher) { db.fixedSessionQueries.selectStoredFixedUuids().executeAsList() } - seen
+    val gone = confirmedGone(unseen) { api.getSession(token, it) }
+    write { gone.forEach { sessionQueries.deleteSession(it) } }
+    true
+  }
+
   /** `GET /fixed_sessions/{uuid}`: refreshes one session (details opened); finished there → finished here. */
   suspend fun syncSession(uuid: String) = withToken("$uuid: sync") { token ->
     val session = api.getSession(token, uuid)
@@ -61,7 +74,9 @@ class FixedSessionsSync(
     if (stream == null || newest == null) return@withToken // never reported: nothing to anchor the 24 h on
     val from = newest - HISTORY
     val start = stream.synced_until?.let { it + 1.milliseconds }?.takeIf { it > from } ?: from
-    val readings = if (start > newest) emptyList() else fetchMeasurements(token, uuid, sensorName, start, newest)
+    val readings = if (start > newest) emptyList() else {
+      fetchIn12hWindows(start, newest) { from, to -> api.measurements(token, uuid, sensorName, from, to) }
+    }
     write {
       readings.forEach {
         measurementQueries.insertMeasurement(stream.id, Instant.fromEpochMilliseconds(it.time), it.value, null, null)
@@ -69,18 +84,6 @@ class FixedSessionsSync(
       measurementStreamQueries.updateSyncedUntil(newest, stream.id)
       measurementQueries.deleteOlderThan(stream.id, from)
     }
-  }
-
-  /** [start, end] in 12 h windows (the endpoint's max, both bounds inclusive), newest first, in parallel. */
-  private suspend fun fetchMeasurements(
-    token: String, uuid: String, sensorName: String, start: Instant, end: Instant,
-  ): List<StationMeasurementDto> = coroutineScope {
-    generateSequence(end) { it - WINDOW - 1.milliseconds }
-      .takeWhile { it >= start }
-      .map { windowEnd -> async { api.measurements(token, uuid, sensorName, maxOf(start, windowEnd - WINDOW), windowEnd) } }
-      .toList()
-      .awaitAll()
-      .flatten()
   }
 
   /**
@@ -104,14 +107,7 @@ class FixedSessionsSync(
   }
 
   private suspend fun withToken(what: String, block: suspend (token: String) -> Unit) {
-    val token = auth.state.value.tokenOrNull ?: return
-    try {
-      block(token)
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      log.w(e) { "$what failed" }
-    }
+    auth.attempt(log, what) { token -> block(token).let { true } }
   }
 
   private suspend fun write(block: AppDatabase.() -> Unit) =
@@ -161,7 +157,6 @@ class FixedSessionsSync(
 
   private companion object {
     val HISTORY = 24.hours
-    val WINDOW = 12.hours
     val log = Logger.withTag("FixedSessionsSync")
   }
 }

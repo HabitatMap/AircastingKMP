@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.llp.aircasting.domain.ThresholdsRepository
+import pl.llp.aircasting.domain.session.SessionsRefresh
 import pl.llp.aircasting.recording.PhoneMicDeviceId
 import kotlin.time.Clock
 
@@ -25,7 +26,12 @@ data class ActiveUiState(
   val actions: ActiveSessionCard? = null,
   /** Uuid of the mobile / phone-mic session whose Add note sheet is open. */
   val addingNote: String? = null,
+  /** A list walk is running: the pull-to-refresh indicator. */
+  val refreshing: Boolean = false,
 )
+
+/** The overlays and the indicator, as one combine source: combine's typed overloads stop at five flows. */
+private data class Overlays(val confirming: String?, val actions: String?, val note: String?, val refreshing: Boolean)
 
 class ActiveViewModel(
   sessions: ActiveSessionsRepository,
@@ -33,6 +39,7 @@ class ActiveViewModel(
   thresholds: ThresholdsRepository,
   /** Judges "Offline" on each emission; the fixed list re-emits every poll, so it stays current. */
   private val clock: Clock,
+  private val refresher: SessionsRefresh,
   private val finish: suspend (uuid: String) -> Unit,
 ) : ViewModel() {
   /** Chosen chip per session uuid. Kept in memory only; legacy also persists it (SelectedStreams). */
@@ -48,9 +55,8 @@ class ActiveViewModel(
     fixedSessions.observeFixed().onStart { emit(emptyList()) },
     thresholds.observe(),
     selectedSensors,
-    // One source for the overlays: combine's typed overloads stop at five flows.
-    combine(confirming, actionsFor, noteFor, ::Triple),
-  ) { all, fixed, levels, selected, (confirmingUuid, actionsUuid, noteUuid) ->
+    combine(confirming, actionsFor, noteFor, refresher.refreshing, ::Overlays),
+  ) { all, fixed, levels, selected, (confirmingUuid, actionsUuid, noteUuid, refreshing) ->
     fun List<ActiveMobileSession>.cards() =
       map { activeSessionCard(it.session, it.readings, levels, selected[it.session.uuid]) }
     val (mic, airBeam) = all.partition { it.session.deviceId == PhoneMicDeviceId }
@@ -68,11 +74,18 @@ class ActiveViewModel(
       actions = cards.firstOrNull { it.uuid == actionsUuid },
       // Notes exist only on mobile sessions (/mobile_sessions/{uuid}/notes): never a fixed card.
       addingNote = (mobile + microphone).firstOrNull { it.uuid == noteUuid }?.uuid,
+      refreshing = refreshing,
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActiveUiState())
 
 
   fun selectStream(uuid: String, sensorName: String) = selectedSensors.update { it + (uuid to sensorName) }
+
+  /** Pull-to-refresh: the active fixed sessions now, and the whole session lists (docs/SYNC.md §3). */
+  fun refresh() {
+    fixedSessions.refresh()
+    viewModelScope.launch { refresher.refreshNow() }
+  }
 
   /** The Offline card's Reconnect: re-config over BLE isn't built, so it checks the server now. */
   fun reconnect() = fixedSessions.refresh()

@@ -2,6 +2,8 @@ package pl.llp.aircasting.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
@@ -21,9 +23,10 @@ fun PastSessionsDestination(
 ) {
   val vm = koinViewModel<PastSessionsViewModel>()
   val state by vm.state.collectAsStateWithLifecycle()
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
   PastSessionsScreen(
     state, onBack = onBack, onSelectStream = vm::selectStream,
     onSeeDetails = onOpenSession, onSeeFixedDetails = onOpenFixedSession,
-    onOpenActions = vm::openActions, menuActions = vm.menuActions(),
+    onOpenActions = vm::openActions, menuActions = vm.menuActions(), onRefresh = vm::refresh,
   )
 }

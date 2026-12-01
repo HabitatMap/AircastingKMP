@@ -20,6 +20,7 @@ import pl.llp.aircasting.domain.session.Session
 import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.explore.FakeThresholdsRepository
+import pl.llp.aircasting.mydata.FakeSessionsRefresh
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -43,9 +44,10 @@ class ActiveViewModelTest {
     aliases = mapOf("AirBeamMini-PM2.5" to "AirBeam-PM2.5"),
   )
   private val finished = mutableListOf<String>()
+  private val refresh = FakeSessionsRefresh()
 
   private fun TestScope.subscribedViewModel(): ActiveViewModel {
-    val vm = ActiveViewModel(repo, fixedRepo, thresholds, FixedClock(T0), finish = { finished += it })
+    val vm = ActiveViewModel(repo, fixedRepo, thresholds, FixedClock(T0), refresh, finish = { finished += it })
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
     return vm
   }
@@ -221,6 +223,27 @@ class ActiveViewModelTest {
 
     assertEquals(listOf("f"), fixedRepo.finished)
     assertEquals(emptyList(), finished)
+  }
+
+  @Test
+  fun pull_to_refresh_refetches_the_active_fixed_sessions_and_walks_the_session_lists() = runTest {
+    val vm = subscribedViewModel()
+
+    vm.refresh()
+    advanceUntilIdle()
+
+    assertEquals(1, fixedRepo.refreshes)
+    assertEquals(1, refresh.forcedWalks)
+  }
+
+  @Test
+  fun the_state_shows_the_refresh_indicator_while_a_walk_runs() = runTest {
+    val vm = subscribedViewModel()
+
+    refresh.refreshing.value = true
+    advanceUntilIdle()
+
+    assertEquals(true, vm.state.value.refreshing)
   }
 
   @Test

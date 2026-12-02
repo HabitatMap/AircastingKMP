@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import co.touchlab.kermit.Logger.Companion.tag
@@ -342,6 +343,7 @@ internal fun SessionField(
   enabled: Boolean = true,
   /** [hint] is an error message: red, like the field's indicator. */
   isError: Boolean = false,
+  keyboardType: KeyboardType = KeyboardType.Text,
 ) {
   val strings = LocalStrings.current
   val fieldState = rememberReportingFieldState(value, onValueChange)
@@ -365,7 +367,7 @@ internal fun SessionField(
     },
     supportingText = hint?.let { { Text(it) } },
     isError = isError,
-    keyboardOptions = KeyboardOptions(imeAction = imeAction),
+    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
     lineLimits = TextFieldLineLimits.SingleLine,
     colors = sessionFieldColors(),
   )

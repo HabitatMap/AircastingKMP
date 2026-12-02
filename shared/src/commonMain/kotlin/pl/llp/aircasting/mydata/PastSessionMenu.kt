@@ -43,13 +43,20 @@ class PastSessionMenuActions(
   val onTagDraft: (String) -> Unit,
   val onRemoveTag: (String) -> Unit,
   val onSave: () -> Unit,
+  /** Export to CSV ›: the Actions sheet gives way to the CSV Export sheet, which the route hosts. */
+  val onExport: (uuid: String) -> Unit,
 )
 
+/** [export] opens the CSV Export sheet on a session: its own ViewModel, shared with Active. */
 @Composable
-fun PastSessionsViewModel.menuActions() = remember(this) {
+fun PastSessionsViewModel.menuActions(export: (uuid: String) -> Unit) = remember(this, export) {
   PastSessionMenuActions(
     ::requestDelete, ::confirmDelete, ::closeMenu, ::openEdit, ::openRename, ::openEditTags,
     ::editName, ::editTagDraft, ::removeTag, ::save,
+    onExport = { uuid ->
+      closeMenu()
+      export(uuid)
+    },
   )
 }
 
@@ -88,8 +95,7 @@ private fun ActionsSheet(card: PastSessionCard, actions: PastSessionMenuActions)
         },
         supporting = strings.pastSessionShareUnavailable.takeIf { card.shareLink == null },
       )
-      // Stub: CSV export isn't built. The chevron is Figma's: export will open its own step.
-      ActionRow(Res.drawable.ic_ios_share, strings.sessionExportCsv, colors.onSurface, onClick = {}, chevron = true)
+      ActionRow(Res.drawable.ic_ios_share, strings.sessionExportCsv, colors.onSurface, onClick = { actions.onExport(card.uuid) }, chevron = true)
       ActionRow(Res.drawable.ic_delete, strings.pastSessionDelete, colors.error, actions.onRequestDelete)
     }
   }

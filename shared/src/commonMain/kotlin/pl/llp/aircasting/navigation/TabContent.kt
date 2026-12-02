@@ -19,6 +19,8 @@ import pl.llp.aircasting.domain.ExploreFilters
 import pl.llp.aircasting.domain.MeasurementType
 import pl.llp.aircasting.explore.ExploreScreen
 import pl.llp.aircasting.explore.ExploreViewModel
+import pl.llp.aircasting.export.SessionExportHost
+import pl.llp.aircasting.export.SessionExportViewModel
 import pl.llp.aircasting.mydata.MyDataScreen
 import pl.llp.aircasting.mydata.PastSessionsViewModel
 import pl.llp.aircasting.mydata.menuActions
@@ -54,6 +56,7 @@ private fun MyDataRoute(
   onOpenFixedSession: (String, String?) -> Unit,
 ) {
   val vm = koinViewModel<PastSessionsViewModel>()
+  val export = koinViewModel<SessionExportViewModel>()
   val state by vm.state.collectAsStateWithLifecycle()
   // Also on the return from the background: the walk is throttled, so this costs nothing right after one.
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
@@ -64,9 +67,10 @@ private fun MyDataRoute(
     onSeeDetails = onOpenSession,
     onSeeFixedDetails = onOpenFixedSession,
     onOpenActions = vm::openActions,
-    menuActions = vm.menuActions(),
+    menuActions = vm.menuActions(export::open),
     onRefresh = vm::refresh,
   )
+  SessionExportHost(export)
 }
 
 @Composable
@@ -76,6 +80,7 @@ private fun ActiveRoute(
   onOpenFixedSession: (String, String?) -> Unit,
 ) {
   val vm = koinViewModel<ActiveViewModel>()
+  val export = koinViewModel<SessionExportViewModel>()
   val state by vm.state.collectAsStateWithLifecycle()
   ActiveScreen(
     state = state,
@@ -92,9 +97,14 @@ private fun ActiveRoute(
     onOpenActions = vm::openActions,
     onCloseActions = vm::closeActions,
     onAddNote = vm::addNote,
+    onExport = { uuid ->
+      vm.closeActions()
+      export.open(uuid)
+    },
     onRefresh = vm::refresh,
   )
   state.addingNote?.let { AddNoteSheet(it, onClose = vm::closeNote) }
+  SessionExportHost(export)
 }
 
 /**

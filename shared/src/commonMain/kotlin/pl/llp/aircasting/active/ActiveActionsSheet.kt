@@ -16,11 +16,11 @@ import pl.llp.aircasting.ui.rememberShareText
 
 /**
  * The Active card's ⋯ sheet. Figma draws the ⋯ (461:2780) but no sheet for it: this one is styled
- * like My Data's (1014:31165). Done and Cancel both just close. Favorites, notification and export
+ * like My Data's (1014:31165). Done and Cancel both just close. Favorites and notification
  * are inert stubs until those features exist.
  */
 @Composable
-fun ActiveActionsSheet(card: ActiveSessionCard, onClose: () -> Unit, onAddNote: () -> Unit) {
+fun ActiveActionsSheet(card: ActiveSessionCard, onClose: () -> Unit, onAddNote: () -> Unit, onExport: () -> Unit) {
   val strings = LocalStrings.current
   val color = MaterialTheme.colorScheme.onSurface
   val share = rememberShareText()
@@ -45,7 +45,9 @@ fun ActiveActionsSheet(card: ActiveSessionCard, onClose: () -> Unit, onAddNote: 
         // Legacy MobileActiveSessionActionsBottomSheet: Add note, on mobile sessions only.
         ActionRow(Res.drawable.ic_add_notes, strings.notesAdd, color, onAddNote)
       }
-      ActionRow(Res.drawable.ic_ios_share, strings.sessionExportCsv, color, onClick = {}, chevron = true)
+      // My Data's CSV Export sheet. A recording mobile session is created on the server as it uploads; until
+      // then the server answers 400 and the sheet says "upload pending", as legacy does.
+      ActionRow(Res.drawable.ic_ios_share, strings.sessionExportCsv, color, onExport, chevron = true)
     }
   }
 }

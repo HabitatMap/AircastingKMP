@@ -26,7 +26,8 @@ legacy's `MOBILE_DORMANT` tab).
 
 **Built (2026-11-23):** Past Sessions only — section, empty card, "View all" list, See details.
 **Parked:** Favorites, search, Filters, the list/card view toggle; in the card's ⋯ menu, Add to
-favorites and Export to CSV are **stub rows** (*added 2026-11-30*): drawn in Figma order, tap does nothing.
+favorites is a **stub row** (*added 2026-11-30*): drawn in Figma order, tap does nothing.
+**Added (2026-12-01):** Export to CSV — see *Card ⋯ menu* → Export.
 **Added (2026-11-25):** finished fixed sessions in Past Sessions — see *Fixed sessions* below.
 
 ## Decided rules
@@ -55,10 +56,25 @@ favorites and Export to CSV are **stub rows** (*added 2026-11-30*): drawn in Fig
 ## Card ⋯ menu (*added 2026-11-27*)
 
 The ⋯ on every Past card (overview and list) opens the **Actions** sheet (Figma `1014:31165`): Edit ›,
-Add to favorites, Share a session, Export to CSV ›, Delete. Favorites and Export are inert stubs until those
-features exist (*decided 2026-11-30*, same as Active's "Finish & sync now"). Cancel
+Add to favorites, Share a session, Export to CSV ›, Delete. Favorites is an inert stub until that
+feature exists (*decided 2026-11-30*, same as Active's "Finish & sync now"). Cancel
 and Done both just close it: each row acts on its own. State lives in `PastSessionsViewModel` as
 `menu` (uuid + step), resolved to the card on each emission, so a session that leaves the list closes it.
+
+**Export to CSV ›** (*added 2026-12-01*) → the **CSV Export** sheet (Figma `717:4362`), which replaces the
+Actions sheet: "Enter your email address below to receive a CSV file of your readings.", an email field and
+**Send**. The **server** builds the CSV and emails it (`GET /api/sessions/export_by_uuid.json?uuid&email`,
+public, not on v3 yet); the phone writes no file. Same sheet on Active's cards — `export/SessionExportViewModel`,
+hosted by each route (`SessionExportHost`), opened by uuid.
+- The field starts with the **account email** (legacy starts empty; Figma draws the label "Enter new email").
+- Validation: legacy `isValidEmail` = Android `Patterns.EMAIL_ADDRESS`, ported as a common `Regex`; the
+  address is trimmed. Invalid → field error, nothing sent.
+- Done and Send both send. Answer **200** → the form gives way to legacy's toast text ("Exported sessions will
+  be emailed within minutes…"); Done closes. **400** (spec: unknown uuid = a mobile session not created on
+  the server yet) → "Session upload pending…" (legacy `SessionUploadPendingError`, which legacy shows for any
+  refusal). Anything else / offline → "Couldn't send…". The form stays for a retry.
+- **Why not a local file:** legacy builds a zipped CSV on the phone (`CSVHelper`) only for *locationless*
+  sessions, which never reach the server. The rewrite has none, so every export goes through the server.
 
 **Delete** → dialog "Are you sure you want to delete {name}?" — **Keep** / **Delete session**.
 - **Offline-first tombstone** (*decided 2026-11-27*): Delete sets `sessions.deleted = 1`; the card leaves

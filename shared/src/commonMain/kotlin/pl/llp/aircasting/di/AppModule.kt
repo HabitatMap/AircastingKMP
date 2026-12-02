@@ -69,7 +69,7 @@ import pl.llp.aircasting.explore.StationDetailsRepository
 import pl.llp.aircasting.explore.StationDetailsViewModel
 import pl.llp.aircasting.explore.StationGraphViewModel
 import pl.llp.aircasting.explore.StationMeasurementsRepository
-import pl.llp.aircasting.explore.observe
+import pl.llp.aircasting.explore.refreshing
 import pl.llp.aircasting.home.FakeHomeRepository
 import pl.llp.aircasting.home.HomeRepository
 import pl.llp.aircasting.home.HomeViewModel
@@ -239,7 +239,7 @@ val exploreModule = module {
   single<ExploreMapRepository> { NetworkExploreMapRepository(get()) }
   viewModelOf(::ExploreViewModel)
   single<StationDetailsRepository> { NetworkStationDetailsRepository(get()) }
-  viewModel { (uuid: String) -> StationDetailsViewModel(get<StationDetailsRepository>().observe(uuid), get()) }
+  viewModel { (uuid: String) -> StationDetailsViewModel(get<StationDetailsRepository>().refreshing(uuid), get()) }
   single<StationMeasurementsRepository> { NetworkStationMeasurementsRepository(get<ExploreMapApi>()) }
   viewModel { (uuid: String, stream: StationStream, timeZone: TimeZone) ->
     StationGraphViewModel(uuid, stream, timeZone, get())

@@ -15,6 +15,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class NetworkStationMeasurementsRepositoryTest {
@@ -52,6 +54,28 @@ class NetworkStationMeasurementsRepositoryTest {
 
     // 14:00 and 01:00 UTC = 09:00 and (the day before) 20:00 in New York, EST (UTC−5), packed as UTC.
     assertEquals(setOf(ChartPoint(1793869200.0, 19.0), ChartPoint(1793822400.0, 29.0)), points.toSet())
+  }
+
+  @Test
+  fun asks_for_one_window_from_just_after_the_previous_fetch_up_to_now() = runTest {
+    val requests = mutableListOf<HttpRequestData>()
+    val now = NEWEST + 1.minutes
+
+    repository { requests += it; "[]" }.since("87d8", "Government-Ozone", NEWEST, now, TimeZone.UTC)
+
+    val request = requests.single()
+    assertEquals((NEWEST + 1.milliseconds).toEpochMilliseconds(), request.url.parameters["start_time"]!!.toLong())
+    assertEquals(now.toEpochMilliseconds(), request.url.parameters["end_time"]!!.toLong())
+  }
+
+  @Test
+  fun a_gap_longer_than_12h_asks_only_for_the_last_12h() = runTest {
+    val requests = mutableListOf<HttpRequestData>()
+    val now = NEWEST + 30.hours
+
+    repository { requests += it; "[]" }.since("87d8", "Government-Ozone", NEWEST, now, TimeZone.UTC)
+
+    assertEquals((now - 12.hours).toEpochMilliseconds(), requests.single().url.parameters["start_time"]!!.toLong())
   }
 
   private fun repository(body: (HttpRequestData) -> String): StationMeasurementsRepository {

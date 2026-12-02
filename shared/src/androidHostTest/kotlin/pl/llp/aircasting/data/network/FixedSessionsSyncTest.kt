@@ -316,6 +316,58 @@ class FixedSessionsSyncTest {
   }
 
   @Test
+  fun an_open_graph_of_an_active_session_fetches_the_new_readings_every_minute() = runTest {
+    auth.start("user-token", PROFILE)
+    sync().syncList()
+    backgroundScope.launch { details().observePoints("f1", PM25, TimeZone.UTC).collect {} }
+    runCurrent()
+    val newer = NEWEST + 1.minutes
+    sessionJson = SESSION_JSON.replace(""""time":1786706940000""", """"time":${newer.toEpochMilliseconds()}""")
+    requests.clear()
+
+    advanceTimeBy(POLL)
+    runCurrent()
+
+    // The session first: its newest reading is what the measurements request reaches up to.
+    assertEquals("/api/v3/fixed_sessions/f1", requests.first().url.encodedPath)
+    val measurements = requests.single { it.url.encodedPath.endsWith("/measurements") }
+    assertEquals((NEWEST + 1.milliseconds).toEpochMilliseconds(), measurements.startTime())
+    assertEquals(newer.toEpochMilliseconds(), measurements.endTime())
+  }
+
+  @Test
+  fun an_open_graph_stops_polling_once_the_server_finishes_the_session() = runTest {
+    auth.start("user-token", PROFILE)
+    sync().syncList()
+    backgroundScope.launch { details().observePoints("f1", PM25, TimeZone.UTC).collect {} }
+    runCurrent()
+    sessionJson = SESSION_JSON.replace(""""finished_at":null""", """"finished_at":$FINISHED_AT""")
+    advanceTimeBy(POLL)
+    runCurrent() // this round learns the session is finished
+    requests.clear()
+
+    advanceTimeBy(POLL * 3)
+    runCurrent()
+
+    assertEquals(emptyList(), requests)
+  }
+
+  @Test
+  fun an_open_graph_of_a_finished_session_never_polls() = runTest {
+    auth.start("user-token", PROFILE)
+    listJson = LIST_JSON.replace(""""finished_at":null""", """"finished_at":$FINISHED_AT""")
+    sync().syncList()
+    backgroundScope.launch { details().observePoints("f1", PM25, TimeZone.UTC).collect {} }
+    runCurrent()
+    requests.clear()
+
+    advanceTimeBy(POLL * 3)
+    runCurrent()
+
+    assertEquals(emptyList(), requests)
+  }
+
+  @Test
   fun signing_out_deletes_the_fixed_sessions_with_their_readings_but_not_mobile_ones() = runTest {
     auth.start("user-token", PROFILE)
     sync().syncList()

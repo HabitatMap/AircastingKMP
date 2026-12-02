@@ -4,15 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -47,37 +46,46 @@ class StationDetailsViewModel(
   private val thresholds: ThresholdsRepository,
   private val preferredSensor: String? = null,
 ) : ViewModel() {
-  /** The latest emission + the chip; [state] adds the threshold on top. */
+  /** The latest emission + the chip; [state] adds the threshold on top. Kept across re-subscriptions. */
   private val loaded = MutableStateFlow<StationDetailsState>(StationDetailsState.Loading)
 
-  /** The current collection of [details]: a retry cancels it before starting a fresh one. */
-  private var collecting: Job? = null
+  /** Bumped by a retry: collectLatest drops the failed collection and starts a fresh one. */
+  private val attempts = MutableStateFlow(0)
 
-  // Thresholds are a live DB flow: an edit elsewhere recolours this screen without refetching.
-  val state: StateFlow<StationDetailsState> = combine(loaded, thresholds.observe()) { state, all ->
-    if (state !is StationDetailsState.Content) state
-    else state.selected?.sensorName.let { sensor ->
-      state.copy(threshold = sensor?.let(all::forSensor), defaultThreshold = sensor?.let(all::defaultFor))
+  /**
+   * Emits nothing: folds [details] into [loaded]. Runs only while [state] is collected, so an Explore
+   * station's refresh loop stops when the screen is off-screen and re-fetches when it is back.
+   */
+  private val collecting = flow<Nothing> {
+    attempts.collectLatest { attempt ->
+      if (attempt > 0) loaded.value = StationDetailsState.Loading
+      try {
+        details.collect { new -> loaded.update { it.with(new) } }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        log.w(e) { "Details load failed" }
+        // Already showing a station (e.g. back on screen while offline): keep it rather than Retry.
+        loaded.update { if (it is StationDetailsState.Content) it else StationDetailsState.Error }
+      }
     }
   }
+
+  // Thresholds are a live DB flow: an edit elsewhere recolours this screen without refetching.
+  // WhileSubscribed(5 s): a rotation re-subscribes within it, so it doesn't refetch.
+  val state: StateFlow<StationDetailsState> = merge(
+    combine(loaded, thresholds.observe()) { state, all ->
+      if (state !is StationDetailsState.Content) state
+      else state.selected?.sensorName.let { sensor ->
+        state.copy(threshold = sensor?.let(all::forSensor), defaultThreshold = sensor?.let(all::defaultFor))
+      }
+    },
+    collecting,
+  )
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StationDetailsState.Loading)
 
-  // Last on purpose: property initialisers and init blocks run top to bottom, so `loaded` and
-  // `collecting` must exist first. Collect once here; rotation keeps the ViewModel, so no refetch.
-  init { load() }
-
-  /** (Re)collects [details]. Cold one-shot flow → a refetch; live DB flow → a fresh subscription. */
-  fun load() {
-    collecting?.cancel()
-    loaded.value = StationDetailsState.Loading
-    collecting = details
-      .onEach { new -> loaded.update { it.with(new) } }
-      .catch { e ->
-        log.w(e) { "Details load failed" }
-        loaded.value = StationDetailsState.Error
-      }
-      .launchIn(viewModelScope)
-  }
+  /** Retry after Error: a fresh collection. Cold one-shot flow → a refetch; live DB flow → a fresh subscription. */
+  fun load() = attempts.update { it + 1 }
 
   /**
    * Folds one emission into the current state. Only the first Content picks the chip

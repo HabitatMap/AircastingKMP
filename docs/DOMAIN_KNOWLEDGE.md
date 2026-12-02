@@ -573,12 +573,17 @@ graph/map.
   else the nearest within 16 dp, newest wins on a tie. Tapping the bubble
   or empty map closes it.
 
-**Own mobile session details — stats and graph window** (*checked 2026-11-14*):
-- **Stats cover the whole session.** Legacy `StatisticsContainer` computes Avg / Peak over the
-  selected stream's measurements (`measurementsValuesForSpan`, all of them when no span is set);
-  Now = the newest reading. The redesign (Figma `859:7216`) shows **Now · Avg. · Min. · Max.**, so
-  Min is added on the same basis. Values rounded to whole numbers, like the server rounds Explore
-  station values. Rewrite: `selectSessionStreamStats` (`Session.sq`) → `LocalSessionDetailsRepository`.
+**Own session details — stats and graph window** (*checked 2026-11-14*, stats *decided 2026-12-02*):
+- **Avg. · Min. · Max. cover the graph's visible window**, not the whole session (*decided
+  2026-12-02*), for every own session on Active and My Data: mobile and fixed, live and finished.
+  Explore stations keep the server's NOW · MIN. 24H · MAX. 24H. Only readings on screen count, edges
+  included (`windowStats`, `ui/chart/WindowStats.kt`); the chart reports them as the view pans and
+  zooms (`MeasurementChart(onVisibleStats)`), and they stay as last seen while the Map or Notes tab is
+  open. Dashes until a reading is on screen. Now = the newest reading, shown only while live. Values
+  rounded to whole numbers, like the server rounds Explore station values. This also gives own
+  *fixed* sessions their Avg. · Min. · Max.: the server sends no aggregate, but the graph has the
+  readings. Legacy differed: `StatisticsContainer` computed Avg / Peak over the selected span
+  (`measurementsValuesForSpan`), all measurements when none was set.
 - **Graph = the whole session, not 24 h.** Legacy `GraphDataGenerator` takes all of the session's
   measurements and averages them down to ~1000 entries. The rewrite passes every point; the chart
   decimates the visible window (LTTB, `ChartWindow.kt`) instead of averaging. Contrast: Explore

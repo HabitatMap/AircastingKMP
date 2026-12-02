@@ -22,7 +22,8 @@ fun StationDetailsDestination(uuid: String, onBack: () -> Unit) {
   StationDetailsScreen(
     state, onBack = onBack, onRetry = vm::load, onSelectStream = vm::selectStream,
     onThresholdChange = vm::saveThreshold,
-    graph = { details, stream, threshold, modifier -> StationGraph(details, stream, threshold, modifier) },
+    // Explore's stats are the server's 24 h, not the graph's window.
+    graph = { details, stream, threshold, _, modifier -> StationGraph(details, stream, threshold, modifier) },
     map = { details, stream, threshold, fullScreen, modifier ->
       StationMap(details, stream, threshold, interactive = fullScreen, modifier)
     },

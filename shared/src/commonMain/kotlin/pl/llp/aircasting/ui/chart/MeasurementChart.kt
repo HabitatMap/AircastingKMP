@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
@@ -66,6 +67,9 @@ import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
 import pl.llp.aircasting.domain.MeasurementLevel
@@ -92,6 +96,7 @@ private class ChartViewConfiguration(system: ViewConfiguration, override val tou
  * @param threshold null = no bands, as the uncoloured header.
  * @param minVisibleSeconds the furthest pinch zoom-in, in seconds visible.
  * @param notes note markers, in the same x/y as [points] (Figma "Timeline note indicator").
+ * @param onVisibleStats the avg/min/max of the readings on screen, each time they change (windowStats).
  */
 @Composable
 fun MeasurementChart(
@@ -101,6 +106,7 @@ fun MeasurementChart(
   modifier: Modifier = Modifier,
   minVisibleSeconds: Double = MIN_VISIBLE_SECONDS,
   notes: List<ChartPoint> = emptyList(),
+  onVisibleStats: ((WindowStats?) -> Unit)? = null,
 ) {
   val modelProducer = remember { CartesianChartModelProducer() }
   val visibleRange = remember { VisibleRangeProbe() }
@@ -118,6 +124,17 @@ fun MeasurementChart(
       modelProducer.runTransaction { lineModel { series(draw.map { it.x }, draw.map { it.y }) } }
       loaded = window
     }
+  }
+
+  // The probe reports every frame of a pan; the rounded stats change far less often, so only
+  // changes reach the caller. Computed off the main thread: a zoomed-out view can span 10⁴+ points.
+  val reportStats by rememberUpdatedState(onVisibleStats)
+  if (onVisibleStats != null) LaunchedEffect(points) {
+    visibleRange.value.filterNotNull()
+      .map { windowStats(points, it) }
+      .distinctUntilChanged()
+      .flowOn(Dispatchers.Default)
+      .collect { reportStats?.invoke(it) }
   }
 
   val aq = LocalAqColors.current

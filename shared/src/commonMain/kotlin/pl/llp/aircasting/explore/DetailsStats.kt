@@ -2,36 +2,32 @@ package pl.llp.aircasting.explore
 
 import pl.llp.aircasting.domain.StationDetails
 import pl.llp.aircasting.domain.StationStream
-import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.i18n.Strings
+import pl.llp.aircasting.ui.chart.WindowStats
 import pl.llp.aircasting.ui.format.DateFormatter
 
 /** One stat column on the details screen. */
 internal data class DetailsStat(val label: String, val value: Int?)
 
 /**
- * - Explore station: NOW · MIN. 24H · MAX. 24H, the server's last 24 h.
- * - Our live session: NOW · AVG. · MIN. · MAX. over the whole session (Figma 859:7216).
- * - Our own fixed session: NOW only while live; AVG. · MIN. · MAX. empty once finished (see below).
- * - Our finished session: AVG. · MIN. · MAX.: nothing is "now" any more. Legacy hides the stats
- *   for dormant sessions entirely; the redesign's past session card shows these three.
+ * - Explore station: NOW · MIN. 24H · MAX. 24H, the server's last 24 h. [window] is ignored.
+ * - Our own live session, mobile or fixed: NOW · AVG. · MIN. · MAX. (Figma 859:7216).
+ * - Our own finished session: AVG. · MIN. · MAX.: nothing is "now" any more.
+ *
+ * Our own sessions' AVG. · MIN. · MAX. cover the readings the graph has on screen ([window]),
+ * not the whole session (*decided 2026-12-02*); null = none on screen yet, shown as dashes.
  */
-internal fun StationDetails.stats(stream: StationStream, strings: Strings): List<DetailsStat> {
+internal fun StationDetails.stats(stream: StationStream, strings: Strings, window: WindowStats?): List<DetailsStat> {
   val now = DetailsStat(strings.stationNow, stream.value)
   if (startTime == null) {
     return listOf(now, DetailsStat(strings.stationMin24h, stream.min), DetailsStat(strings.stationMax24h, stream.max))
   }
-  fun wholeSession(avg: Int?, min: Int?, max: Int?) = listOf(
-    DetailsStat(strings.pastSessionsAvg.uppercase(), avg),
-    DetailsStat(strings.pastSessionsMin.uppercase(), min),
-    DetailsStat(strings.pastSessionsMax.uppercase(), max),
+  val visible = listOf(
+    DetailsStat(strings.pastSessionsAvg.uppercase(), window?.avg),
+    DetailsStat(strings.pastSessionsMin.uppercase(), window?.min),
+    DetailsStat(strings.pastSessionsMax.uppercase(), window?.max),
   )
-  // Our own fixed session: the server sends no avg/min/max (/fixed_sessions has only the last reading),
-  // and a fixed session can run for months, so they'd need a server-side aggregate. NOW while live;
-  // once finished, the finished columns, empty (--) until then.
-  if (type == SessionType.FIXED) return if (endTime == null) listOf(now) else wholeSession(null, null, null)
-  val whole = wholeSession(stream.avg, stream.min, stream.max)
-  return if (endTime == null) listOf(now) + whole else whole
+  return if (endTime == null) listOf(now) + visible else visible
 }
 
 /**

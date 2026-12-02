@@ -7,6 +7,7 @@ import pl.llp.aircasting.domain.StationStream
 import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.i18n.EnStrings
 import pl.llp.aircasting.settings.app.RegionalFormat
+import pl.llp.aircasting.ui.chart.WindowStats
 import pl.llp.aircasting.ui.format.DateFormatter
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +18,7 @@ import kotlin.time.Instant
 class DetailsStatsTest {
   private val start = Instant.parse("2026-11-23T12:34:00Z")
   private val dates = DateFormatter(RegionalFormat.UK)
-  private val stream = StationStream(1, "AirBeamMini-PM2.5", "µg/m³", value = 7, min = 3, max = 40, measuredAt = start, avg = 12)
+  private val stream = StationStream(1, "AirBeamMini-PM2.5", "µg/m³", value = 7, min = 3, max = 40, measuredAt = start)
 
   private fun details(
     startTime: Instant? = null, endTime: Instant? = null, streams: List<StationStream> = listOf(stream),
@@ -27,43 +28,54 @@ class DetailsStatsTest {
     startTime = startTime, endTime = endTime,
   )
 
+  /** What the graph has on screen: different from the stream's own min/max, so a test shows which one it used. */
+  private val window = WindowStats(avg = 9, min = 5, max = 20)
+
   @Test
   fun explore_station_shows_now_and_the_last_24h() {
     assertEquals(
       listOf(DetailsStat("NOW", 7), DetailsStat("MIN. 24H", 3), DetailsStat("MAX. 24H", 40)),
-      details().stats(stream, EnStrings),
+      details().stats(stream, EnStrings, window),
     )
   }
 
   @Test
-  fun live_session_shows_now_and_whole_session_avg_min_max() {
+  fun live_session_shows_now_and_the_visible_window_avg_min_max() {
     assertEquals(
-      listOf(DetailsStat("NOW", 7), DetailsStat("AVG.", 12), DetailsStat("MIN.", 3), DetailsStat("MAX.", 40)),
-      details(startTime = start).stats(stream, EnStrings),
+      listOf(DetailsStat("NOW", 7), DetailsStat("AVG.", 9), DetailsStat("MIN.", 5), DetailsStat("MAX.", 20)),
+      details(startTime = start).stats(stream, EnStrings, window),
     )
   }
 
   @Test
-  fun own_fixed_session_shows_only_now_until_the_server_sends_stats() {
+  fun live_own_fixed_session_shows_now_and_the_visible_window_avg_min_max() {
     assertEquals(
-      listOf(DetailsStat("NOW", 7)),
-      details(startTime = start).copy(type = SessionType.FIXED).stats(stream, EnStrings),
-    )
-  }
-
-  @Test
-  fun finished_own_fixed_session_shows_empty_avg_min_max_until_the_server_sends_them() {
-    assertEquals(
-      listOf(DetailsStat("AVG.", null), DetailsStat("MIN.", null), DetailsStat("MAX.", null)),
-      details(startTime = start, endTime = start + 6.hours).copy(type = SessionType.FIXED).stats(stream, EnStrings),
+      listOf(DetailsStat("NOW", 7), DetailsStat("AVG.", 9), DetailsStat("MIN.", 5), DetailsStat("MAX.", 20)),
+      details(startTime = start).copy(type = SessionType.FIXED).stats(stream, EnStrings, window),
     )
   }
 
   @Test
   fun finished_session_has_no_now() {
     assertEquals(
-      listOf(DetailsStat("AVG.", 12), DetailsStat("MIN.", 3), DetailsStat("MAX.", 40)),
-      details(startTime = start, endTime = start + 6.hours).stats(stream, EnStrings),
+      listOf(DetailsStat("AVG.", 9), DetailsStat("MIN.", 5), DetailsStat("MAX.", 20)),
+      details(startTime = start, endTime = start + 6.hours).stats(stream, EnStrings, window),
+    )
+  }
+
+  @Test
+  fun finished_own_fixed_session_shows_the_visible_window_avg_min_max() {
+    assertEquals(
+      listOf(DetailsStat("AVG.", 9), DetailsStat("MIN.", 5), DetailsStat("MAX.", 20)),
+      details(startTime = start, endTime = start + 6.hours).copy(type = SessionType.FIXED).stats(stream, EnStrings, window),
+    )
+  }
+
+  @Test
+  fun own_session_shows_empty_avg_min_max_while_no_reading_is_on_screen() {
+    assertEquals(
+      listOf(DetailsStat("NOW", 7), DetailsStat("AVG.", null), DetailsStat("MIN.", null), DetailsStat("MAX.", null)),
+      details(startTime = start).stats(stream, EnStrings, window = null),
     )
   }
 

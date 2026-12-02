@@ -74,8 +74,8 @@ private fun SelectSessionStreamStats.toStream() = StationStream(
   sensorName = sensor_name,
   unitSymbol = unit_symbol,
   value = now_value?.roundToInt(),
-  min = min_value?.roundToInt(),
-  max = max_value?.roundToInt(),
+  // The details stats' min/max come from the graph window (windowStats); only Explore's 24 h fills these.
+  min = null,
+  max = null,
   measuredAt = now_time,
-  avg = avg_value?.roundToInt(),
 )

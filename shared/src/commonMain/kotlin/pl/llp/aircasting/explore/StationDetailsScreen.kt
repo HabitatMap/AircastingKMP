@@ -47,6 +47,7 @@ import pl.llp.aircasting.i18n.Strings
 import pl.llp.aircasting.map.FullScreenButton
 import pl.llp.aircasting.settings.SettingsScaffold
 import pl.llp.aircasting.ui.ageLabel
+import pl.llp.aircasting.ui.chart.WindowStats
 import pl.llp.aircasting.ui.components.DotSeparatedRow
 import pl.llp.aircasting.ui.components.ErrorState
 import pl.llp.aircasting.ui.components.LevelBadge
@@ -67,7 +68,11 @@ fun StationDetailsScreen(
   onRetry: () -> Unit,
   onSelectStream: (streamId: Long) -> Unit,
   onThresholdChange: (SensorThreshold) -> Unit,
-  graph: @Composable (details: StationDetails, stream: StationStream, threshold: SensorThreshold?, modifier: Modifier) -> Unit,
+  /** [onVisibleStats]: own sessions' graphs report what's on screen there for the AVG. · MIN. · MAX. stats. */
+  graph: @Composable (
+    details: StationDetails, stream: StationStream, threshold: SensorThreshold?,
+    onVisibleStats: (WindowStats?) -> Unit, modifier: Modifier,
+  ) -> Unit,
   /** [fullScreen]: a fixed station's map pans and zooms only there; a mobile track's does both. */
   map: @Composable (details: StationDetails, stream: StationStream, threshold: SensorThreshold?, fullScreen: Boolean, modifier: Modifier) -> Unit,
   /** App-bar icons, e.g. add note on an own active session. */
@@ -114,13 +119,16 @@ fun StationDetailsScreen(
           ) {
             val details = state.details
             val selected = state.selected
+            // The graph's visible window, per stream (a new chip opens a fresh chart). Kept while the
+            // Map or Notes tab is shown, so the stats stay those of the graph as last seen.
+            var window by remember(state.selectedStreamId) { mutableStateOf<WindowStats?>(null) }
             Row(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalAlignment = Alignment.CenterVertically
             ) {
               TintedTag(details.tag(strings))
               // First stat's level (NOW, or AVG. once finished); hidden without a local threshold.
-              selected?.let { state.levelOf(details.stats(it, strings).first().value) }
+              selected?.let { state.levelOf(details.stats(it, strings, window).first().value) }
                 ?.let { LevelBadge(it) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,7 +172,7 @@ fun StationDetailsScreen(
             }
             selected?.let { stream ->
               Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                details.stats(stream, strings).forEach {
+                details.stats(stream, strings, window).forEach {
                   Stat(it.label, it.value, stream.unitSymbol, state.levelOf(it.value))
                 }
               }
@@ -203,6 +211,7 @@ fun StationDetailsScreen(
                     details,
                     stream,
                     state.threshold,
+                    { window = it },
                     Modifier.weight(1f)
                       .bleed(ScreenPadding)
                   )

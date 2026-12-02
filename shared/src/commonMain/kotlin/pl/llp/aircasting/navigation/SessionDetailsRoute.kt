@@ -46,10 +46,10 @@ fun SessionDetailsDestination(route: SessionDetailsRoute, onBack: () -> Unit) {
   StationDetailsScreen(
     state, onBack = onBack, onRetry = vm::load, onSelectStream = vm::selectStream,
     onThresholdChange = vm::saveThreshold,
-    graph = { session, stream, threshold, modifier ->
+    graph = { session, stream, threshold, onVisibleStats, modifier ->
       val onStream by remember(stream.sensorName) { notes.notesOn(stream.sensorName) }.collectAsStateWithLifecycle()
       val markers = remember(onStream, session.timeZone) { noteMarkers(onStream, session.timeZone) }
-      SessionGraph(session, stream, threshold, modifier, notes = markers)
+      SessionGraph(session, stream, threshold, modifier, notes = markers, onVisibleStats = onVisibleStats)
     },
     map = { details, stream, threshold, fullScreen, modifier ->
       if (details.type == SessionType.FIXED) StationMap(details, stream, threshold, interactive = fullScreen, modifier)

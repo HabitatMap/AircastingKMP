@@ -314,8 +314,9 @@ What we ask for now is in §3 → *Asks for the backend*; 5.2 stays wanted.
 - **Includes:** fixed sessions in any status; mobile sessions only once finished; a tombstone for every
   deleted session.
 - **`stats`** (whole-session `avg`/`min`/`max` per stream, computed once at finish) only on finished
-  sessions — and only if design confirms the details stats mean the whole session, not the shown 24 h
-  (the latter the phone computes from what it already fetches).
+  sessions. Not needed for the details screen: its stats cover the graph's visible window, which the
+  phone computes from the readings it already has (*decided 2026-12-02*). Only the cards' whole-session
+  values would use it.
 - **`410`** `{ "error_code": "cursor_expired", "message": "…" }` if the cursor predates the retained
   deletions — only needed if deletes are hard deletes.
 

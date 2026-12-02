@@ -67,7 +67,7 @@ internal fun pointsToDraw(points: List<ChartPoint>, window: ClosedFloatingPointR
   lttb(pointsIn(points, window), POINTS_PER_WINDOW)
 
 /** Index of the first point with x ≥ [x]; [List.size] when there is none. */
-private fun List<ChartPoint>.lowerBound(x: Double): Int {
+internal fun List<ChartPoint>.lowerBound(x: Double): Int {
   val i = binarySearch { it.x.compareTo(x) }
   return if (i >= 0) i else -(i + 1)
 }

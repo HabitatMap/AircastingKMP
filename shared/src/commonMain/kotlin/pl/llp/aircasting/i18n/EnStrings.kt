@@ -418,6 +418,7 @@ object EnStrings : Strings {
   override val activeStartMic = "Start sound session"
   override val activeTagPhoneMic = "PHONE MICROPHONE"
   override val activeNoMicDataBody = "We're listening through your phone's microphone."
+  override val activeNow = "Now"
   override val myDataPastSessions = "Past Sessions"
   override val myDataViewAll = "View all"
   override val myDataNoSessionsTitle = "No sessions yet"

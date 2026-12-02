@@ -48,7 +48,8 @@ favorites is a **stub row** (*added 2026-11-30*): drawn in Figma order, tap does
   (`live = false`) instead of following the newest point. Its stats read **AVG. · MIN. · MAX.**
   (no NOW: nothing is current any more; legacy `*MobileDormantMvcImpl` hides stats altogether),
   the level badge follows AVG., and the meta row drops "x d ago" (*decided 2026-11-23*,
-  `DetailsStats.kt`). The time range has its own line — see `ACTIVE_SCREEN.md` → Session details.
+  `DetailsStats.kt`). The three cover the graph's visible window (*decided 2026-12-02*, see
+  `DOMAIN_KNOWLEDGE.md` → Own session details). The time range has its own line — see `ACTIVE_SCREEN.md` → Session details.
 - **Live-update cost:** the list re-queries only when the `sessions` table changes. The stats
   aggregate scans every past measurement, and an active recording writes each second — see
   `LocalPastSessionsRepository`. SD-card sync will need to re-trigger it.
@@ -132,4 +133,4 @@ matching tag suggestions are parked.
   (`/fixed_sessions` sends only the last reading; locally we keep at most 24 h), so a fixed card's
   aggregates are null — grey dot, `--`. The stats query doesn't join fixed streams' readings at all.
 - **Tag** AIRBEAM FIXED; **See details** opens the fixed session details (`FixedSessionDetailsRoute`),
-  whose stats are AVG. · MIN. · MAX. as `--` once finished.
+  whose stats are AVG. · MIN. · MAX. of the graph's visible window (*decided 2026-12-02*).

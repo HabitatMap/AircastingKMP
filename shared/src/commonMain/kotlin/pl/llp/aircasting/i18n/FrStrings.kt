@@ -446,6 +446,7 @@ object FrStrings : Strings {
   override val activeStartMic = "Démarrer une session sonore"
   override val activeTagPhoneMic = "MICROPHONE DU TÉLÉPHONE"
   override val activeNoMicDataBody = "Nous écoutons via le microphone de votre téléphone."
+  override val activeNow = "Maintenant"
   override val myDataPastSessions = "Sessions passées"
   override val myDataViewAll = "Tout voir"
   override val myDataNoSessionsTitle = "Aucune session pour l’instant"

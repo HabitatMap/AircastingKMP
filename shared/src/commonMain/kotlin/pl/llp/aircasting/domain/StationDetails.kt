@@ -33,9 +33,8 @@ data class StationDetails(
 
 /**
  * Keyed by [id], not type: PM1 and PM2.5 share `Particulate Matter`. Values rounded.
- * [value]/[measuredAt] null = never reported. [min]/[max]/[avg] cover the last 24 h for an
- * Explore station and the whole session for our own mobile session; null = nothing in that window.
- * [avg] only exists for our own sessions: Explore doesn't send one.
+ * [value]/[measuredAt] null = never reported. [min]/[max] = an Explore station's last 24 h, null
+ * when nothing came in it; always null for our own sessions, whose stats cover the graph's window.
  */
 data class StationStream(
   val id: Long,
@@ -45,5 +44,4 @@ data class StationStream(
   val min: Int?,
   val max: Int?,
   val measuredAt: Instant?,
-  val avg: Int? = null,
 )

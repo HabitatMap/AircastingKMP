@@ -28,10 +28,11 @@ fun FixedSessionDetailsDestination(route: FixedSessionDetailsRoute, onBack: () -
   StationDetailsScreen(
     state, onBack = onBack, onRetry = vm::load, onSelectStream = vm::selectStream,
     onThresholdChange = vm::saveThreshold,
-    graph = { details, stream, threshold, modifier ->
-      SessionGraph(details, stream, threshold, modifier, FixedSessionDetailsQualifier)
+    graph = { details, stream, threshold, onVisibleStats, modifier ->
+      SessionGraph(details, stream, threshold, modifier, FixedSessionDetailsQualifier, onVisibleStats = onVisibleStats)
     },
-    map = { details, stream, threshold, fullScreen, modifier ->
+    // One dot: nothing to aggregate, so the stats stay the graph's.
+    map = { details, stream, threshold, fullScreen, _, modifier ->
       StationMap(details, stream, threshold, interactive = fullScreen, modifier)
     },
   )

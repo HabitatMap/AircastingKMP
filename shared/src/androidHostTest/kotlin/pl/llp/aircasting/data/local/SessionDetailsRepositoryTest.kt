@@ -72,21 +72,22 @@ class SessionDetailsRepositoryTest {
   }
 
   @Test
-  fun `a stream carries now, avg, min and max over the whole session, rounded`() = runTest {
+  fun `a stream carries its newest reading rounded and no min or max`() = runTest {
+    // Min and max are the graph window's now (windowStats), not a whole-session aggregate.
     sessions.insert(session())
     val pm25 = streams.findOrCreate("s1", "AirBeamMini-PM2.5", "µg/m³")
     measurements.insertAll(
       listOf(
         Measurement(pm25, t0, 3.0),
         Measurement(pm25, t0 + 1.seconds, 10.4),
-        Measurement(pm25, t0 + 2.seconds, 6.0),
+        Measurement(pm25, t0 + 2.seconds, 6.4),
       ),
     )
 
     assertEquals(
       StationStream(
         id = pm25, sensorName = "AirBeamMini-PM2.5", unitSymbol = "µg/m³",
-        value = 6, min = 3, max = 10, measuredAt = t0 + 2.seconds, avg = 6, // 19.4 / 3 = 6.47
+        value = 6, min = null, max = null, measuredAt = t0 + 2.seconds,
       ),
       repo.observe("s1").first()?.streams?.single(),
     )

@@ -11,6 +11,7 @@ import pl.llp.aircasting.domain.SensorThreshold
 import pl.llp.aircasting.domain.StationDetails
 import pl.llp.aircasting.domain.StationStream
 import pl.llp.aircasting.map.TrackMap
+import pl.llp.aircasting.ui.chart.WindowStats
 
 /**
  * The selected stream's whole-session track, growing with every reading. Interactive inline and
@@ -21,6 +22,8 @@ fun SessionMap(
   session: StationDetails, stream: StationStream, threshold: SensorThreshold?,
   modifier: Modifier = Modifier,
   notes: List<GeoLocation> = emptyList(),
+  /** The header's AVG. · MIN. · MAX.: the readings in view, as the map pans and zooms. */
+  onVisibleStats: ((WindowStats?) -> Unit)? = null,
 ) {
   val vm = koinViewModel<SessionMapViewModel>(key = "session-map-${stream.id}") {
     parametersOf(session.uuid, stream.sensorName)
@@ -35,6 +38,7 @@ fun SessionMap(
       live = session.endTime == null,
       userCamera, followZoom, onUserMoved = vm::onUserMoved, onRecentre = vm::recentre, modifier = modifier,
       notes = notes,
+      onVisibleStats = onVisibleStats,
     )
   }
 }

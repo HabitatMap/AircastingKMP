@@ -370,31 +370,38 @@ private fun StreamPicker(card: ActiveSessionCard, onSelectStream: (String) -> Un
     }
 
     card.selected?.let { stream ->
-      Row(
-        Modifier.padding(start = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        // No level → grey dot, as Figma 1009:28154 draws it.
-        stream.level?.let { LevelDot(it) }
-          ?: Box(
-            Modifier.size(10.dp)
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.outlineVariant)
-          )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text(
-            valueText(stream.value),
-            Modifier.alignByBaseline(),
-            style = MaterialTheme.typography.headlineSmallEmphasized,
-            color = MaterialTheme.colorScheme.onBackground,
-          )
-          Text(
-            stream.unitSymbol,
-            Modifier.alignByBaseline(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.outline,
-          )
+      // Label over value, same layout as the past card's Stat ("Session average").
+      Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          strings.activeNow,
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.outline,
+        )
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          // No level → grey dot, as Figma 1009:28154 draws it.
+          stream.level?.let { LevelDot(it) }
+            ?: Box(
+              Modifier.size(10.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+              valueText(stream.value),
+              Modifier.alignByBaseline(),
+              style = MaterialTheme.typography.headlineSmallEmphasized,
+              color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+              stream.unitSymbol,
+              Modifier.alignByBaseline(),
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.outline,
+            )
+          }
         }
       }
     }

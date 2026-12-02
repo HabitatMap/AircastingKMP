@@ -47,6 +47,7 @@ import pl.llp.aircasting.i18n.Strings
 import pl.llp.aircasting.map.FullScreenButton
 import pl.llp.aircasting.settings.SettingsScaffold
 import pl.llp.aircasting.ui.ageLabel
+import pl.llp.aircasting.ui.chart.WindowStats
 import pl.llp.aircasting.ui.components.DotSeparatedRow
 import pl.llp.aircasting.ui.components.ErrorState
 import pl.llp.aircasting.ui.components.LevelBadge
@@ -67,9 +68,19 @@ fun StationDetailsScreen(
   onRetry: () -> Unit,
   onSelectStream: (streamId: Long) -> Unit,
   onThresholdChange: (SensorThreshold) -> Unit,
-  graph: @Composable (details: StationDetails, stream: StationStream, threshold: SensorThreshold?, modifier: Modifier) -> Unit,
-  /** [fullScreen]: a fixed station's map pans and zooms only there; a mobile track's does both. */
-  map: @Composable (details: StationDetails, stream: StationStream, threshold: SensorThreshold?, fullScreen: Boolean, modifier: Modifier) -> Unit,
+  /** [onVisibleStats]: own sessions' graphs report what's on screen there for the AVG. · MIN. · MAX. stats. */
+  graph: @Composable (
+    details: StationDetails, stream: StationStream, threshold: SensorThreshold?,
+    onVisibleStats: (WindowStats?) -> Unit, modifier: Modifier,
+  ) -> Unit,
+  /**
+   * [fullScreen]: a fixed station's map pans and zooms only there; a mobile track's does both.
+   * [onVisibleStats]: an own mobile session's track reports the readings in view, as the graph does.
+   */
+  map: @Composable (
+    details: StationDetails, stream: StationStream, threshold: SensorThreshold?, fullScreen: Boolean,
+    onVisibleStats: (WindowStats?) -> Unit, modifier: Modifier,
+  ) -> Unit,
   /** App-bar icons, e.g. add note on an own active session. */
   actions: @Composable RowScope.() -> Unit = {},
   /** The Notes tab; null (Explore, fixed sessions) = no such tab. */
@@ -114,13 +125,17 @@ fun StationDetailsScreen(
           ) {
             val details = state.details
             val selected = state.selected
+            // What the graph or the track map has in view, per stream (a new chip opens a fresh
+            // chart and map). Whichever tab is shown reports it; the Notes tab (and a fixed station's
+            // one-dot map) keep the last seen.
+            var window by remember(state.selectedStreamId) { mutableStateOf<WindowStats?>(null) }
             Row(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalAlignment = Alignment.CenterVertically
             ) {
               TintedTag(details.tag(strings))
               // First stat's level (NOW, or AVG. once finished); hidden without a local threshold.
-              selected?.let { state.levelOf(details.stats(it, strings).first().value) }
+              selected?.let { state.levelOf(details.stats(it, strings, window).first().value) }
                 ?.let { LevelBadge(it) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -164,7 +179,7 @@ fun StationDetailsScreen(
             }
             selected?.let { stream ->
               Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                details.stats(stream, strings).forEach {
+                details.stats(stream, strings, window).forEach {
                   Stat(it.label, it.value, stream.unitSymbol, state.levelOf(it.value))
                 }
               }
@@ -189,7 +204,7 @@ fun StationDetailsScreen(
                     Modifier.weight(1f)
                       .bleed(ScreenPadding)
                   ) {
-                    map(details, stream, state.threshold, false, Modifier.fillMaxSize())
+                    map(details, stream, state.threshold, false, { window = it }, Modifier.fillMaxSize())
                     FullScreenButton(
                       false,
                       onClick = { fullScreen = true },
@@ -203,6 +218,7 @@ fun StationDetailsScreen(
                     details,
                     stream,
                     state.threshold,
+                    { window = it },
                     Modifier.weight(1f)
                       .bleed(ScreenPadding)
                   )
@@ -314,7 +330,7 @@ private fun ThresholdControls(
 private fun FullScreenMap(
   state: StationDetailsState.Content,
   stream: StationStream,
-  map: @Composable (StationDetails, StationStream, SensorThreshold?, Boolean, Modifier) -> Unit,
+  map: @Composable (StationDetails, StationStream, SensorThreshold?, Boolean, (WindowStats?) -> Unit, Modifier) -> Unit,
   onExit: () -> Unit,
   onThresholdChange: (SensorThreshold) -> Unit,
 ) {
@@ -328,7 +344,8 @@ private fun FullScreenMap(
       Modifier.weight(1f)
         .fillMaxWidth()
     ) {
-      map(state.details, stream, state.threshold, true, Modifier.fillMaxSize())
+      // No header stats on the full-screen map: nothing to report to.
+      map(state.details, stream, state.threshold, true, {}, Modifier.fillMaxSize())
       FullScreenButton(
         true,
         onClick = onExit,

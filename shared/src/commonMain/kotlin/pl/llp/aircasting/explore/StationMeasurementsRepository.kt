@@ -16,6 +16,9 @@ import kotlin.time.Instant
 interface StationMeasurementsRepository {
   /** The 24 h ending at [newest], with x on [timeZone]'s wall clock. */
   suspend fun measurements(uuid: String, sensorName: String, newest: Instant, timeZone: TimeZone): List<ChartPoint>
+
+  /** The readings after [after] up to [until] (the open graph's poll), at most the last 12 h of it. */
+  suspend fun since(uuid: String, sensorName: String, after: Instant, until: Instant, timeZone: TimeZone): List<ChartPoint>
 }
 
 /**
@@ -35,6 +38,16 @@ class NetworkStationMeasurementsRepository(
     val newer = async { fetchWindow(uuid, sensorName, split, newest) }
     val older = async { fetchWindow(uuid, sensorName, newest - WINDOW * 2, split - 1.milliseconds) }
     (older.await() + newer.await()).map { it.toChartPoint(timeZone) }
+  }
+
+  // One window: a poll a minute after the last covers a minute. A longer gap (phone asleep) keeps only
+  // the newest 12 h; the graph's 24 h then has a hole, which a reopen fills.
+  override suspend fun since(
+    uuid: String, sensorName: String, after: Instant, until: Instant, timeZone: TimeZone,
+  ): List<ChartPoint> {
+    val start = maxOf(after + 1.milliseconds, until - WINDOW) // bounds inclusive: skip the one we have
+    if (start > until) return emptyList()
+    return fetchWindow(uuid, sensorName, start, until).map { it.toChartPoint(timeZone) }
   }
   private companion object {
     val WINDOW = 12.hours

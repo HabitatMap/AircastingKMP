@@ -4,12 +4,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -25,6 +28,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,6 +75,32 @@ class StationDetailsViewModelTest {
 
     repo.result = Result.success(STATION)
     vm.load(); advanceUntilIdle()
+
+    assertEquals(StationDetailsState.Content(STATION, selectedStreamId = 1), vm.state.value)
+  }
+
+  @Test
+  fun a_screen_nobody_watches_stops_reading_the_details() = runTest {
+    val details = MutableStateFlow<StationDetails?>(STATION)
+    val vm = StationDetailsViewModel(details, FakeThresholdsRepository(emptyList()))
+    val screen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+    advanceUntilIdle()
+    assertEquals(1, details.subscriptionCount.value)
+
+    screen.cancel() // the screen went off-screen
+    advanceTimeBy(6.seconds); runCurrent() // past the 5 s grace a rotation gets
+
+    // For an Explore station that flow is the NOW value's refresh loop: no subscription, no polling.
+    assertEquals(0, details.subscriptionCount.value)
+  }
+
+  @Test
+  fun a_failure_after_the_station_showed_keeps_it_on_screen() = runTest {
+    // e.g. back on screen while offline: the re-subscription's fetch fails.
+    val details = flow { emit(STATION); throw RuntimeException("offline") }
+    val vm = subscribe(StationDetailsViewModel(details, FakeThresholdsRepository(emptyList())))
+
+    advanceUntilIdle()
 
     assertEquals(StationDetailsState.Content(STATION, selectedStreamId = 1), vm.state.value)
   }

@@ -31,7 +31,20 @@ The rewrite doesn't need that, because the list payload carries each stream's ne
   session.
 - **Own session, graph:** fetched only when its details open (`FixedSessionsSync.syncMeasurements`; the
   24 h cursor rules are in [`DOMAIN_KNOWLEDGE.md` §4 item 5](./DOMAIN_KNOWLEDGE.md#4-sync-mechanisms)).
-  *Open:* polling it while the details of an active session stay on screen.
+  While the graph of an **active** session stays open, it re-syncs every 60 s (*decided 2026-12-01*,
+  `FixedSessionDetailsRepository`): `syncSession` first (moves the newest reading the cursor fetches up
+  to, and learns a server-side finish, which ends the loop), then `syncMeasurements`. Two small requests
+  a minute per open graph; finished sessions never poll. "Open" = on screen: `SessionGraphViewModel`
+  reads the repository through `stateIn(WhileSubscribed(5 s))`, so a graph under another screen or in a
+  backgrounded app stops 5 s later and catches up (one sync) when visible again.
+- **Explore station, graph** (someone else's AirBeam, government station; never stored): the 24 h before
+  the stream's newest reading on open, then every 60 s while the graph is on screen (`stateIn(WhileSubscribed(5 s))`;
+  back on screen it polls at once if the last fetch is a minute old), one request for
+  what came after the previous fetch up to *now* (`StationGraphViewModel.poll`,
+  `StationMeasurementsRepository.since`, *decided 2026-12-01*). Capped at the endpoint's 12 h; a failed
+  round retries its range next minute. The header (NOW value) re-fetches the station every 60 s while
+  on screen (`StationDetailsRepository.refreshing`; `StationDetailsViewModel` collects it only while its
+  state is collected, `WhileSubscribed(5 s)`); a failed refresh keeps the shown values.
 - **Own finished:** fully lazy; the cursor means a revisit fetches nothing new. A finished **mobile**
   session downloaded by the walk fetches its whole history once, on details open (§3).
 - **Favourites (not built):** eager for the **latest value only**, refreshed while the Favourites screen
@@ -318,4 +331,5 @@ instead of one 500-entry page of every session, so its 20 s timeout can go back 
 - ~~Should mobile sessions recorded on another phone (or in the legacy app) show in Past?~~ **Yes**
   (*decided 2026-11-30*, product): the walk (§3) stores them; their measurements download when their
   details open.
-- Polling the details graph while an active session's details stay open (§1).
+- ~~Polling the details graph while an active session's details stay open (§1).~~ **Yes**, every 60 s
+  (*decided 2026-12-01*).

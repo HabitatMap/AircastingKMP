@@ -62,4 +62,16 @@ class FakeStationMeasurementsRepository(var result: Result<List<ChartPoint>>) : 
     requests += MeasurementsRequest(uuid, sensorName, newest, timeZone)
     return result.getOrThrow()
   }
+
+  var sinceResult: Result<List<ChartPoint>> = Result.success(emptyList())
+  val sinceRequests = mutableListOf<SinceRequest>()
+
+  override suspend fun since(
+    uuid: String, sensorName: String, after: Instant, until: Instant, timeZone: TimeZone,
+  ): List<ChartPoint> {
+    sinceRequests += SinceRequest(after, until)
+    return sinceResult.getOrThrow()
+  }
 }
+
+data class SinceRequest(val after: Instant, val until: Instant)

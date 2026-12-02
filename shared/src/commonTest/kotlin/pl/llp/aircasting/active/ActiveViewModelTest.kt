@@ -246,15 +246,6 @@ class ActiveViewModelTest {
     assertEquals(true, vm.state.value.refreshing)
   }
 
-  @Test
-  fun reconnect_refetches_the_fixed_sessions() = runTest {
-    val vm = subscribedViewModel()
-
-    vm.reconnect()
-
-    assertEquals(1, fixedRepo.refreshes)
-  }
-
   private fun fixed(uuid: String) = ActiveFixedSession(
     uuid = uuid,
     name = "Rooftop",

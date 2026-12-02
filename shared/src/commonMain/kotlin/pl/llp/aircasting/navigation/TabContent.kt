@@ -93,7 +93,6 @@ private fun ActiveRoute(
     onStartMicSession = onStartNewSession,
     onSeeDetails = onOpenSession,
     onSeeFixedDetails = onOpenFixedSession,
-    onReconnect = vm::reconnect,
     onOpenActions = vm::openActions,
     onCloseActions = vm::closeActions,
     onAddNote = vm::addNote,

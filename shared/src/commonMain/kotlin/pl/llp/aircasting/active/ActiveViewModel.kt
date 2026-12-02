@@ -87,9 +87,6 @@ class ActiveViewModel(
     viewModelScope.launch { refresher.refreshNow() }
   }
 
-  /** The Offline card's Reconnect: re-config over BLE isn't built, so it checks the server now. */
-  fun reconnect() = fixedSessions.refresh()
-
   fun openActions(uuid: String) {
     actionsFor.value = uuid
   }

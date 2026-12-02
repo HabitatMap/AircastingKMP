@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -87,7 +86,6 @@ fun ActiveScreen(
   onSeeDetails: (uuid: String, sensorName: String?) -> Unit,
   /** Fixed sessions' details sync from the backend and map one dot: a different destination. */
   onSeeFixedDetails: (uuid: String, sensorName: String?) -> Unit,
-  onReconnect: () -> Unit,
   onOpenActions: (uuid: String) -> Unit,
   onCloseActions: () -> Unit,
   onAddNote: (uuid: String) -> Unit,
@@ -153,7 +151,6 @@ fun ActiveScreen(
         onFinish = { onFinish(card.uuid) },
         onOpenActions = { onOpenActions(card.uuid) },
         onSeeDetails = { onSeeFixedDetails(card.uuid, card.selected?.sensorName) },
-        onReconnect = onReconnect,
       )
     }
     sessionSection(
@@ -249,7 +246,6 @@ private fun SessionCard(
   onFinish: () -> Unit,
   onSeeDetails: () -> Unit,
   onOpenActions: () -> Unit,
-  onReconnect: () -> Unit = {},
 ) {
   val strings = LocalStrings.current
   Column(
@@ -264,20 +260,12 @@ private fun SessionCard(
       CardState.Live -> StreamPicker(card, onSelectStream)
       CardState.NoDataYet -> {
         StreamPicker(card, onSelectStream)
-        Waiting(strings.activeNoDataTitle, noDataBody, spinner = 72.dp)
+        Waiting(strings.activeNoDataTitle, noDataBody)
       }
 
-      CardState.ConnectionLost -> Waiting(
-        strings.activeLookingTitle,
-        strings.activeLookingBody,
-        spinner = 32.dp
-      )
+      CardState.ConnectionLost -> Waiting(strings.activeLookingTitle, strings.activeLookingBody)
 
-      // Figma 1107:16828: the wait box gains a Reconnect button.
-      CardState.Offline -> Waiting(strings.activeReconnectingTitle, strings.activeReconnectingBody, spinner = 32.dp) {
-        val colors = MaterialTheme.colorScheme
-        CardButton(strings.activeReconnect, onReconnect, colors.primary, colors.onSurface, Modifier.fillMaxWidth())
-      }
+      CardState.Offline -> Waiting(strings.activeWifiLostTitle, strings.activeWifiLostBody)
     }
     Footer(card.state, onFinish, onSeeDetails)
   }
@@ -414,7 +402,7 @@ private fun StreamPicker(card: ActiveSessionCard, onSelectStream: (String) -> Un
 }
 
 @Composable
-private fun Waiting(title: String, body: String, spinner: Dp, action: @Composable () -> Unit = {}) {
+private fun Waiting(title: String, body: String) {
   Column(
     Modifier.fillMaxWidth()
       .clip(RoundedCornerShape(8.dp))
@@ -423,7 +411,7 @@ private fun Waiting(title: String, body: String, spinner: Dp, action: @Composabl
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    LoadingSpinner(size = spinner)
+    LoadingSpinner(size = 32.dp)
     Column(
       Modifier.padding(horizontal = 24.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -442,7 +430,6 @@ private fun Waiting(title: String, body: String, spinner: Dp, action: @Composabl
         textAlign = TextAlign.Center
       )
     }
-    action()
   }
 }
 
@@ -473,16 +460,8 @@ private fun Footer(state: CardState, onFinish: () -> Unit, onSeeDetails: () -> U
     horizontalAlignment = Alignment.CenterHorizontally
   ) {
     HorizontalDivider(color = colors.surfaceContainerHighest)
-    if (state == CardState.Offline) {
-      CardButton(
-        strings.activeFinishAnyway,
-        onFinish,
-        colors.error,
-        colors.error,
-        Modifier.fillMaxWidth(),
-        Res.drawable.ic_stop_circle
-      )
-    } else if (state == CardState.ConnectionLost) {
+    // Offline fixed sessions keep the regular footer: their details still load from the backend.
+    if (state == CardState.ConnectionLost) {
       // No SD sync yet: the button is there, and does nothing (decided 2026-11-08).
       CardButton(
         strings.activeFinishAndSync,

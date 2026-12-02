@@ -425,10 +425,8 @@ interface Strings {
   val activeStartFixed: String
   val activeTagAirBeamFixed: String
   val activeOffline: String
-  val activeReconnectingTitle: String
-  val activeReconnectingBody: String
-  val activeReconnect: String
-  val activeFinishAnyway: String
+  val activeWifiLostTitle: String
+  val activeWifiLostBody: String
   val activePhoneMicrophone: String
   val activeNoMicTitle: String
   val activeNoMicBody: String

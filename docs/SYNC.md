@@ -166,6 +166,16 @@ server owns (`is_finished_on_server = 1`, including one recorded here) runs
    stream aggregates; fixing it helps the web too.
 2. **Stable order.** Confirm "upload time" never changes once set, or sort by `(created_at, id)`.
 3. **`status=active` on `/fixed_sessions`** (§5.2): still wanted for Active, independent of the walk.
+4. **Fixed `start_time` is off by the zone's UTC offset** (*found 2026-12-02*). `FixedSessions::Creator`
+   stores `start_time_local: Time.current`, a true-UTC instant, in a column that holds local-as-UTC.
+   `FixedSessions::SessionSerializer` then converts it back through the session's zone
+   (`Utils.from_local_as_utc`). East of UTC, `start_time` comes out that many hours **early**
+   (Europe/Sofia: 2 h before the first reading, seen on two sessions). The ingester's
+   `update_start_time_local_if_earlier!` never corrects it, because the bad value is already earlier.
+   West of UTC it comes out late, and the first upload replaces it, so US sessions look fine. Fix:
+   `Utils.to_local_as_utc(now, time_zone)` for `start_time_local`/`end_time_local` in `create_session`.
+   The phone stores `start_time` as sent, so existing sessions need a backend data fix too. Not
+   worked around here, because the backend is the source of truth for fixed sessions.
 
 ### When to reopen the feed
 Measure a walk on a real 1000+ session account (time, bytes). Ask for `/sessions/changes` if a walk takes

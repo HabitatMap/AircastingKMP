@@ -433,6 +433,7 @@ interface Strings {
   val activeStartMic: String
   val activeTagPhoneMic: String
   val activeNoMicDataBody: String
+  val activeNow: String
   val myDataPastSessions: String
   val myDataViewAll: String
   val myDataNoSessionsTitle: String

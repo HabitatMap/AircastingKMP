@@ -34,8 +34,8 @@ android {
       .toInt()
     targetSdk = libs.versions.android.targetSdk.get()
       .toInt()
-    versionCode = 309
-    versionName = "5.2.1-exp"
+    versionCode = 310
+    versionName = "5.3.0-exp"
     val localProperties = Properties().apply {
       rootProject.file("local.properties")
         .takeIf { it.exists() }

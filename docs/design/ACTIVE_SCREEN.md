@@ -144,15 +144,15 @@ and does nothing until sync exists.
 |-------|------|------|--------|
 | **Live** | last measurement within `FixedOfflineAfter` | value + chips | Finish recording · See details |
 | **No data yet** | never reported (`last_measurement_at` and every reading null) — e.g. an older AirBeam's session, created on the backend, before its first upload | spinner, "No data yet" | Finish recording · See details |
-| **Offline** | `now - last_measurement_at > FixedOfflineAfter` | spinner, "Reconnecting to your AirBeam", **Reconnect** | Finish recording anyway |
+| **Offline** | `now - last_measurement_at > FixedOfflineAfter` | spinner, "AirBeam lost WiFi connection" | Finish recording · See details |
 
 - **Offline threshold** — `FixedOfflineAfter = 30 min` in `ActiveSessionCard.kt` (*decided 2026-11-24*, a
   TWEAK HERE constant): Offline once the fetched last measurement is more than 30 min old. Not from legacy (it has no such state). The backend's own `is_active`
   (Explore station details) means "reported in the last 24 h and not finished" — too slow for the
   "lost its Wi-Fi" card, and `/fixed_sessions` doesn't expose it anyway. Judged on `last_measurement_at`
   (when the AirBeam last reached the server), falling back to the newest reading's time.
-- **Reconnect** (*decided 2026-11-24*): re-configuring Wi-Fi over BLE isn't built, so it re-syncs the list
-  now (`ActiveViewModel.reconnect`); a station that came back flips to Live without waiting for the poll.
+- **No Reconnect button** (*removed 2026-12-02*): the phone can't reconnect a fixed AirBeam (Wi-Fi re-config
+  over BLE isn't built), so the button only re-synced the list. Pull-to-refresh and the poll already do that.
 - **Finish** (*added 2026-11-24*): same confirmation dialog, then `POST /api/v3/fixed_sessions/{uuid}/finish`
   (server stamps `finished_at`, drops later uploads). The answer's `finished_at` marks the row `FINISHED`,
   so the DB flow drops the card — no re-fetch. Nothing to stop locally. A failed call is only logged; the card stays and Finish can be tapped again. The

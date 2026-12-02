@@ -51,12 +51,16 @@ fun SessionDetailsDestination(route: SessionDetailsRoute, onBack: () -> Unit) {
       val markers = remember(onStream, session.timeZone) { noteMarkers(onStream, session.timeZone) }
       SessionGraph(session, stream, threshold, modifier, notes = markers, onVisibleStats = onVisibleStats)
     },
-    map = { details, stream, threshold, fullScreen, modifier ->
+    map = { details, stream, threshold, fullScreen, onVisibleStats, modifier ->
       if (details.type == SessionType.FIXED) StationMap(details, stream, threshold, interactive = fullScreen, modifier)
       else {
         // Notes sit where they were written, whatever the stream: any chip's flow has them all.
         val onStream by remember(stream.sensorName) { notes.notesOn(stream.sensorName) }.collectAsStateWithLifecycle()
-        SessionMap(details, stream, threshold, modifier, notes = remember(onStream) { onStream.map { it.note.location } })
+        SessionMap(
+          details, stream, threshold, modifier,
+          notes = remember(onStream) { onStream.map { it.note.location } },
+          onVisibleStats = onVisibleStats,
+        )
       }
     },
     notes = if (details?.type == SessionType.MOBILE) {

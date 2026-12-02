@@ -578,8 +578,11 @@ graph/map.
   2026-12-02*), for every own session on Active and My Data: mobile and fixed, live and finished.
   Explore stations keep the server's NOW · MIN. 24H · MAX. 24H. Only readings on screen count, edges
   included (`windowStats`, `ui/chart/WindowStats.kt`); the chart reports them as the view pans and
-  zooms (`MeasurementChart(onVisibleStats)`), and they stay as last seen while the Map or Notes tab is
-  open. Dashes until a reading is on screen. Now = the newest reading, shown only while live. Values
+  zooms (`MeasurementChart(onVisibleStats)`). On the Map tab of a mobile session they cover the
+  track dots inside the map's view instead (`viewportStats`, `map/ViewportStats.kt`;
+  `TrackMap(onVisibleStats)`), updated as the map pans and zooms (*decided 2026-12-02*). The Notes
+  tab and a fixed session's one-dot map keep the last seen; the full-screen map reports nothing (no
+  header there). Legacy had no map-driven stats. Dashes until a reading is in view. Now = the newest reading, shown only while live. Values
   rounded to whole numbers, like the server rounds Explore station values. This also gives own
   *fixed* sessions their Avg. · Min. · Max.: the server sends no aggregate, but the graph has the
   readings. Legacy differed: `StatisticsContainer` computed Avg / Peak over the selected span

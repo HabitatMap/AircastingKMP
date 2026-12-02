@@ -14,8 +14,8 @@ internal data class DetailsStat(val label: String, val value: Int?)
  * - Our own live session, mobile or fixed: NOW · AVG. · MIN. · MAX. (Figma 859:7216).
  * - Our own finished session: AVG. · MIN. · MAX.: nothing is "now" any more.
  *
- * Our own sessions' AVG. · MIN. · MAX. cover the readings the graph has on screen ([window]),
- * not the whole session (*decided 2026-12-02*); null = none on screen yet, shown as dashes.
+ * Our own sessions' AVG. · MIN. · MAX. cover the readings the graph or the track map has in view
+ * ([window]), not the whole session (*decided 2026-12-02*); null = none in view, shown as dashes.
  */
 internal fun StationDetails.stats(stream: StationStream, strings: Strings, window: WindowStats?): List<DetailsStat> {
   val now = DetailsStat(strings.stationNow, stream.value)

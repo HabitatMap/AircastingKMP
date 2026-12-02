@@ -73,8 +73,14 @@ fun StationDetailsScreen(
     details: StationDetails, stream: StationStream, threshold: SensorThreshold?,
     onVisibleStats: (WindowStats?) -> Unit, modifier: Modifier,
   ) -> Unit,
-  /** [fullScreen]: a fixed station's map pans and zooms only there; a mobile track's does both. */
-  map: @Composable (details: StationDetails, stream: StationStream, threshold: SensorThreshold?, fullScreen: Boolean, modifier: Modifier) -> Unit,
+  /**
+   * [fullScreen]: a fixed station's map pans and zooms only there; a mobile track's does both.
+   * [onVisibleStats]: an own mobile session's track reports the readings in view, as the graph does.
+   */
+  map: @Composable (
+    details: StationDetails, stream: StationStream, threshold: SensorThreshold?, fullScreen: Boolean,
+    onVisibleStats: (WindowStats?) -> Unit, modifier: Modifier,
+  ) -> Unit,
   /** App-bar icons, e.g. add note on an own active session. */
   actions: @Composable RowScope.() -> Unit = {},
   /** The Notes tab; null (Explore, fixed sessions) = no such tab. */
@@ -119,8 +125,9 @@ fun StationDetailsScreen(
           ) {
             val details = state.details
             val selected = state.selected
-            // The graph's visible window, per stream (a new chip opens a fresh chart). Kept while the
-            // Map or Notes tab is shown, so the stats stay those of the graph as last seen.
+            // What the graph or the track map has in view, per stream (a new chip opens a fresh
+            // chart and map). Whichever tab is shown reports it; the Notes tab (and a fixed station's
+            // one-dot map) keep the last seen.
             var window by remember(state.selectedStreamId) { mutableStateOf<WindowStats?>(null) }
             Row(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -197,7 +204,7 @@ fun StationDetailsScreen(
                     Modifier.weight(1f)
                       .bleed(ScreenPadding)
                   ) {
-                    map(details, stream, state.threshold, false, Modifier.fillMaxSize())
+                    map(details, stream, state.threshold, false, { window = it }, Modifier.fillMaxSize())
                     FullScreenButton(
                       false,
                       onClick = { fullScreen = true },
@@ -323,7 +330,7 @@ private fun ThresholdControls(
 private fun FullScreenMap(
   state: StationDetailsState.Content,
   stream: StationStream,
-  map: @Composable (StationDetails, StationStream, SensorThreshold?, Boolean, Modifier) -> Unit,
+  map: @Composable (StationDetails, StationStream, SensorThreshold?, Boolean, (WindowStats?) -> Unit, Modifier) -> Unit,
   onExit: () -> Unit,
   onThresholdChange: (SensorThreshold) -> Unit,
 ) {
@@ -337,7 +344,8 @@ private fun FullScreenMap(
       Modifier.weight(1f)
         .fillMaxWidth()
     ) {
-      map(state.details, stream, state.threshold, true, Modifier.fillMaxSize())
+      // No header stats on the full-screen map: nothing to report to.
+      map(state.details, stream, state.threshold, true, {}, Modifier.fillMaxSize())
       FullScreenButton(
         true,
         onClick = onExit,

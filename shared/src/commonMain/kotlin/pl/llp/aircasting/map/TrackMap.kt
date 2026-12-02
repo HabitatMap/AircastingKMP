@@ -14,16 +14,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.painterResource
 import pl.llp.aircasting.domain.DataSource
@@ -34,6 +41,7 @@ import pl.llp.aircasting.domain.StationDetails
 import pl.llp.aircasting.domain.StationStream
 import pl.llp.aircasting.domain.TrackPoint
 import pl.llp.aircasting.i18n.LocalStrings
+import pl.llp.aircasting.ui.chart.WindowStats
 import pl.llp.aircasting.ui.components.StationPill
 import pl.llp.aircasting.ui.theme.LocalAqColors
 
@@ -54,6 +62,8 @@ fun TrackMap(
   modifier: Modifier = Modifier,
   /** Where the session's notes were written: one marker each, above the track. */
   notes: List<GeoLocation> = emptyList(),
+  /** The header's AVG. · MIN. · MAX.: the readings in view, as the map pans and zooms. */
+  onVisibleStats: ((WindowStats?) -> Unit)? = null,
 ) {
   // Clip: Compose doesn't clip drawing to layout bounds, and the overlay Canvas draws the whole
   // path, off-screen parts included, over whatever sits next to the map.
@@ -71,6 +81,9 @@ fun TrackMap(
     // Half-transparent so the map's streets show through the path (2026-11-24).
     val line = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
     var selected by remember { mutableStateOf<Int?>(null) }
+    val reportStats by rememberUpdatedState(onVisibleStats)
+    val widthDp = maxWidth.value
+    val heightDp = maxHeight.value
     val shown = selected?.takeIf { it < dots.size }
 
     PlatformMap(
@@ -90,6 +103,15 @@ fun TrackMap(
         )
       },
     ) { liveCamera ->
+      // liveCamera reads snapshot state, so snapshotFlow emits on every camera frame (conflated:
+      // frames that pass while a count runs are skipped). Only changed stats reach the caller.
+      // The count runs off the main thread: a long session has 10⁴+ points.
+      if (onVisibleStats != null) LaunchedEffect(dots, points, widthDp, heightDp) {
+        snapshotFlow { liveCamera() }
+          .map { withContext(Dispatchers.Default) { viewportStats(dots, points, it, widthDp, heightDp) } }
+          .distinctUntilChanged()
+          .collect { reportStats?.invoke(it) }
+      }
       MapDotsOverlay(dots, liveCamera, levelColours, uncoloured, line, Modifier.fillMaxSize(), markNewest = live)
       notes.forEach { NoteMarker(Modifier.centredOn(WebMercator.x(it.longitude), WebMercator.y(it.latitude), liveCamera)) }
       shown?.let { i ->

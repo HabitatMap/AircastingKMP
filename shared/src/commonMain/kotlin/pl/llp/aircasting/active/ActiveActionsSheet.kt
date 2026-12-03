@@ -16,20 +16,27 @@ import pl.llp.aircasting.ui.rememberShareText
 
 /**
  * The Active card's ⋯ sheet. Figma draws the ⋯ (461:2780) but no sheet for it: this one is styled
- * like My Data's (1014:31165). Done and Cancel both just close. Favorites and notification
- * are inert stubs until those features exist.
+ * like My Data's (1014:31165). Done and Cancel both just close. Favorites is an inert stub until
+ * that feature exists.
  */
 @Composable
-fun ActiveActionsSheet(card: ActiveSessionCard, onClose: () -> Unit, onAddNote: () -> Unit, onExport: () -> Unit) {
+fun ActiveActionsSheet(
+  card: ActiveSessionCard,
+  onClose: () -> Unit,
+  onAddNote: () -> Unit,
+  onExport: () -> Unit,
+  onSetNotification: () -> Unit,
+) {
   val strings = LocalStrings.current
   val color = MaterialTheme.colorScheme.onSurface
   val share = rememberShareText()
   SettingsSheet(strings.pastSessionActions, onDismiss = onClose, onConfirm = onClose) {
     ActionGroup {
       ActionRow(Res.drawable.ic_favorite, strings.sessionAddToFavorites, color, onClick = {})
-      // Legacy's threshold alert (CreateThresholdAlertBottomSheet).
-      ActionRow(Res.drawable.ic_notification_add, strings.sessionSetNotification, color, onClick = {}, chevron = true)
       if (card.isFixed) {
+        // Legacy's threshold alert (CreateThresholdAlertBottomSheet), fixed sessions only as there: the server
+        // emails from uploaded measurements, and a recording mobile session may not be on the server yet.
+        ActionRow(Res.drawable.ic_notification_add, strings.sessionSetNotification, color, onSetNotification, chevron = true)
         // Same row as My Data's: disabled with the reason when the server sent no link.
         ActionRow(
           Res.drawable.ic_share, strings.pastSessionShare, color,

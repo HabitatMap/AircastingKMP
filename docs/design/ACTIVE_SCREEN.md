@@ -51,12 +51,25 @@ Rows, in this order (*decided 2026-11-30* with the developer):
 | Row | Mobile · Phone mic | Fixed | Status |
 |-----|--------------------|-------|--------|
 | Add to favorites | ✓ | ✓ | stub |
-| Set notification › | ✓ | ✓ | stub — legacy `CreateThresholdAlertBottomSheet` (fixed only there) |
+| Set notification › | — | ✓ | built — threshold alerts screen (*2026-12-03*), fixed only like legacy `CreateThresholdAlertBottomSheet` |
 | Add note | ✓ | — | built — the details screen's note sheet, over the tab |
 | Share a session | — | ✓ | built — platform share sheet, as My Data's |
 | Export to CSV › | ✓ | ✓ | built — My Data's CSV Export sheet |
 
 Stubs are shown and inert, like "Finish & sync now".
+**Set notification** (fixed, *added 2026-12-03*): closes the Actions sheet and opens the full-screen
+"Set notification thresholds" route (`navigation/ThresholdAlertsRoute.kt` → `alerts/ThresholdAlertsScreen.kt`,
+`ThresholdAlertsViewModel`), Figma 2218:2643 (frames 771:6877 all off, 795:6543 one on). Station card on top, then
+one card per stream: switch, NOW badge (latest value, level colour), NOTIFY ABOVE value in the stream's unit,
+24 h | 1 h chips, a one-line summary; Save in a fixed footer, closes the screen once the server took it. The
+server does the checking and emails (see `API_V3.md` → threshold alerts). Hidden on mobile and phone mic, as in
+legacy: the server can only alert on a stream it has, and a recording mobile session may not be uploaded yet.
+Deviations from Figma, decided 2026-12-03:
+- Figma also has a NOTIFY BELOW row; the backend only alerts *above* (`ThresholdAlertsWorker` fires when a
+  measurement > threshold), so it's left out until the backend supports it.
+- The 24 h / 1 h chips are read as the **email frequency** (backend `frequency`, Daily / Hourly), not an averaging
+  window — the server compares single measurements. The summary drops Figma's "average" wording to match.
+- New rows default to 1 h (legacy default); Figma's sample shows 24 h selected. Open question for design.
 **Export to CSV** (*added 2026-12-01*): closes the Actions sheet and opens the same CSV Export sheet as My Data
 (`SessionExportViewModel`, see `MY_DATA_SCREEN.md` → Export). A recording mobile session exists on the server
 once the upload loop has created it; before that the server answers 400 and the sheet says "upload pending". The split of Add notes / Share follows legacy:

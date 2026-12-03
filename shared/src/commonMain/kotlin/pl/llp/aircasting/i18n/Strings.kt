@@ -471,6 +471,17 @@ interface Strings {
   val sessionExportNotUploaded: String
   val sessionExportFailed: String
   val sessionSetNotification: String
+  val alertsTitle: String
+  val alertsIntro: String
+  val alertsNotifyAbove: String
+  /** "NOW: 8 µg/m³" badge on a stream card. */
+  fun alertsNow(value: String, unit: String): String
+  /** The line under an enabled stream's threshold. */
+  fun alertsSummary(stream: String, value: String, unit: String): String
+  val alertsHourly: String
+  val alertsDaily: String
+  val alertsLoadFailed: String
+  val alertsSaveFailed: String
   val streamTemperature: String
   val streamHumidity: String
   val networkHeader: String

@@ -95,7 +95,7 @@ fun StationDetailsScreen(
     FullScreenMap(content, stream, map, onExit = { fullScreen = false }, onThresholdChange)
     return
   }
-  // Explore's app-bar actions (export, share, favourite, alert) stay hidden until they work.
+  // Explore's app-bar actions (export, share, favourite) stay hidden until they work; the alert bell is the route's.
   SettingsScaffold(title = "", onBack = onBack, actions = actions) { padding ->
     Box(
       Modifier.fillMaxSize()
@@ -255,7 +255,7 @@ private fun Modifier.bleed(padding: Dp): Modifier = layout { measurable, constra
   layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
-private fun StationDetails.tag(strings: Strings): String = when (source) {
+internal fun StationDetails.tag(strings: Strings): String = when (source) {
   DataSource.Government -> strings.govMonitor
   DataSource.PhoneMic -> strings.activeTagPhoneMic
   DataSource.AirBeam -> when (type) {

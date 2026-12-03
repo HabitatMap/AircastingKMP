@@ -6,7 +6,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import pl.llp.aircasting.alerts.ThresholdAlertsAction
 import pl.llp.aircasting.explore.StationDetailsScreen
+import pl.llp.aircasting.explore.StationDetailsState
 import pl.llp.aircasting.explore.StationDetailsViewModel
 import pl.llp.aircasting.explore.StationGraph
 import pl.llp.aircasting.map.StationMap
@@ -16,7 +18,7 @@ import pl.llp.aircasting.map.StationMap
 data class StationDetailsRoute(val uuid: String)
 
 @Composable
-fun StationDetailsDestination(uuid: String, onBack: () -> Unit) {
+fun StationDetailsDestination(uuid: String, onBack: () -> Unit, onOpenAlerts: () -> Unit) {
   val vm = koinViewModel<StationDetailsViewModel> { parametersOf(uuid) }
   val state by vm.state.collectAsStateWithLifecycle()
   StationDetailsScreen(
@@ -28,5 +30,6 @@ fun StationDetailsDestination(uuid: String, onBack: () -> Unit) {
     map = { details, stream, threshold, fullScreen, _, modifier ->
       StationMap(details, stream, threshold, interactive = fullScreen, modifier)
     },
+    actions = { ThresholdAlertsAction((state as? StationDetailsState.Content)?.details, onOpenAlerts) },
   )
 }

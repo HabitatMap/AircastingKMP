@@ -8,7 +8,9 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import pl.llp.aircasting.active.SessionGraph
 import pl.llp.aircasting.di.FixedSessionDetailsQualifier
+import pl.llp.aircasting.alerts.ThresholdAlertsAction
 import pl.llp.aircasting.explore.StationDetailsScreen
+import pl.llp.aircasting.explore.StationDetailsState
 import pl.llp.aircasting.explore.StationDetailsViewModel
 import pl.llp.aircasting.map.StationMap
 
@@ -20,7 +22,7 @@ import pl.llp.aircasting.map.StationMap
 data class FixedSessionDetailsRoute(val uuid: String, val sensorName: String? = null)
 
 @Composable
-fun FixedSessionDetailsDestination(route: FixedSessionDetailsRoute, onBack: () -> Unit) {
+fun FixedSessionDetailsDestination(route: FixedSessionDetailsRoute, onBack: () -> Unit, onOpenAlerts: () -> Unit) {
   val vm = koinViewModel<StationDetailsViewModel>(qualifier = FixedSessionDetailsQualifier) {
     parametersOf(route.uuid, route.sensorName)
   }
@@ -35,5 +37,6 @@ fun FixedSessionDetailsDestination(route: FixedSessionDetailsRoute, onBack: () -
     map = { details, stream, threshold, fullScreen, _, modifier ->
       StationMap(details, stream, threshold, interactive = fullScreen, modifier)
     },
+    actions = { ThresholdAlertsAction((state as? StationDetailsState.Content)?.details, onOpenAlerts) },
   )
 }

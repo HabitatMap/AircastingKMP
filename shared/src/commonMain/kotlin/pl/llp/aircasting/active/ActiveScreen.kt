@@ -91,6 +91,8 @@ fun ActiveScreen(
   onAddNote: (uuid: String) -> Unit,
   /** Export to CSV ›: the route closes the Actions sheet and opens the CSV Export sheet. */
   onExport: (uuid: String) -> Unit,
+  /** Set notification › (fixed only): the route closes the Actions sheet and opens the alerts sheet. */
+  onSetNotification: (ActiveSessionCard) -> Unit,
   /** Pull-to-refresh: the active fixed sessions and the whole session lists. */
   onRefresh: () -> Unit,
 ) {
@@ -183,7 +185,13 @@ fun ActiveScreen(
     FinishDialog(card.name, onConfirm = onConfirmFinish, onDismiss = onDismissFinish)
   }
   state.actions?.let { card ->
-    ActiveActionsSheet(card, onClose = onCloseActions, onAddNote = { onAddNote(card.uuid) }, onExport = { onExport(card.uuid) })
+    ActiveActionsSheet(
+      card,
+      onClose = onCloseActions,
+      onAddNote = { onAddNote(card.uuid) },
+      onExport = { onExport(card.uuid) },
+      onSetNotification = { onSetNotification(card) },
+    )
   }
 }
 

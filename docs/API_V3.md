@@ -33,12 +33,17 @@ listed below only so we recognise them when scanning the spec.
 | Scheme | Header | Used by |
 |---|---|---|
 | `bearer_auth` | `Authorization: Bearer <user_token>` | **all `/api/v3`** — use this |
-| `basic_auth` | `Authorization: Basic base64("<user_token>:X")` | legacy pre-v3 `/api` only — **not used by this app** |
+| `basic_auth` | `Authorization: Basic base64("<user_token>:X")` | legacy pre-v3 `/api` — this app uses it **only for threshold alerts** (`aircastingTokenBasicAuth`) |
 
-The pre-v3 endpoints this app still calls (account `/api/user*`, threshold alerts) were migrated
-by the backend to accept **bearer** too, so the app sends `Bearer <user_token>` everywhere
-(`aircastingBearerAuth`). The one exception is sign-in itself: `GET /api/user.json` with
-HTTP Basic `login:password` — that is how the token is obtained in the first place.
+The pre-v3 account endpoints this app still calls (`/api/user*`) were migrated by the backend to
+accept **bearer** too, so the app sends `Bearer <user_token>` there (`aircastingBearerAuth`).
+Two exceptions:
+- Sign-in itself: `GET /api/user.json` with HTTP Basic `login:password` — that is how the token is
+  obtained in the first place.
+- **Threshold alerts** (`/api/fixed/threshold_alerts`) were *not* migrated:
+  `Api::Fixed::ThresholdAlertsController` only runs `authenticate_user_from_token!`, which reads
+  `Basic <user_token>:X` and ignores Bearer (backend `master`, checked 2026-12-03). The app sends
+  Basic there (`aircastingTokenBasicAuth`).
 
 `<user_token>` comes from sign-in (`GET /api/user.json`). Note the **session token** returned by session
 creation is a *different* token, handed to the AirBeam over BLE for its own uploads.
@@ -321,7 +326,7 @@ endpoint that lists a gov station's streams by station `uuid`.
 | Action | Endpoint | Notes |
 |---|---|---|
 | Default thresholds / "Reset to default" | `GET /api/v3/threshold_sets` (public, `Mobile app: Thresholds`) | One entry per **parameter** (canonical `sensor_name`, e.g. `AirBeam-PM2.5`) with `aliases[]` (every model spelling) and `thresholds {very_low, low, medium, high, very_high}`. **Defaults only** — per-user edits are not stored by the server; the spec says a client keeps its own overrides. `Government-PM2.5` is an alias of `AirBeam-PM2.5` (0·9·35·55·150). |
-| Threshold alert (bell) | `GET/POST /api/fixed/threshold_alerts`, `DELETE …/{id}` | **Basic auth** (not bearer). Body: `session_uuid`, `sensor_name` (raw, e.g. `AirBeam2-PM2.5`), `threshold_value`, `frequency` (min between emails), `timezone_offset` (s). Whether a gov station `uuid` is accepted is not documented. |
+| Threshold alert (bell) | `GET/POST /api/fixed/threshold_alerts`, `DELETE …/{id}` | **Basic auth** (not bearer). Create body wrapped in `data`: `session_uuid`, `sensor_name` (raw, e.g. `AirBeam2-PM2.5`), `threshold_value`, `frequency`, `timezone_offset` (s). `frequency` is **hours** between emails — the spec says minutes, but `ThresholdAlertsWorker` adds `frequency.hours`; legacy sends 1 or 24. The server finds the stream with `Stream.joins(:session)` by uuid + sensor name, so only AirBeam sessions (`sessions` table) work — **gov stations can't have alerts**. One alert per user and stream; no update (delete + create). Alert fires when any measurement since the last check/email is `> threshold_value`. |
 | Export, AirBeam | `GET /api/sessions/export_by_uuid.json?uuid&email` | Public; emails a CSV. |
 | Export, gov | `GET /api/v3/station_streams/export?station_stream_ids[]&email` | Public; emails a CSV; ≤ 100 stream ids. |
 | Share | `POST /api/short_url` | Shortens a same-host web URL (e.g. `…/fixed_map?…`). There is no endpoint that returns a public session's share link. `share_url` exists only on own sessions (`fixed_sessions/{uuid}`). |

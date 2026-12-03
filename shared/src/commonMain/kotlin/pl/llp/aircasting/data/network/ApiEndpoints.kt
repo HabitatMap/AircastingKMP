@@ -32,7 +32,7 @@ object ApiEndpoints {
   fun v3FixedSessionFinish(uuid: String) = "/api/v3/fixed_sessions/$uuid/finish"
 
   // =========================================================================
-  // Mobile app: Threshold alerts (HTTP Bearer Auth: Bearer <user_token>)
+  // Mobile app: Threshold alerts (HTTP Basic: <user_token>:X — not Bearer)
   // =========================================================================
   const val ThresholdAlerts = "/api/fixed/threshold_alerts"
   fun thresholdAlert(id: Long) = "/api/fixed/threshold_alerts/$id"

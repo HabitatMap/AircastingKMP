@@ -689,6 +689,19 @@ share (link or CSV file), follow/unfollow, threshold alerts. Follow/unfollow is
 **client-side only** (no backend endpoint) — `SessionFollower` sets `followedAt`, copies
 measurements into the active-session table, adjusts a followed count.
 
+**Threshold alerts** (legacy `CreateThresholdAlertBottomSheetViewModel`, `ThresholdAlertRepository`;
+rewrite `alerts/`, *2026-12-03*). The **server** checks and emails (`ThresholdAlertsWorker`); the app only
+lists, creates and deletes alerts, online, nothing stored locally. Rules kept from legacy:
+- One row per stream; on/off, a value, frequency **Hourly (1) or Daily (24)** — hours on the wire. Any other
+  value from the server reads as Daily (`ThresholdAlertFrequency.build`).
+- Save sends only the diff; an edit is delete + create (no update endpoint). Rewrite sends all deletes first
+  (server allows one alert per user and stream); a failed request doesn't stop the others.
+- `timezone_offset` = the phone's current UTC offset in seconds (`TimezoneHelper`).
+- Offered on fixed sessions only. Legacy also mapped PurpleAir/OpenAQ sensor names to `PM2.5`/`O3` for gov
+  stations; the rewrite offers no alerts on gov (the server can't find their streams), so no mapping.
+- Legacy converted a °C input to °F for temperature streams. The rewrite doesn't apply the temperature-unit
+  setting anywhere yet, so the value is typed in the stream's own unit. Revisit when °C display lands.
+
 ---
 
 ## 6. Backend API

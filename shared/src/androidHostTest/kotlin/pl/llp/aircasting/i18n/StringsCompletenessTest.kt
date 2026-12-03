@@ -48,6 +48,8 @@ class StringsCompletenessTest {
     "newSessionDeviceAirBeamHeader",
     "exploreFilterSource",
     "exploreOzone",
+    "alertsDaily", // "24 h" / "1 h"
+    "alertsHourly",
     "activeTagAirBeamMobile",
     "streamTemperature",
     "streamHumidity",

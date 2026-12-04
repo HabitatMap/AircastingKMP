@@ -20,10 +20,12 @@ fun OutlinedActionButton(
   modifier: Modifier = Modifier,
   contentColor: Color = MaterialTheme.colorScheme.onSurface,
   borderColor: Color = MaterialTheme.colorScheme.primaryContainer,
+  enabled: Boolean = true,
 ) {
   OutlinedButton(
     onClick = onClick,
     modifier = modifier,
+    enabled = enabled,
     shape = RoundedCornerShape(16.dp),
     border = BorderStroke(1.2.dp, borderColor),
     colors = ButtonDefaults.outlinedButtonColors(

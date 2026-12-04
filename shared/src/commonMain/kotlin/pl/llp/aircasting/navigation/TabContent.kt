@@ -36,6 +36,7 @@ fun TabContent(
   onOpenSession: (uuid: String, sensorName: String?) -> Unit = { _, _ -> },
   onOpenPastSessions: () -> Unit = {},
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit = { _, _ -> },
+  onOpenAlerts: (uuid: String) -> Unit = {},
 ) {
   when (tab) {
     AppTab.Home -> HomeRoute(onRequestLocation, onOpenSettings)
@@ -44,7 +45,7 @@ fun TabContent(
       onRecoverData = { /* TODO: recover & sync flow */ },
     )
     AppTab.Explore -> ExploreRoute(onOpenStation)
-    AppTab.Active -> ActiveRoute(onStartNewSession, onOpenSession, onOpenFixedSession)
+    AppTab.Active -> ActiveRoute(onStartNewSession, onOpenSession, onOpenFixedSession, onOpenAlerts)
     AppTab.MyData -> MyDataRoute(onOpenPastSessions, onOpenSession, onOpenFixedSession)
   }
 }
@@ -78,6 +79,7 @@ private fun ActiveRoute(
   onStartNewSession: () -> Unit,
   onOpenSession: (String, String?) -> Unit,
   onOpenFixedSession: (String, String?) -> Unit,
+  onOpenAlerts: (String) -> Unit,
 ) {
   val vm = koinViewModel<ActiveViewModel>()
   val export = koinViewModel<SessionExportViewModel>()
@@ -99,6 +101,10 @@ private fun ActiveRoute(
     onExport = { uuid ->
       vm.closeActions()
       export.open(uuid)
+    },
+    onSetNotification = { card ->
+      vm.closeActions()
+      onOpenAlerts(card.uuid)
     },
     onRefresh = vm::refresh,
   )

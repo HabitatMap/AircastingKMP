@@ -21,6 +21,8 @@ fun ShellScreen(
   onOpenSession: (uuid: String, sensorName: String?) -> Unit,
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit,
   onOpenPastSessions: () -> Unit,
+  /** Set notification on an Active fixed card: our own session's alerts screen. */
+  onOpenAlerts: (uuid: String) -> Unit,
 ) {
   LaunchedEffect(Unit) { onRequestLocation() }
   Scaffold(
@@ -31,7 +33,7 @@ fun ShellScreen(
     Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
       TabContent(
         selected, onRequestLocation, onOpenSettings, onStartNewSession, onOpenStation, onOpenSession,
-        onOpenPastSessions, onOpenFixedSession,
+        onOpenPastSessions, onOpenFixedSession, onOpenAlerts,
       )
     }
   }

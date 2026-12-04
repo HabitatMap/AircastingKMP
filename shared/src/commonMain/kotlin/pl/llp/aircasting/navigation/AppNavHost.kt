@@ -78,6 +78,7 @@ fun AppNavHost(onRequestLocation: () -> Unit = {}) {
         onOpenSession = { uuid, sensorName -> nav.navigateOnce(SessionDetailsRoute(uuid, sensorName)) },
         onOpenFixedSession = { uuid, sensorName -> nav.navigateOnce(FixedSessionDetailsRoute(uuid, sensorName)) },
         onOpenPastSessions = { nav.navigateOnce(PastSessionsRoute) },
+        onOpenAlerts = { uuid -> nav.navigateOnce(ThresholdAlertsRoute(uuid, own = true)) },
       )
     }
     composable<PastSessionsRoute> {
@@ -88,13 +89,26 @@ fun AppNavHost(onRequestLocation: () -> Unit = {}) {
       )
     }
     composable<StationDetailsRoute> { entry ->
-      StationDetailsDestination(entry.toRoute<StationDetailsRoute>().uuid, onBack = { nav.popBackStack() })
+      val uuid = entry.toRoute<StationDetailsRoute>().uuid
+      StationDetailsDestination(
+        uuid,
+        onBack = { nav.popBackStack() },
+        onOpenAlerts = { nav.navigateOnce(ThresholdAlertsRoute(uuid, own = false)) },
+      )
     }
     composable<SessionDetailsRoute> { entry ->
       SessionDetailsDestination(entry.toRoute(), onBack = { nav.popBackStack() })
     }
     composable<FixedSessionDetailsRoute> { entry ->
-      FixedSessionDetailsDestination(entry.toRoute(), onBack = { nav.popBackStack() })
+      val route = entry.toRoute<FixedSessionDetailsRoute>()
+      FixedSessionDetailsDestination(
+        route,
+        onBack = { nav.popBackStack() },
+        onOpenAlerts = { nav.navigateOnce(ThresholdAlertsRoute(route.uuid, own = true)) },
+      )
+    }
+    composable<ThresholdAlertsRoute> { entry ->
+      ThresholdAlertsDestination(entry.toRoute(), onBack = { nav.popBackStack() })
     }
     composable<NewSessionRoute> {
       NewSessionDestination(

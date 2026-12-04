@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.offsetAt
 import kotlinx.datetime.todayIn
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
@@ -55,6 +56,9 @@ import pl.llp.aircasting.data.local.LocalActiveFixedSessionsRepository
 import pl.llp.aircasting.data.local.FixedSessionDetailsRepository
 import pl.llp.aircasting.data.network.ServerProbe
 import pl.llp.aircasting.data.network.ThresholdAlertsApi
+import pl.llp.aircasting.alerts.RemoteThresholdAlerts
+import pl.llp.aircasting.alerts.ThresholdAlerts
+import pl.llp.aircasting.alerts.ThresholdAlertsViewModel
 import pl.llp.aircasting.data.network.ThresholdSetsApi
 import pl.llp.aircasting.data.network.createAircastingHttpClient
 import pl.llp.aircasting.data.network.upload.MobileUploadLoop
@@ -164,6 +168,7 @@ val recordModule = module {
   }
   viewModelOf(::PastSessionsViewModel)
   viewModelOf(::SessionExportViewModel)
+  viewModelOf(::ThresholdAlertsViewModel)
   viewModelOf(::NewSessionViewModel)
   viewModelOf(::PinPickerViewModel)
   viewModel { RecordingViewModel(get(), get(), get(), get(), get()) }
@@ -213,6 +218,10 @@ val networkModule = module {
   single { FixedStationsRepository(get(), get()) }
   // Alerts & Export
   single { ThresholdAlertsApi(get()) }
+  single<ThresholdAlerts> {
+    val clock = get<Clock>()
+    RemoteThresholdAlerts(get(), get()) { TimeZone.currentSystemDefault().offsetAt(clock.now()).totalSeconds }
+  }
   // Thresholds: server defaults, refreshed on app start
   single { ThresholdSetsApi(get()) }
   single { ThresholdDefaultsSync(get(), get()) }

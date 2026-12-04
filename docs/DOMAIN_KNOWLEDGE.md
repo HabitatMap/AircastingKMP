@@ -461,6 +461,9 @@ transports (BLE, WiFi-SoftAP, file I/O) are **PLATFORM**; HTTP is **CHANGE-LIKEL
    (only measurements newer than DB last-time), fixed → local insert + chunked backend POST
    (~1 month/chunk). Trailing backend `sync()`, then clears the SD card. The wizard has an
    "unplug your AirBeam" step (V1 only; skipped on V2).
+   **Rewrite spec, wire details and decisions** (all three syncable devices, Mini V1 sends only
+   two steps, split lines, binary fixed upload, no averaging, no status change): see
+   [`airbeam/03-storage-sync.md`](./airbeam/03-storage-sync.md).
 2. **V2 reconnect-time auto-sync.** Automatic on every V2 connect: firmware streams stored
    records over the Sync characteristic. Each chunk saved to DB immediately, geolocated from
    the tracked-locations buffer. **Always validate the device session UUID** matches the app
@@ -1009,5 +1012,7 @@ first offline launch). Server floats are rounded to the integer columns.
    has a null location.
 10. **The app uploads mobile measurements only.** Fixed-session measurements are uploaded by
     the AirBeam itself (with `session_token`); the app downloads them. Single exception:
-    **AB3 SD-card sync** can upload fixed measurements read off the card
-    (legacy `SDCardUploadFixedMeasurementsService`).
+    **storage sync** (AB3, Mini V1, Mini V2) uploads fixed measurements read off the device
+    (legacy `SDCardUploadFixedMeasurementsService` / `V2FixedMeasurementsUploader`); the rewrite
+    sends them to the v3 binary endpoint with the user token — see
+    [`airbeam/03-storage-sync.md`](./airbeam/03-storage-sync.md).

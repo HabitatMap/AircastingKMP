@@ -441,8 +441,9 @@ cleared via `UploadOutbox.acknowledge` (a `DELETE` — the data row is untouched
 insert-only, per `DOMAIN_KNOWLEDGE.md` rule #4). The traps above shape how it may be used:
 
 1. **Only data recorded on this phone is enqueued.** Fixed sessions are uploaded by the AirBeam itself
-   (with `session_token`) — except the AB3 SD-card sync edge case, which is not built yet and would
-   need the 9-byte fixed frame; downloaded, followed or Explore-saved sessions belong to the server (often
+   (with `session_token`) — except storage sync (AB3 / Mini V1 / Mini V2), which uploads what it reads off the device
+   with the 9-byte fixed frame and the user token — not through this outbox, see
+   [`airbeam/03-storage-sync.md`](./airbeam/03-storage-sync.md); downloaded, followed or Explore-saved sessions belong to the server (often
    another user). Those paths call `insertAll`, which never touches the outbox — so the safe default is
    "not uploaded". Only the recording path calls `insertRecorded`, which stores **and** enqueues in one
    transaction, enqueuing only rows actually newly stored (an `OR IGNORE`-skipped duplicate was

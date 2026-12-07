@@ -158,7 +158,7 @@ private fun ThresholdField(value: String, onValueChange: (String) -> Unit, label
   val focused by interaction.collectIsFocusedAsState()
   val borderColor = when {
     isError -> colors.error
-    focused -> colors.primaryContainer
+    focused -> colors.primary
     else -> colors.outlineVariant
   }
   BasicTextField(

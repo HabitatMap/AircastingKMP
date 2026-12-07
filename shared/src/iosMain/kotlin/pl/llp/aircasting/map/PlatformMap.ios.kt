@@ -19,6 +19,7 @@ import kotlinx.cinterop.useContents
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.explore.apiKeyProvided
 import pl.llp.aircasting.explore.mapStyle
+import pl.llp.aircasting.explore.satelliteMap
 import platform.CoreGraphics.CGRectMake
 import platform.CoreLocation.CLLocationCoordinate2D
 import platform.darwin.NSObject
@@ -26,6 +27,8 @@ import swiftPMImport.Aircasting.shared.GMSCameraPosition
 import swiftPMImport.Aircasting.shared.GMSMapStyle
 import swiftPMImport.Aircasting.shared.GMSMapView
 import swiftPMImport.Aircasting.shared.GMSMapViewDelegateProtocol
+import swiftPMImport.Aircasting.shared.kGMSTypeHybrid
+import swiftPMImport.Aircasting.shared.kGMSTypeNormal
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -50,6 +53,7 @@ actual fun PlatformMap(
   }
 
   val style = mapStyle()
+  val satellite = satelliteMap()
   Box(modifier) {
     UIKitView(
       factory = {
@@ -62,7 +66,7 @@ actual fun PlatformMap(
       },
       modifier = Modifier.matchParentSize(),
       update = { map ->
-        delegate.style(map, style)
+        delegate.style(map, style, satellite)
         delegate.moveTo(map, camera)
       },
       properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative),
@@ -81,7 +85,7 @@ private class PlatformMapDelegate(
 ) : NSObject(), GMSMapViewDelegateProtocol {
   var camera by mutableStateOf(initial)
   private var target = initial
-  private var styledWith: String? = null
+  private var styledWith: Pair<String, Boolean>? = null
   /** Between a gesture's willMove and the idle that ends it (fling included). */
   private var gesturing = false
 
@@ -119,10 +123,11 @@ private class PlatformMapDelegate(
     map.setCamera(next.toGms())
   }
 
-  fun style(map: GMSMapView, json: String) {
-    if (json == styledWith) return
-    styledWith = json
-    map.mapStyle = GMSMapStyle.styleWithJSONString(json, error = null)
+  fun style(map: GMSMapView, json: String, satellite: Boolean) {
+    if (json to satellite == styledWith) return
+    styledWith = json to satellite
+    map.mapType = if (satellite) kGMSTypeHybrid else kGMSTypeNormal
+    map.mapStyle = if (satellite) null else GMSMapStyle.styleWithJSONString(json, error = null)
   }
 }
 

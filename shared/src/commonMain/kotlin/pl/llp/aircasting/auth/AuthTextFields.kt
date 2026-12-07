@@ -33,7 +33,7 @@ private fun authFieldColors(): TextFieldColors = TextFieldDefaults.colors(
   focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
   unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
   errorContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-  focusedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
+  focusedIndicatorColor = MaterialTheme.colorScheme.primary,
   unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
 )
 

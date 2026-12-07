@@ -141,7 +141,7 @@ private fun PageIndicator(count: Int, selected: Int, modifier: Modifier = Modifi
         Modifier
           .size(width = if (active) 24.dp else DotSize, height = DotSize)
           .background(
-            if (active) MaterialTheme.colorScheme.primaryContainer
+            if (active) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.outlineVariant,
             CircleShape,
           ),
@@ -161,10 +161,10 @@ private fun OnboardingActions(onNext: () -> Unit, onSkip: () -> Unit) {
       onClick = onNext,
       modifier = Modifier.fillMaxWidth().height(56.dp),
       shape = RoundedCornerShape(16.dp),
-      border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primaryContainer),
+      border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary),
       colors = ButtonDefaults.outlinedButtonColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        contentColor = MaterialTheme.colorScheme.primary,
       ),
     ) {
       Text(strings.onboardingNext, style = MaterialTheme.typography.titleMedium)

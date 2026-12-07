@@ -26,7 +26,7 @@ fun StreamChip(label: String, selected: Boolean, onClick: () -> Unit) {
     shape = CircleShape,
     color = if (selected) colors.primaryContainer.copy(alpha = 0.08f) else Color.Transparent,
     contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-    border = BorderStroke(1.dp, if (selected) colors.primaryContainer else colors.outlineVariant),
+    border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
   ) {
     Text(label, Modifier.padding(start = 12.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), style = MaterialTheme.typography.labelSmall)
   }

@@ -73,7 +73,7 @@ fun AppNavHost(onRequestLocation: () -> Unit = {}) {
         onSelect = { tab = it },
         onRequestLocation = onRequestLocation,
         onOpenSettings = { nav.navigateOnce(SettingsRoute.Root) },
-        onStartNewSession = { nav.navigateOnce(NewSessionRoute) },
+        onStartNewSession = { method -> nav.navigateOnce(NewSessionRoute(method?.name)) },
         onOpenStation = { uuid -> nav.navigateOnce(StationDetailsRoute(uuid)) },
         onOpenSession = { uuid, sensorName -> nav.navigateOnce(SessionDetailsRoute(uuid, sensorName)) },
         onOpenFixedSession = { uuid, sensorName -> nav.navigateOnce(FixedSessionDetailsRoute(uuid, sensorName)) },
@@ -110,9 +110,9 @@ fun AppNavHost(onRequestLocation: () -> Unit = {}) {
     composable<ThresholdAlertsRoute> { entry ->
       ThresholdAlertsDestination(entry.toRoute(), onBack = { nav.popBackStack() })
     }
-    composable<NewSessionRoute> {
+    composable<NewSessionRoute> { entry ->
       NewSessionDestination(
-        onRequestLocation = onRequestLocation,
+        route = entry.toRoute(),
         onExit = dropUnlessResumed { nav.popBackStack() },
         onStarted = {
           tab = AppTab.Active

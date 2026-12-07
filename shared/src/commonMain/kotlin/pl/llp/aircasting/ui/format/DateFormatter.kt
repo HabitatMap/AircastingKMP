@@ -1,6 +1,7 @@
 package pl.llp.aircasting.ui.format
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.TextStyle
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -79,3 +80,9 @@ private fun clock(use24HourClock: Boolean, withSeconds: Boolean) = LocalTime.For
 
 /** Provided by `App` from the stored [RegionalFormat]; the default matches the preference default. */
 val LocalDateFormatter = staticCompositionLocalOf { DateFormatter(RegionalFormat.US) }
+
+/**
+ * For text showing a formatted date. Roboto's default digits are tabular: its narrow "1" sits in a
+ * full-width cell, so `03.12.26` reads as `03. 12.26`. Proportional digits close that gap.
+ */
+fun TextStyle.forDates() = copy(fontFeatureSettings = "pnum")

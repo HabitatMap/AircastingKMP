@@ -96,7 +96,7 @@ private fun AuthTabs(mode: AuthMode, onSelect: (AuthMode) -> Unit) {
         }
         Box(
           Modifier.fillMaxWidth().height(2.dp).background(
-            if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
           ),
         )
       }

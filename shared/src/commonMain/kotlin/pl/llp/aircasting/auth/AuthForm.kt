@@ -135,18 +135,16 @@ internal fun AuthHeader(
 @Composable
 private fun SubmitButton(state: AuthFormState, onClick: () -> Unit) {
   val strings = LocalStrings.current
-  // Same recipe as SettingsAccountScreen's SignOutButton — the design uses one outlined
-  // button everywhere. (Figma spec's #003547 vs our onPrimaryContainer #004059 is a
-  // one-shade drift in the token set; following the theme rather than the raw hex.)
+  // Same recipe as OutlinedActionButton: border and label in primary.
   OutlinedButton(
     onClick = onClick,
     modifier = Modifier.fillMaxWidth().height(56.dp),
     enabled = state.canSubmit,
     shape = RoundedCornerShape(16.dp),
-    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primaryContainer),
+    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary),
     colors = ButtonDefaults.outlinedButtonColors(
       containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-      contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+      contentColor = MaterialTheme.colorScheme.primary,
     ),
   ) {
     if (state.isSubmitting) {

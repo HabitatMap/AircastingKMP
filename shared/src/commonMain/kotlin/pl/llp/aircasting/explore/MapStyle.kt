@@ -2,7 +2,12 @@ package pl.llp.aircasting.explore
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.luminance
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.koinInject
+import pl.llp.aircasting.settings.app.AppSettingsRepository
+import pl.llp.aircasting.settings.app.MapType
 
 // Verbatim from legacy res/raw/map_style.
 internal const val MAP_STYLE_LIGHT = """[
@@ -432,3 +437,13 @@ internal const val MAP_STYLE_DARK = """[
 @Composable
 internal fun mapStyle(): String =
   if (MaterialTheme.colorScheme.background.luminance() < 0.5f) MAP_STYLE_DARK else MAP_STYLE_LIGHT
+
+/**
+ * Settings › Map type. Satellite shows imagery with roads and labels (legacy `setMapTypeToSatellite`
+ * uses MAP_TYPE_HYBRID), and drops [mapStyle], which only restyles the normal map.
+ */
+@Composable
+internal fun satelliteMap(): Boolean {
+  val preferences by koinInject<AppSettingsRepository>().preferences.collectAsStateWithLifecycle()
+  return preferences.mapType == MapType.Satellite
+}

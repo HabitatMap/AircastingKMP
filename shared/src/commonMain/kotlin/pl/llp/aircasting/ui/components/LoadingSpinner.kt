@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 fun LoadingSpinner(modifier: Modifier = Modifier, size: Dp = 44.dp) {
   CircularProgressIndicator(
     modifier = modifier.size(size),
-    color = MaterialTheme.colorScheme.primaryContainer,
+    color = MaterialTheme.colorScheme.primary,
     trackColor = MaterialTheme.colorScheme.inversePrimary,
     strokeWidth = (size * 5f / 44f).coerceAtLeast(2.dp),
   )

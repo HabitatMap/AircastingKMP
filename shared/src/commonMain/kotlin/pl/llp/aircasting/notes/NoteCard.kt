@@ -25,6 +25,7 @@ import pl.llp.aircasting.domain.session.NoteOnStream
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.ui.components.LevelDot
 import pl.llp.aircasting.ui.format.LocalDateFormatter
+import pl.llp.aircasting.ui.format.forDates
 import pl.llp.aircasting.ui.streamChipLabel
 import kotlin.math.roundToInt
 
@@ -65,7 +66,7 @@ fun NoteCard(
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(
           LocalDateFormatter.current.dateTime(item.note.time, timeZone),
-          style = MaterialTheme.typography.labelSmall,
+          style = MaterialTheme.typography.labelSmall.forDates(),
           color = MaterialTheme.colorScheme.onSurface,
         )
         noteValueLabel(sensorName, item.value, unit)?.let { label ->

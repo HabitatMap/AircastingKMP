@@ -25,13 +25,14 @@ import pl.llp.aircasting.mydata.MyDataScreen
 import pl.llp.aircasting.mydata.PastSessionsViewModel
 import pl.llp.aircasting.mydata.menuActions
 import pl.llp.aircasting.record.RecordStartScreen
+import pl.llp.aircasting.record.RecordingMethod
 
 @Composable
 fun TabContent(
   tab: AppTab,
   onRequestLocation: () -> Unit = {},
   onOpenSettings: () -> Unit = {},
-  onStartNewSession: () -> Unit = {},
+  onStartNewSession: (RecordingMethod?) -> Unit = {},
   onOpenStation: (uuid: String) -> Unit = {},
   onOpenSession: (uuid: String, sensorName: String?) -> Unit = { _, _ -> },
   onOpenPastSessions: () -> Unit = {},
@@ -41,7 +42,7 @@ fun TabContent(
   when (tab) {
     AppTab.Home -> HomeRoute(onRequestLocation, onOpenSettings)
     AppTab.Record -> RecordStartScreen(
-      onStartNewSession = onStartNewSession,
+      onStartNewSession = { onStartNewSession(null) },
       onRecoverData = { /* TODO: recover & sync flow */ },
     )
     AppTab.Explore -> ExploreRoute(onOpenStation)
@@ -76,7 +77,7 @@ private fun MyDataRoute(
 
 @Composable
 private fun ActiveRoute(
-  onStartNewSession: () -> Unit,
+  onStartNewSession: (RecordingMethod) -> Unit,
   onOpenSession: (String, String?) -> Unit,
   onOpenFixedSession: (String, String?) -> Unit,
   onOpenAlerts: (String) -> Unit,
@@ -90,9 +91,9 @@ private fun ActiveRoute(
     onFinish = vm::requestFinish,
     onConfirmFinish = vm::confirmFinish,
     onDismissFinish = vm::dismissFinish,
-    onStartMobileSession = onStartNewSession,
-    onStartFixedSession = onStartNewSession,
-    onStartMicSession = onStartNewSession,
+    onStartMobileSession = { onStartNewSession(RecordingMethod.AirBeamMobile) },
+    onStartFixedSession = { onStartNewSession(RecordingMethod.AirBeamFixed) },
+    onStartMicSession = { onStartNewSession(RecordingMethod.PhoneMicrophone) },
     onSeeDetails = onOpenSession,
     onSeeFixedDetails = onOpenFixedSession,
     onOpenActions = vm::openActions,

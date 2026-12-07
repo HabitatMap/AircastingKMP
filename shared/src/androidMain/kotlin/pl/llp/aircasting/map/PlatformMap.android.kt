@@ -14,11 +14,13 @@ import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.CameraMoveStartedReason
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapType
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.flow.drop
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.explore.mapStyle
+import pl.llp.aircasting.explore.satelliteMap
 
 @Composable
 actual fun PlatformMap(
@@ -43,7 +45,10 @@ actual fun PlatformMap(
     }
   }
   val style = mapStyle()
-  val properties = remember(style) { MapProperties(mapStyleOptions = MapStyleOptions(style)) }
+  val satellite = satelliteMap()
+  val properties = remember(style, satellite) {
+    if (satellite) MapProperties(mapType = MapType.HYBRID) else MapProperties(mapStyleOptions = MapStyleOptions(style))
+  }
 
   Box(modifier) {
     GoogleMap(

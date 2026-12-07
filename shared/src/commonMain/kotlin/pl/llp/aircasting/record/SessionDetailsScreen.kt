@@ -44,6 +44,7 @@ import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import pl.llp.aircasting.ui.components.aircastingSegmentedButtonColors
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -161,6 +162,7 @@ fun SessionDetailsScreen(
               selected = form.indoor == indoor,
               onClick = { onIndoor(indoor) },
               shape = SegmentedButtonDefaults.itemShape(index, count = 2),
+              colors = aircastingSegmentedButtonColors(),
               enabled = !locked,
             ) { Text(if (indoor) strings.placementIndoor else strings.placementOutdoor) }
           }
@@ -177,6 +179,7 @@ fun SessionDetailsScreen(
                 selected = form.cellular == cellular,
                 onClick = { onCellular(cellular) },
                 shape = SegmentedButtonDefaults.itemShape(index, count = 2),
+              colors = aircastingSegmentedButtonColors(),
               ) { Text(if (cellular) strings.networkCellular else strings.networkWifi) }
             }
           }
@@ -423,7 +426,7 @@ private fun rememberReportingFieldState(value: String, onValueChange: (String) -
 private fun sessionFieldColors(): TextFieldColors = TextFieldDefaults.colors(
   focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
   unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-  focusedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
+  focusedIndicatorColor = MaterialTheme.colorScheme.primary,
   unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant,
 )
 
@@ -465,7 +468,7 @@ private fun NetworkList(names: List<String>, selected: String, onSelect: (String
               painterResource(Res.drawable.ic_check),
               contentDescription = null,
               modifier = Modifier.size(20.dp),
-              tint = colors.primaryContainer,
+              tint = colors.primary,
             )
           }
         }

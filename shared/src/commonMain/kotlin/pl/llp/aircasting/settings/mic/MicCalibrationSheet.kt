@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
+import kotlin.time.Clock
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
@@ -62,7 +64,9 @@ fun MicCalibrationSheet(offset: Int, onDismiss: () -> Unit, onConfirm: (Int) -> 
   // Recreating the flow when the grant flips restarts capture the moment permission arrives;
   // `collectAsStateWithLifecycle` tears the old collection (and the AudioRecord) down for us.
   val levels: Flow<Double?> = remember(source, permission.isGranted) {
-    if (permission.isGranted) source.levels() else emptyFlow()
+    // A reading per second, as a session records it: per 100 ms block it flickers too fast to read.
+    if (!permission.isGranted) emptyFlow()
+    else source.levels().skipWarmUp(Clock.System).firstOfEachSecond(Clock.System).map { it.second }
   }
   val raw by levels.collectAsStateWithLifecycle(initialValue = null)
   val reading = raw?.let { calibrate(it, draft) }

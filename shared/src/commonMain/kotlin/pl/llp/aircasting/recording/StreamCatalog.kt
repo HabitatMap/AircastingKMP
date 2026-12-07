@@ -12,8 +12,9 @@ data class StreamSpec(val sensorName: String, val unitSymbol: String)
  *
  */
 fun streamsFor(device: AirBeamDevice): List<StreamSpec> = when (device) {
-  AirBeamDevice.Mini.V2 -> listOf(
-    StreamSpec("AirBeamMini-PM1", "µg/m³"),   // legacy V2MobileMeasurementsInserter
+  // Legacy V2MobileMeasurementsInserter (V2) and ABMiniCSVLineParameterHandler (V1) use the same names.
+  AirBeamDevice.Mini.V1, AirBeamDevice.Mini.V2 -> listOf(
+    StreamSpec("AirBeamMini-PM1", "µg/m³"),
     StreamSpec("AirBeamMini-PM2.5", "µg/m³"),
   )
   // Names come from the firmware's line; legacy SD sync (AB3CSVLineParameterHandler) uses the same.
@@ -30,11 +31,6 @@ fun streamsFor(device: AirBeamDevice): List<StreamSpec> = when (device) {
     StreamSpec("AirBeam2-PM1", "µg/m³"),
     StreamSpec("AirBeam2-PM2.5", "µg/m³"),
     StreamSpec("AirBeam2-PM10", "µg/m³"),
-  )
-  // Empty = not catalogued yet; the engine won't start a session it couldn't upload.
-  AirBeamDevice.Mini.V1, AirBeamDevice.Mini.V2 -> listOf(
-    StreamSpec("AirBeamMini-PM1", "µg/m³"),
-    StreamSpec("AirBeamMini-PM2.5", "µg/m³"),
   )
 }
 

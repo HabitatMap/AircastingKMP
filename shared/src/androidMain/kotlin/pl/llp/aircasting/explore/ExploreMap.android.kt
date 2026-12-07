@@ -33,6 +33,7 @@ import pl.llp.aircasting.ui.components.StationPill
 import pl.llp.aircasting.ui.theme.LocalAqColors
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapType
 import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberComposeBitmapDescriptor
@@ -94,7 +95,10 @@ actual fun ExploreMap(
     }
   }
   val style = mapStyle()
-  val properties = remember(style) { MapProperties(mapStyleOptions = MapStyleOptions(style)) }
+  val satellite = satelliteMap()
+  val properties = remember(style, satellite) {
+    if (satellite) MapProperties(mapType = MapType.HYBRID) else MapProperties(mapStyleOptions = MapStyleOptions(style))
+  }
   val dotColour = MaterialTheme.colorScheme.primaryContainer
 
   GoogleMap(

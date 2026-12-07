@@ -31,6 +31,8 @@ interface Strings {
   val powerOnAirBeamBody: String
   val connectingAirBeamTitle: String
   val connectingAirBeamBody: String
+  val configuringAirBeamTitle: String
+  val configuringAirBeamBody: String
   val airBeamConnectedTitle: String
   val airBeamConnectedBody: String
   val airBeamConnectFailedTitle: String
@@ -97,6 +99,11 @@ interface Strings {
   val bluetoothPermissionBody: String
   val bluetoothOffTitle: String
   val bluetoothOffBody: String
+  val locationOffTitle: String
+  val locationOffBody: String
+  val locationPermissionTitle: String
+  val locationPermissionBody: String
+  val locationPermissionAllow: String
   val noDevicesTitle: String
   val noDevicesBody: String
   val noDevicesStepPowerOn: String

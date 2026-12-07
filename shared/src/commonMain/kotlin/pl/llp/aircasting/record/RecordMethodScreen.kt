@@ -111,7 +111,7 @@ private fun MethodCard(copy: RecordingMethodCopy, selected: Boolean, onSelect: (
         onClick = null,
         modifier = Modifier.align(Alignment.CenterVertically),
         colors = RadioButtonDefaults.colors(
-          selectedColor = MaterialTheme.colorScheme.primaryContainer,
+          selectedColor = MaterialTheme.colorScheme.primary,
           unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
       )

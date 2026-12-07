@@ -540,6 +540,49 @@ class NewSessionViewModelTest {
     editWifiName("HomeNet")
     editWifiPassword("secret")
   }
+
+  @Test
+  fun `starting with the phone microphone opens on its details step`() {
+    val vm = NewSessionViewModel(location, radio)
+
+    vm.startWith(RecordingMethod.PhoneMicrophone)
+
+    assertEquals(NewSessionStep.Details, vm.state.value.step)
+    assertEquals(RecordingMethod.PhoneMicrophone, vm.state.value.form.method)
+  }
+
+  @Test
+  fun `starting with an AirBeam method opens on power on`() {
+    val vm = NewSessionViewModel(location, radio)
+
+    vm.startWith(RecordingMethod.AirBeamFixed)
+
+    assertEquals(NewSessionStep.PowerOn, vm.state.value.step)
+  }
+
+  @Test
+  fun `starting with an AirBeam method while Bluetooth is off opens on the Bluetooth step`() {
+    radio.isOff.value = true
+    val vm = NewSessionViewModel(location, radio)
+
+    vm.startWith(RecordingMethod.AirBeamMobile)
+
+    assertEquals(NewSessionStep.Bluetooth, vm.state.value.step)
+  }
+
+  /** The route calls it again when its screen is re-created: it must not skip a step the user is on. */
+  @Test
+  fun `starting with a method a second time changes nothing`() {
+    val vm = NewSessionViewModel(location, radio)
+    vm.startWith(RecordingMethod.PhoneMicrophone)
+    vm.rename("Walk")
+    vm.next()
+
+    vm.startWith(RecordingMethod.AirBeamFixed)
+
+    assertEquals(NewSessionStep.Confirm, vm.state.value.step)
+    assertEquals(RecordingMethod.PhoneMicrophone, vm.state.value.form.method)
+  }
 }
 
 private class FakeRadio : BluetoothRadio {

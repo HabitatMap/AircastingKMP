@@ -76,17 +76,35 @@ class MicrophoneRecorderTest {
     recorder.start(details)
     runCurrent()
 
-    levelAt("2026-11-10T10:00:00.100Z", -50.0)
-    levelAt("2026-11-10T10:00:00.600Z", -45.0) // same second: dropped
-    levelAt("2026-11-10T10:00:01.050Z", -30.0)
+    levelAt("2026-11-10T10:00:01.100Z", -50.0)
+    levelAt("2026-11-10T10:00:01.600Z", -45.0) // same second: dropped
+    levelAt("2026-11-10T10:00:02.050Z", -30.0)
 
     val stream = streams.findBySession(onlySessionUuid()).single()
     assertEquals(
       listOf(
-        Measurement(stream.id, Instant.parse("2026-11-10T10:00:00.100Z"), 50.0, krakow),
-        Measurement(stream.id, Instant.parse("2026-11-10T10:00:01.050Z"), 70.0, krakow),
+        Measurement(stream.id, Instant.parse("2026-11-10T10:00:01.100Z"), 50.0, krakow),
+        Measurement(stream.id, Instant.parse("2026-11-10T10:00:02.050Z"), 70.0, krakow),
       ),
       measurements.observeRecent(stream.id, 10).first().reversed(),
+    )
+  }
+
+  /** A just-opened mic reads near silence while it settles: a session must not open on 5 dB. */
+  @Test
+  fun drops_the_first_second_while_the_mic_settles() = runTest {
+    backgroundScope.launch { recorder.run() }
+    recorder.start(details) // the mic opens at 10:00:00
+    runCurrent()
+
+    levelAt("2026-11-10T10:00:00.100Z", -95.0)
+    levelAt("2026-11-10T10:00:00.900Z", -60.0)
+    levelAt("2026-11-10T10:00:01.000Z", -45.0)
+
+    val stream = streams.findBySession(onlySessionUuid()).single()
+    assertEquals(
+      listOf(Measurement(stream.id, Instant.parse("2026-11-10T10:00:01.000Z"), 55.0, krakow)),
+      measurements.observeRecent(stream.id, 10).first(),
     )
   }
 

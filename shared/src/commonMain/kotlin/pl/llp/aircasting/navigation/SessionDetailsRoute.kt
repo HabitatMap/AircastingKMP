@@ -66,7 +66,11 @@ fun SessionDetailsDestination(route: SessionDetailsRoute, onBack: () -> Unit) {
     notes = if (details?.type == SessionType.MOBILE) {
       { session, stream, threshold, modifier ->
         // Edit and delete on finished sessions too, as legacy did; only adding needs a live session.
-        SessionNotesList(notes, session, stream, threshold, modifier, onOpen = notes::openEdit)
+        SessionNotesList(
+          notes, session, stream, threshold, modifier,
+          onAdd = if (session.endTime == null) notes::openAdd else null,
+          onOpen = notes::openEdit,
+        )
       }
     } else null,
     actions = {

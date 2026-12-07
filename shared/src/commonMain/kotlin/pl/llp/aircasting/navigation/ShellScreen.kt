@@ -7,16 +7,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import pl.llp.aircasting.record.RecordingMethod
 
 @Composable
 fun ShellScreen(
   selected: AppTab,
   onSelect: (AppTab) -> Unit,
+  /** Home's Turn on location button: the only place outside recording that asks for the permission. */
   onRequestLocation: () -> Unit,
   onOpenSettings: () -> Unit,
-  onStartNewSession: () -> Unit,
+  /** A method skips the wizard's method step (Active's "Start …" cards); null opens on it. */
+  onStartNewSession: (RecordingMethod?) -> Unit,
   onOpenStation: (uuid: String) -> Unit,
   onOpenSession: (uuid: String, sensorName: String?) -> Unit,
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit,
@@ -24,7 +26,6 @@ fun ShellScreen(
   /** Set notification on an Active fixed card: our own session's alerts screen. */
   onOpenAlerts: (uuid: String) -> Unit,
 ) {
-  LaunchedEffect(Unit) { onRequestLocation() }
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
     bottomBar = { AircastingNavBar(selected, onSelect = onSelect) },

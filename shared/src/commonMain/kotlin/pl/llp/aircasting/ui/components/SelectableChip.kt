@@ -55,7 +55,7 @@ fun SelectableChip(
     shape = shape,
     color = if (selected) colors.primaryContainer.copy(alpha = 0.08f) else colors.surfaceContainerLowest,
     contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
-    border = BorderStroke(1.5.dp, if (selected) colors.primaryContainer else colors.outlineVariant),
+    border = BorderStroke(1.5.dp, if (selected) colors.primary else colors.outlineVariant),
   ) {
     Row(
       Modifier.fillMaxHeight().padding(padding),

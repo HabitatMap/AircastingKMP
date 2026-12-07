@@ -45,6 +45,8 @@ import swiftPMImport.Aircasting.shared.GMSCoordinateBounds
 import swiftPMImport.Aircasting.shared.GMSMapStyle
 import swiftPMImport.Aircasting.shared.GMSMapView
 import swiftPMImport.Aircasting.shared.GMSMapViewDelegateProtocol
+import swiftPMImport.Aircasting.shared.kGMSTypeHybrid
+import swiftPMImport.Aircasting.shared.kGMSTypeNormal
 import swiftPMImport.Aircasting.shared.GMSMarker
 import swiftPMImport.Aircasting.shared.GMSServices
 import swiftPMImport.Aircasting.shared.create
@@ -75,6 +77,7 @@ actual fun ExploreMap(
   // Pinned at first composition: later idles update state.camera, but must not move this map.
   val restored = remember { initialCamera }
   val style = mapStyle()
+  val satellite = satelliteMap()
   // Colours resolve here, in Compose, then cross into UIKit as plain values.
   val aqColors = LocalAqColors.current
   val uncoloured = MaterialTheme.colorScheme.primaryContainer
@@ -99,7 +102,7 @@ actual fun ExploreMap(
     },
     modifier = modifier,
     update = { map ->
-      delegate.style(map, style)
+      delegate.style(map, style, satellite)
       delegate.show(map, styled)
       if (restored == null) delegate.centre(map, startCentre, startZoom) // re-created map: stay where the user left it
       flyTo?.let {
@@ -127,7 +130,7 @@ private class ExploreMapDelegate(
   private val onStationTap: (uuid: String) -> Unit,
 ) : NSObject(), GMSMapViewDelegateProtocol {
   private var centredOn: GeoLocation? = null
-  private var styledWith: String? = null
+  private var styledWith: Pair<String, Boolean>? = null
   private val shown = mutableMapOf<StyledMarker, GMSMarker>()
 
   /** Fires once the camera settles — after gestures, animations and the first layout. */
@@ -154,11 +157,12 @@ private class ExploreMapDelegate(
     return true
   }
 
-  /** update{} re-runs on every recomposition — restyle only when light/dark actually flips. */
-  fun style(map: GMSMapView, json: String) {
-    if (json == styledWith) return
-    styledWith = json
-    map.mapStyle = GMSMapStyle.styleWithJSONString(json, error = null)
+  /** update{} re-runs on every recomposition — restyle only when light/dark or the map type actually flips. */
+  fun style(map: GMSMapView, json: String, satellite: Boolean) {
+    if (json to satellite == styledWith) return
+    styledWith = json to satellite
+    map.mapType = if (satellite) kGMSTypeHybrid else kGMSTypeNormal
+    map.mapStyle = if (satellite) null else GMSMapStyle.styleWithJSONString(json, error = null)
   }
 
   /** Diff instead of clear-and-add, so unchanged markers don't flicker after each fetch. */

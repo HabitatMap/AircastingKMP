@@ -188,7 +188,7 @@ private fun DeviceRow(name: String, selected: Boolean, onSelect: () -> Unit) {
       onClick = null,
       modifier = Modifier.size(48.dp),
       colors = RadioButtonDefaults.colors(
-        selectedColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedColor = MaterialTheme.colorScheme.primary,
         unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
       ),
     )

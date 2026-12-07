@@ -38,6 +38,7 @@ import pl.llp.aircasting.ui.components.StreamChip
 import pl.llp.aircasting.ui.components.TintedTag
 import pl.llp.aircasting.ui.components.UserTag
 import pl.llp.aircasting.ui.format.LocalDateFormatter
+import pl.llp.aircasting.ui.format.forDates
 
 /**
  * A finished session. [summaryOnly] = the My Data overview card (Figma 925:18415, "Session
@@ -80,7 +81,7 @@ fun PastSessionCardView(
           Text(card.name, style = MaterialTheme.typography.titleSmallEmphasized, color = colors.onSurface, maxLines = 1)
           Text(
             LocalDateFormatter.current.range(card.startTime, card.endTime, card.timeZone),
-            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            style = MaterialTheme.typography.bodySmall.forDates(), color = colors.onSurfaceVariant)
         }
         if (card.tags.isNotEmpty()) {
           FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -114,7 +115,7 @@ fun PastSessionCardView(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
       HorizontalDivider(color = colors.surfaceContainerHighest)
-      CardButton(strings.activeSeeDetails, onSeeDetails, colors.primary, colors.onSurface, Modifier.fillMaxWidth())
+      CardButton(strings.activeSeeDetails, onSeeDetails, colors.primary, colors.primary, Modifier.fillMaxWidth())
     }
   }
 }

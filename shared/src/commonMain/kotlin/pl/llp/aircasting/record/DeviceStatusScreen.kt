@@ -18,11 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 
-/** Power-on and device steps when Bluetooth isn't usable yet: off, or permission missing. */
+/** Wizard steps blocked on the phone: Bluetooth off or not permitted, or location services off. */
 @Composable
 fun DeviceStatusScreen(
   title: String,
@@ -33,6 +34,7 @@ fun DeviceStatusScreen(
   onBack: () -> Unit,
   onCancel: () -> Unit,
   showChevron: Boolean = true,
+  image: DrawableResource = Res.drawable.img_bluetooth_off,
 ) {
   WizardScaffold(
     progress = progress,
@@ -45,7 +47,7 @@ fun DeviceStatusScreen(
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Image(
-        painterResource(Res.drawable.img_bluetooth_off),
+        painterResource(image),
         contentDescription = null,
         modifier = Modifier.size(200.dp),
       )

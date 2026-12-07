@@ -17,6 +17,8 @@ import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.settings.mic.MicrophoneLevelSource
 import pl.llp.aircasting.settings.mic.calibrate
+import pl.llp.aircasting.settings.mic.firstOfEachSecond
+import pl.llp.aircasting.settings.mic.skipWarmUp
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.ExperimentalUuidApi
@@ -94,13 +96,10 @@ class MicrophoneRecorder(
 
   private suspend fun record(session: Active) = coroutineScope {
     launch { location.track() }
-    var lastSecond: Long? = null
     levels.levels()
-      .collect { dbFs ->
-        val now = clock.now()
-        // Legacy MicrophoneReader.isSecondTheSame: the first block of each new second is the reading.
-        if (now.epochSeconds == lastSecond) return@collect
-        lastSecond = now.epochSeconds
+      .skipWarmUp(clock)
+      .firstOfEachSecond(clock)
+      .collect { (now, dbFs) ->
         writes.withLock {
           if (active.value !== session) return@withLock
           measurements.insertRecorded(

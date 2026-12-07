@@ -189,7 +189,6 @@ private fun SignOutButton(onClick: () -> Unit) {
     LocalStrings.current.accountSignOut,
     onClick,
     Modifier.fillMaxWidth(),
-    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
   )
 }
 

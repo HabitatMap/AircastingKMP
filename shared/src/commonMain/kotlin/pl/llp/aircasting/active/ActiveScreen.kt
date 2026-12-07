@@ -67,6 +67,7 @@ import pl.llp.aircasting.ui.components.StreamChip
 import pl.llp.aircasting.ui.components.TintedTag
 import pl.llp.aircasting.ui.components.UserTag
 import pl.llp.aircasting.ui.format.LocalDateFormatter
+import pl.llp.aircasting.ui.format.forDates
 import pl.llp.aircasting.ui.theme.LocalAqColors
 import pl.llp.aircasting.ui.theme.LocalAqBadgeColors
 import kotlin.time.Clock
@@ -311,7 +312,7 @@ private fun CardHeader(card: ActiveSessionCard, now: Instant, tag: String, onOpe
         card.startTime?.let { start ->
           Text(
             LocalDateFormatter.current.range(start, card.lastSeen, card.timeZone),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.forDates(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
@@ -462,7 +463,7 @@ private fun EmptySectionCard(title: String, body: String, action: String, onActi
       Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
       Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
     }
-    CardButton(action, onAction, colors.primary, colors.onSurface, Modifier.fillMaxWidth())
+    CardButton(action, onAction, colors.primary, colors.primary, Modifier.fillMaxWidth())
   }
 }
 
@@ -507,7 +508,7 @@ private fun Footer(state: CardState, onFinish: () -> Unit, onSeeDetails: () -> U
           strings.activeSeeDetails,
           onClick = onSeeDetails,
           colors.primary,
-          colors.onSurface,
+          colors.primary,
           Modifier.weight(1f)
         )
       }

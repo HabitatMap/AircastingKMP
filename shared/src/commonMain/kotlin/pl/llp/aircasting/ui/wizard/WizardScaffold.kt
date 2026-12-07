@@ -55,7 +55,7 @@ fun WizardScaffold(
       LinearProgressIndicator(
         progress = { progress },
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primaryContainer,
+        color = MaterialTheme.colorScheme.primary,
         trackColor = MaterialTheme.colorScheme.surfaceTint,
       )
       Row(
@@ -106,7 +106,7 @@ fun WizardButton(
     shape = RoundedCornerShape(16.dp),
     border = androidx.compose.foundation.BorderStroke(
       1.2.dp,
-      MaterialTheme.colorScheme.primaryContainer
+      MaterialTheme.colorScheme.primary
     ),
     contentPadding = androidx.compose.foundation.layout.PaddingValues(
       horizontal = 24.dp,

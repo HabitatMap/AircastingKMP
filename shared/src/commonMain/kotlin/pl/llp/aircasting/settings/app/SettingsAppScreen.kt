@@ -81,7 +81,7 @@ private fun ToggleRow(row: AppSettingRow.Toggle, onCheckedChange: (Boolean) -> U
 @Composable
 private fun aircastingSwitchColors() = SwitchDefaults.colors(
   checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-  checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+  checkedThumbColor = MaterialTheme.colorScheme.onPrimaryContainer,
   checkedBorderColor = Color.Transparent,
   uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainer,
   uncheckedThumbColor = MaterialTheme.colorScheme.outlineVariant,

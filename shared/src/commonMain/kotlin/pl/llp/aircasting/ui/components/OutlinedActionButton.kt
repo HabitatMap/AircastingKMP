@@ -1,6 +1,7 @@
 package pl.llp.aircasting.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -10,16 +11,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import pl.llp.aircasting.ui.theme.AircastingTheme
 
-/** Figma "Button - outline": white fill, 1.2dp brand-accent border, 16dp corners. */
+/** Figma "Button - outline": white fill, 1.2dp border and label in primary, 16dp corners. */
 @Composable
 fun OutlinedActionButton(
   label: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  contentColor: Color = MaterialTheme.colorScheme.onSurface,
-  borderColor: Color = MaterialTheme.colorScheme.primaryContainer,
+  contentColor: Color = MaterialTheme.colorScheme.primary,
+  borderColor: Color = MaterialTheme.colorScheme.primary,
   enabled: Boolean = true,
 ) {
   OutlinedButton(
@@ -36,4 +39,14 @@ fun OutlinedActionButton(
   ) {
     Text(label, style = MaterialTheme.typography.titleMedium)
   }
+}
+
+@Preview
+@Composable
+fun OutlinedActionButtonPreview() {
+  AircastingTheme(content = {
+    Column {
+      OutlinedActionButton(label = "Label", onClick = {})
+    }
+  })
 }

@@ -57,10 +57,10 @@ fun ForgotPasswordScreen(
         modifier = Modifier.fillMaxWidth().height(56.dp),
         enabled = state.canSubmit,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primaryContainer),
+        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary),
         colors = ButtonDefaults.outlinedButtonColors(
           containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-          contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+          contentColor = MaterialTheme.colorScheme.primary,
         ),
       ) {
         if (state.status == ForgotPasswordState.Status.Sending) {

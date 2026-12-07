@@ -96,7 +96,7 @@ private fun <T> ChoiceRow(option: ChoiceOption<T>, selected: Boolean, onSelect: 
       selected = selected,
       onClick = null,
       colors = RadioButtonDefaults.colors(
-        selectedColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedColor = MaterialTheme.colorScheme.primary,
         unselectedColor = MaterialTheme.colorScheme.outline,
       ),
     )

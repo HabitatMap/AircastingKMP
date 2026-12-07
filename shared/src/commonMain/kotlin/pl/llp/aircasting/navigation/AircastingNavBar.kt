@@ -43,8 +43,9 @@ fun AircastingNavBar(selected: AppTab, onSelect: (AppTab) -> Unit, modifier: Mod
         label = { Text(strings.label(tab), style = MaterialTheme.typography.labelMedium) },
         colors = NavigationBarItemDefaults.colors(
           selectedIconColor = MaterialTheme.colorScheme.primaryContainer,
-          selectedTextColor = MaterialTheme.colorScheme.primaryContainer,
-          indicatorColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+          selectedTextColor = MaterialTheme.colorScheme.onSurface,
+          // Figma "tinted chip container" #EBF8FE = primaryContainer at 8 percent over white.
+          indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
           unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
           unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),

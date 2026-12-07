@@ -80,6 +80,15 @@ class NewSessionViewModel(
 
   fun select(method: RecordingMethod) = edit { it.copy(method = method) }
 
+  /**
+   * Entry from an Active "Start …" card: the method is already chosen, so the wizard opens on that
+   * method's first step. Only from a fresh wizard, so a re-created screen calling it again is a no-op.
+   */
+  fun startWith(method: RecordingMethod) = _state.update { state ->
+    if (state.step != NewSessionStep.Method || state.form.method != null) state
+    else state.copy(form = state.form.copy(method = method)).moveBy(1)
+  }
+
   fun rename(name: String) = edit { it.copy(name = name) }
 
   /**

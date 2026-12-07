@@ -81,6 +81,13 @@ Key facts:
   (legacy/dormant), NewSessionConfig `0x13`, GetSensors `0x14`, SetTime `0x15`,
   StartBleSync `0x16`.
 - No auth handshake — identity is the session UUID inside the config payload.
+- **Read Status on connect, don't only subscribe.** The firmware notifies Status once, about
+  300 ms after the link comes up. Android service discovery plus subscribing takes longer
+  (1.4 s measured on a OnePlus 7T), so the notification is missed. The firmware keeps the value
+  (`set_value()`), so a READ always returns it. Legacy `AirBeamMiniV2Configurator.initialize()`
+  reads it explicitly. *Rewrite (2026-12-04):* `BleAirBeamConnector.settleV2` merges one read
+  with the subscription. Without the read, every connect waited out the 5 s settle timeout
+  (LED blue, app still "Connecting") and started with an unknown device state.
 - Coroutine `CompletableDeferred` command state machine (`WAITING_ACK`/`WAITING_READY`),
   unlike V1 fire-and-forget. Parse/build logic is **KEEP**; the Nordic transport is PLATFORM.
 
@@ -290,6 +297,9 @@ Mini V2 are Wi-Fi only.
   - Later `Ready`s are per-measurement heartbeats and must be ignored.
   - Legacy waited forever. *Rewrite decision (2026-10-26):* if no first `Ready` arrives
     within **30 s**, the start has failed.
+  - While it waits, the wizard shows a Configuring AirBeam screen with a spinner
+    (`ConfiguringScreen`, 2026-12-07): the AirBeam already glows white for ~5 s before the first
+    `Ready`, and a disabled Start button looked stuck.
   - On success: drop BLE and return Home.
 - **AB2, AB3, Mini V1:** fire-and-forget writes with no acks. Success means the writes went
   out.
@@ -350,10 +360,16 @@ Fixed-session measurements carry no per-measurement location (it lives on the se
   Platforms supply a `Flow<GeoLocation>` (`androidLocationFixes`: fused 1 s HIGH_ACCURACY, as
   legacy; `iosLocationFixes`: `CLLocationManager` with background updates). The newest fix is
   kept across GPS sessions (`latest()`, legacy step 3).
-- **Location permission** (2026-11-19). The wizard asks for it on entry (`NewSessionDestination`
-  → `onRequestLocation`), as legacy `NewSessionController` did before its first step; the platform
-  callback skips the prompt once the user has decided. Denied → recording carries on with
-  `DEFAULT_LOCATION` (legacy instead showed `errors_location_services_required`; not built).
+- **Location permission** (2026-11-19, gated 2026-12-04, entry prompt dropped 2026-12-07). Asked
+  only where it's needed: the wizard's Allow location access screen and Home's Turn on location
+  button; never on app start or on wizard entry (legacy `NewSessionController` asked on entry, but
+  an unexplained system dialog was rejected in testing). For every method the wizard won't pass
+  the method step without it: first a Turn on location services screen, then an Allow location
+  access screen (`rememberLocationPermission`; once blocked, its button opens the app's settings).
+  Fixed sessions need it too: the Wi-Fi list (Android scan results need fine location and location
+  services on; iOS `NEHotspotNetwork` names the current SSID only with location permission) and the
+  outdoor pin, which starts at the phone's fix. Legacy closed the wizard with
+  `errors_location_services_required` on denial.
   Android's fixes end at once without permission, so `TrackedPhoneLocation` re-collects them every
   `FixesRetry` (1 s): a grant given after the wizard started tracking still starts the GPS.
 - **Start waits for a real fix** (fixes the NYC gap, 2026-10-22). Confirmed in the first real
@@ -959,7 +975,7 @@ first offline launch). Server floats are rounded to the integer columns.
     read only `has_photo`); sent base64 in the create.
 - **Microphone dB sensor:** phone mic as a sensor — 44.1kHz PCM → dB via `SignalPower` +
   `CalibrationHelper`, emits `NewMeasurementEvent` 1/s, thresholds 20/60/70/80/100. Math
--  Rewrite (decided 2026-11-10): MicrophoneRecorder — stream Phone Microphone / dB, device_id "Builtin", device.model "Phone Microphone" (v3 requires one; legacy sent none). One reading per wall-clock second: the first block of each new second (legacy MicrophoneReader.isSecondTheSame), dbFs + offset (equals legacy CalibrationHelper). One mic session at a time (legacy isMicrophoneSessionAlreadyRecording). Android: its own microphone|location foreground service.
+-  Rewrite (decided 2026-11-10): MicrophoneRecorder — stream Phone Microphone / dB, device_id "Builtin", device.model "Phone Microphone" (v3 requires one; legacy sent none). One reading per wall-clock second: the first block of each new second (legacy MicrophoneReader.isSecondTheSame), dbFs + offset (equals legacy CalibrationHelper). The first second after the mic opens is dropped (2026-12-04): its blocks are near-silent while the mic settles (~5 dB at the default offset); legacy hid that by reading 0.5 s blocks (AudioReader, block = SAMPLE_RATE / 2), ours are 100 ms. The calibration sheet shows the same once-a-second, warmed-up reading. One mic session at a time (legacy isMicrophoneSessionAlreadyRecording). Android: its own microphone|location foreground service.
 
 **KEEP**; `AudioRecord`/foreground service **PLATFORM** (iOS AVAudioEngine).
 

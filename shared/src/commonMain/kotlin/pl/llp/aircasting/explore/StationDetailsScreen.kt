@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -31,10 +32,13 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import kotlin.time.Clock
 import org.koin.compose.koinInject
 import pl.llp.aircasting.domain.DataSource
 import pl.llp.aircasting.domain.MeasurementLevel
@@ -55,10 +59,11 @@ import pl.llp.aircasting.ui.components.LevelDot
 import pl.llp.aircasting.ui.components.LoadingSpinner
 import pl.llp.aircasting.ui.components.StreamChip
 import pl.llp.aircasting.ui.components.TintedTag
-import pl.llp.aircasting.ui.format.LocalDateFormatter
+import pl.llp.aircasting.ui.components.aircastingSegmentedButtonColors
 import pl.llp.aircasting.ui.deviceDisplayName
+import pl.llp.aircasting.ui.format.LocalDateFormatter
+import pl.llp.aircasting.ui.format.forDates
 import pl.llp.aircasting.ui.streamChipLabel
-import kotlin.time.Clock
 
 /** Figma "Single station view" (693:1565), header + stats; graph/map/slider come later. */
 @Composable
@@ -149,7 +154,7 @@ fun StationDetailsScreen(
               // Own sessions: their time range in the design's "Location name" slot (1138:28732).
               // Explore stations' location name needs reverse geocoding — later slice.
               details.timeRange(LocalDateFormatter.current)?.let {
-                Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(it, style = MaterialTheme.typography.bodyLarge.forDates(), color = MaterialTheme.colorScheme.onSurface)
               }
               val clock = koinInject<Clock>()
               // One reading per loaded state, like NearbyStations: the label doesn't tick while open.
@@ -192,6 +197,7 @@ fun StationDetailsScreen(
                         selected = shown == each,
                         onClick = { tab = each },
                         shape = SegmentedButtonDefaults.itemShape(index, count = tabs.size),
+                      colors = aircastingSegmentedButtonColors(),
                       ) { Text(each.label(strings)) }
                     }
                   }
@@ -267,6 +273,17 @@ internal fun StationDetails.tag(strings: Strings): String = when (source) {
 @Composable
 /** [value] null (no reading) → a dash. */
 private fun Stat(label: String, value: Int?, unit: String, level: MeasurementLevel?) {
+  val valueStyle = MaterialTheme.typography.headlineSmallEmphasized
+  val unitStyle = MaterialTheme.typography.labelMedium
+  // As wide as two digits and the unit, so a value going 9 → 10 or to "–" as the window moves
+  // doesn't resize the column (the row is SpaceBetween: every column would jump). The unit stays
+  // next to the value; the spare width trails after it.
+  val measurer = rememberTextMeasurer()
+  val minWidth = with(LocalDensity.current) {
+    remember(measurer, valueStyle, unitStyle, unit) {
+      measurer.measure("00", valueStyle).size.width + measurer.measure(unit, unitStyle).size.width
+    }.toDp()
+  } + ValueUnitGap
   Column {
     Text(
       label,
@@ -278,23 +295,25 @@ private fun Stat(label: String, value: Int?, unit: String, level: MeasurementLev
       verticalAlignment = Alignment.CenterVertically
     ) {
       level?.let { LevelDot(it) }
-      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Row(Modifier.widthIn(min = minWidth), horizontalArrangement = Arrangement.spacedBy(ValueUnitGap)) {
         Text(
           value?.toString() ?: "–",
           Modifier.alignByBaseline(),
-          style = MaterialTheme.typography.headlineSmallEmphasized,
+          style = valueStyle,
           color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
           unit,
           Modifier.alignByBaseline(),
-          style = MaterialTheme.typography.labelMedium,
+          style = unitStyle,
           color = MaterialTheme.colorScheme.outline
         )
       }
     }
   }
 }
+
+private val ValueUnitGap = 6.dp
 
 /** Outdoor fixed stations need a position; mobile sessions draw their own track. */
 private val StationDetails.hasMap: Boolean

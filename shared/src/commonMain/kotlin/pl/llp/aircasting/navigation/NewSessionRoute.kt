@@ -1,5 +1,7 @@
 package pl.llp.aircasting.navigation
 
+import aircasting.shared.generated.resources.Res
+import aircasting.shared.generated.resources.img_location_off
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,6 +15,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import pl.llp.aircasting.bluetooth.BluetoothRadio
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.record.AirBeamLocationScreen
+import pl.llp.aircasting.record.ConfiguringScreen
 import pl.llp.aircasting.record.ConnectScreen
 import pl.llp.aircasting.record.DevicePickerScreen
 import pl.llp.aircasting.record.DeviceStatusScreen
@@ -28,6 +31,8 @@ import pl.llp.aircasting.record.SessionDetailsScreen
 import pl.llp.aircasting.record.StartState
 import pl.llp.aircasting.record.deviceStepUi
 import pl.llp.aircasting.record.progress
+import pl.llp.aircasting.record.rememberLocationPermission
+import pl.llp.aircasting.record.rememberLocationServices
 import pl.llp.aircasting.record.rememberWifiNetworks
 import pl.llp.aircasting.record.startFailure
 import pl.llp.aircasting.record.steps
@@ -36,23 +41,67 @@ import pl.llp.aircasting.scan.ScanViewModel
 import pl.llp.aircasting.scan.rememberBluetoothPermission
 import pl.llp.aircasting.settings.mic.rememberMicrophonePermission
 
+/** [method]: a [RecordingMethod] name to skip the method step with; null opens on it. A String, not the enum, so the route needs no custom NavType. */
 @Serializable
-data object NewSessionRoute
+data class NewSessionRoute(val method: String? = null)
 
 @Composable
-fun NewSessionDestination(onExit: () -> Unit, onStarted: () -> Unit, onRequestLocation: () -> Unit) {
-  // Legacy NewSessionController asks on wizard entry: mobile readings are stamped with the phone's
-  // fix, and the pin picker starts there. The platform callback skips the prompt once decided;
-  // PhoneLocation picks up a grant on its own.
-  LaunchedEffect(Unit) { onRequestLocation() }
+fun NewSessionDestination(
+  route: NewSessionRoute,
+  onExit: () -> Unit,
+  onStarted: () -> Unit,
+) {
   val vm = koinViewModel<NewSessionViewModel>()
+  // Before the state is read, so the method step never shows for a frame.
+  val startMethod = route.method?.let(RecordingMethod::valueOf)
+  remember(vm) { startMethod?.let(vm::startWith) }
   val recorder = koinViewModel<RecordingViewModel>()
   val state by vm.state.collectAsStateWithLifecycle()
   val startState by recorder.startState.collectAsStateWithLifecycle()
   LaunchedEffect(startState) { if (startState == StartState.Started) onStarted() }
   val sessionRegistered by recorder.sessionRegistered.collectAsStateWithLifecycle()
   LaunchedEffect(sessionRegistered) { if (sessionRegistered) vm.lockToWifi() }
-  val back: () -> Unit = { if (state.step == state.form.steps(state.bluetoothOff).first()) onExit() else vm.back() }
+  // Entered with a method, the wizard has no method step to go back to: its first step leaves.
+  val firstStep = state.form.steps(state.bluetoothOff).first { startMethod == null || it != NewSessionStep.Method }
+  val back: () -> Unit = { if (state.step == firstStep) onExit() else vm.back() }
+
+  // Every method needs the phone's location: mobile measurements are mapped by its fix, a fixed
+  // session's Wi-Fi list needs it (Android scan results, iOS current SSID) and its pin starts there.
+  // So past the method step the wizard waits for location services, then the permission (legacy
+  // NewSessionController.goToFirstStep and its permission result). Each screen leaves by itself
+  // once its condition holds.
+  val locationServices = rememberLocationServices()
+  val locationPermission = rememberLocationPermission()
+  if (state.step != NewSessionStep.Method) {
+    val strings = LocalStrings.current
+    if (locationServices.off) {
+      DeviceStatusScreen(
+        title = strings.locationOffTitle,
+        body = strings.locationOffBody,
+        buttonLabel = strings.next,
+        image = Res.drawable.img_location_off,
+        progress = state.step.progress,
+        onButton = locationServices::turnOn,
+        onBack = back,
+        onCancel = onExit,
+      )
+      return
+    }
+    if (!locationPermission.granted) {
+      DeviceStatusScreen(
+        title = strings.locationPermissionTitle,
+        body = strings.locationPermissionBody,
+        buttonLabel = strings.locationPermissionAllow,
+        showChevron = false,
+        image = Res.drawable.img_location_off,
+        progress = state.step.progress,
+        onButton = locationPermission::request,
+        onBack = back,
+        onCancel = onExit,
+      )
+      return
+    }
+  }
 
   when (state.step) {
     NewSessionStep.Method -> RecordMethodScreen(
@@ -90,11 +139,18 @@ fun NewSessionDestination(onExit: () -> Unit, onStarted: () -> Unit, onRequestLo
           recorder.start(state.form)
         }
       }
+      val onConfirmBack = { recorder.clearFailure(); back() }
+      // A fixed start waits for the AirBeam's first upload (Mini V2: up to 30 s): a full waiting
+      // screen, like Connecting, instead of a disabled Start button.
+      if (state.form.method == RecordingMethod.AirBeamFixed && startState is StartState.Preparing) {
+        ConfiguringScreen(onBack = onConfirmBack, onCancel = onExit)
+        return
+      }
       SessionConfirmScreen(
         state = state,
         preparing = (startState as? StartState.Preparing)?.step,
         failure = LocalStrings.current.startFailure(startState),
-        onBack = { recorder.clearFailure(); back() },
+        onBack = onConfirmBack,
         onCancel = onExit,
         onStart = {
           if (needsMic && !micPermission.isGranted) {
@@ -185,3 +241,4 @@ fun NewSessionDestination(onExit: () -> Unit, onStarted: () -> Unit, onRequestLo
     }
   }
 }
+

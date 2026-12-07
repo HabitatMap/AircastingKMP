@@ -19,9 +19,11 @@ object FrStrings : Strings {
     "Ajoutez des détails pour la retrouver et la partager plus tard."
   override val powerOnAirBeamTitle = "Allumez votre AirBeam"
   override val powerOnAirBeamBody =
-    "Appuyez sur le bouton d'alimentation de votre AirBeam jusqu'à ce que le voyant devienne vert. Il est alors prêt à se connecter."
+    "Allumez ou redémarrez votre AirBeam. Lorsque le voyant de connexion devient vert, appuyez sur « Suivant »."
   override val connectingAirBeamTitle = "Connexion"
   override val connectingAirBeamBody = "Cela devrait prendre moins de 10 secondes."
+  override val configuringAirBeamTitle = "Configuration de l'AirBeam"
+  override val configuringAirBeamBody = "Cela peut prendre jusqu'à 30 secondes."
   override val airBeamConnectedTitle = "AirBeam connecté"
   override val airBeamConnectedBody =
     "Votre AirBeam est connecté à votre téléphone et prêt à démarrer une session."
@@ -90,6 +92,11 @@ object FrStrings : Strings {
   override val bluetoothOffTitle = "Activez le Bluetooth"
   override val bluetoothOffBody =
     "Activez le Bluetooth sur votre téléphone pour vous connecter à l'AirBeam."
+  override val locationOffTitle = "Activez les services de localisation"
+  override val locationOffBody = "Pour cartographier vos mesures, activez les services de localisation."
+  override val locationPermissionTitle = "Autorisez l'accès à la localisation"
+  override val locationPermissionBody = "AirCasting a besoin de votre position pour cartographier vos mesures."
+  override val locationPermissionAllow = "Autoriser"
   override val noDevicesTitle = "Aucun AirBeam trouvé"
   override val noDevicesBody =
     "Nous n'avons détecté aucun AirBeam à proximité. Essayez ces étapes pour vous connecter."
@@ -186,7 +193,7 @@ object FrStrings : Strings {
   override val settingsAppTitle = "Réglages de l'application"
   override val settingsAppSubtitle = "Langue, notifications, confidentialité"
   override val settingsHelpTitle = "Aide"
-  override val settingsHelpSubtitle = "FAQ, ressources, version de l'application"
+  override val settingsHelpSubtitle = "FAQ, ressources"
   override val helpSectionActions = "Actions AirCasting"
   override val contentLocale = "fr"
 

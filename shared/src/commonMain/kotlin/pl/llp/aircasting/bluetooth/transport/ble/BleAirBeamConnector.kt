@@ -21,8 +21,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -123,7 +125,11 @@ class BleAirBeamConnector() : AirBeamConnector {
   private suspend fun settleV2(peripheral: Peripheral, linkScope: CoroutineScope): StateFlow<DeviceReportedState>? {
     // Kept subscribed for the life of the link, so a command's reply is never missed.
     peripheral.observe(AirBeamGatt.MiniV2.response).logFailures().launchIn(linkScope)
-    val states = peripheral.observe(AirBeamGatt.MiniV2.status).mapNotNull { DeviceReportedState.from(it) }
+    // The firmware notifies Status ~300 ms after connect, usually before we've subscribed.
+    // It keeps the value, so a read always returns it (legacy AirBeamMiniV2Configurator.initialize).
+    val current = flow { emit(peripheral.read(AirBeamGatt.MiniV2.status)) }.logFailures()
+    val states = merge(current, peripheral.observe(AirBeamGatt.MiniV2.status))
+      .mapNotNull { DeviceReportedState.from(it) }
     // stateIn (suspend overload) subscribes, then suspends until the first frame — that IS the settle.
     val deviceState = withTimeoutOrNull(STATUS_SETTLE_TIMEOUT) { states.stateIn(linkScope) }
     if (deviceState == null && peripheral.state.value !is State.Connected) error("V2 dropped while settling")

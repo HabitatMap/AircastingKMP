@@ -54,6 +54,7 @@ import pl.llp.aircasting.ui.components.OutlinedActionButton
 import pl.llp.aircasting.ui.components.TintedTag
 import pl.llp.aircasting.ui.deviceDisplayName
 import pl.llp.aircasting.ui.format.LocalDateFormatter
+import pl.llp.aircasting.ui.format.forDates
 import pl.llp.aircasting.ui.theme.LocalAqBadgeColors
 
 /**
@@ -125,8 +126,6 @@ fun ThresholdAlertsScreen(
         strings.save,
         onClick = onSave,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        borderColor = MaterialTheme.colorScheme.primary,
         enabled = form?.canSave == true,
       )
     }
@@ -156,7 +155,7 @@ private fun StationCard(details: StationDetails) {
         )
         // The design's "Location name" slot; own sessions put their time range there, as on details.
         details.timeRange(LocalDateFormatter.current)?.let {
-          Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+          Text(it, style = MaterialTheme.typography.bodyLarge.forDates(), color = MaterialTheme.colorScheme.onSurface)
         }
       }
       DotSeparatedRow(

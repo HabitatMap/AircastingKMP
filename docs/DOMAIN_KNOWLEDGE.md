@@ -644,7 +644,16 @@ Replaces the legacy per-sensor `/api/fixed/active/sessions.json` search with the
   overwrote a followed session's stream thresholds with the user's saved ones
   (`setSessionThresholdsAccordingToUserSettings`). Lookup key = the station's one sensor for the
   selected type: that stream's own `sensor_name` from the response (*2026-11-05*; was a client-side
-  copy of the BE catalogue). Unit label = the stream's `unit_symbol`. Clusters are never coloured.
+  copy of the BE catalogue). Unit label = the stream's `unit_symbol`.
+- **Clusters are coloured** (*decided 2026-12-07*, like the web map) by their `value` (members' mean,
+  only with exactly one type selected). A cluster has no `sensor_name`, so the key is the selected
+  type's **threshold family**, one per filter chip: `MeasurementType.thresholdSensor`
+  (PM → `AirBeam-PM2.5`, NO2 → `Government-NO2`, Ozone → `Government-Ozone`, Temperature →
+  `AirBeam-F`, Humidity → `AirBeam-RH`). It isn't a per-source split: `threshold_sets` already aliases
+  `Government-PM2.5` to `AirBeam-PM2.5`, so every PM station and cluster shares one threshold.
+  `DefaultThresholdsTest.everyMeasurementTypeHasAClusterThreshold` fails if a family has no default.
+  The cluster callout's unit comes from `MeasurementType.unitSymbol` for the same reason (no stream on
+  a cluster); interaction in `design/EXPLORE_SCREEN.md` → *Cluster tap*.
 - **Temperature is Fahrenheit on the wire.** Celsius is a UI-only setting, converted at display time
   (legacy `Settings.isCelsiusScaleEnabled` + `TemperatureConverter`, which also converts the HLU
   threshold bounds). Thresholds are stored in °F.

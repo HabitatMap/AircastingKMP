@@ -4,14 +4,17 @@ import kotlin.time.Instant
 
 /**
  * The `measurement_type` catalogue the Explore map filters by. [apiName] is the wire value.
- * Units and sensors come per stream from the server, not from here.
+ * Stations take their sensor and unit per stream from the server. A cluster carries neither, so it
+ * colours by [thresholdSensor] — the threshold family every source's sensor for this type aliases to
+ * (`threshold_sets`; Government-PM2.5 → AirBeam-PM2.5) — and labels its average with [unitSymbol]
+ * (what /explore/map sends as the streams' `unit_symbol`, read live 2026-12-07).
  */
-enum class MeasurementType(val apiName: String) {
-  ParticulateMatter("Particulate Matter"),
-  NitrogenDioxide("Nitrogen Dioxide"),
-  Ozone("Ozone"),
-  Temperature("Temperature"),
-  Humidity("Humidity"),
+enum class MeasurementType(val apiName: String, val thresholdSensor: String, val unitSymbol: String) {
+  ParticulateMatter("Particulate Matter", "AirBeam-PM2.5", "µg/m³"),
+  NitrogenDioxide("Nitrogen Dioxide", "Government-NO2", "ppb"),
+  Ozone("Ozone", "Government-Ozone", "ppb"),
+  Temperature("Temperature", "AirBeam-F", "F"),
+  Humidity("Humidity", "AirBeam-RH", "%"),
 }
 
 enum class ExploreSource(val apiName: String) {
@@ -30,8 +33,15 @@ sealed interface MapItem {
   val location: GeoLocation
 }
 
-/** Several items sharing a server grid cell. Never colour-coded; zooming in splits it. */
-data class MapCluster(override val location: GeoLocation, val count: Int) : MapItem
+/**
+ * Several items sharing a server grid cell; zooming in splits it. [value] = the members' mean, sent
+ * only when exactly one measurement type is selected.
+ */
+data class MapCluster(override val location: GeoLocation, val count: Int, val value: Int? = null) : MapItem
+
+/** Coloured by the selected type's threshold family: a cluster has no sensor of its own. */
+fun MapCluster.levelFor(type: MeasurementType, thresholds: Thresholds): MeasurementLevel? =
+  value?.let { thresholds.forSensor(type.thresholdSensor)?.levelFor(it.toDouble()) }
 
 /**
  * A station's reading for one selected [type]. [sensorName] keys the user's thresholds; [id] keys the

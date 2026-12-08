@@ -215,8 +215,10 @@ HabitatMap/AirCasting PR #1247, read 2026-10-22):
 So "Particulate Matter" is **PM2.5 only** — PM1/PM10 are never mixed in. The spec's "several streams
 of the type: their mean" only covers a government station with a duplicated stream. A station's
 `value` is therefore always one known sensor's reading, colourable by that sensor's thresholds.
-**Clusters are never colour-coded** (plain blue dot in the design), so the client ignores a cluster's
-`value`.
+**Clusters are colour-coded** (*2026-12-07*, matching the web map; used to be a plain blue dot) by
+their `value` when exactly one type is selected. A cluster carries no `sensor_name`, so the client
+colours it by the selected type's **threshold family** (`MeasurementType.thresholdSensor`, see
+`DOMAIN_KNOWLEDGE.md` → *Explore map*).
 
 **No thresholds or level in the response** — colouring is the client's job, from the user's
 local thresholds (`DOMAIN_KNOWLEDGE.md` → *Explore map*). Each stream's own `sensor_name` is the

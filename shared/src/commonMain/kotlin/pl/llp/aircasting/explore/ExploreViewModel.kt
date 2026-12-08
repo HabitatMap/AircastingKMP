@@ -50,7 +50,9 @@ class ExploreViewModel(
   private val draft = MutableStateFlow<ExploreFilters?>(null)
   private val placeQuery = MutableStateFlow("")
   /** Where the map should jump; the map calls [onFlownTo] once it has. */
-  private val flyTo = MutableStateFlow<GeoLocation?>(null)
+  private val flyTo = MutableStateFlow<FlyTo?>(null)
+  /** The open callout's cluster, by location: a refetch rebuilds the marker, the cell stays put. */
+  private val selectedCluster = MutableStateFlow<GeoLocation?>(null)
 
   init {
     // Once per ViewModel, not per subscription: coming back to the tab must not re-query.
@@ -94,8 +96,14 @@ class ExploreViewModel(
     }
 
   val state: StateFlow<ExploreUiState> =
-    combine(mapState, suggestions, flyTo, viewport) { state, suggestions, flyTo, camera ->
-      state.copy(suggestions = suggestions, flyTo = flyTo, camera = camera)
+    combine(mapState, suggestions, flyTo, viewport, selectedCluster) { state, suggestions, flyTo, camera, selected ->
+      state.copy(
+        suggestions = suggestions,
+        flyTo = flyTo?.location,
+        flyToZoom = flyTo?.zoom ?: USER_ZOOM,
+        camera = camera,
+        selectedCluster = selected?.let { at -> state.markers.filterIsInstance<ExploreMarker.Dot>().find { it.location == at } },
+      )
     }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExploreUiState())
 
@@ -105,7 +113,29 @@ class ExploreViewModel(
 
   fun selectPlace(suggestion: PlaceSuggestion) {
     placeQuery.value = ""
-    viewModelScope.launch { places.location(suggestion.id)?.let { flyTo.value = it } }
+    viewModelScope.launch { places.location(suggestion.id)?.let { flyTo.value = FlyTo(it, USER_ZOOM) } }
+  }
+
+  /** First tap on a cluster: open its callout (count, average, zoom-in button). */
+  fun selectCluster(cluster: ExploreMarker.Dot) {
+    selectedCluster.value = cluster.location
+  }
+
+  /** A tap on the map, off any marker. */
+  fun dismissCluster() {
+    selectedCluster.value = null
+  }
+
+  /**
+   * The callout's zoom-in: centre on the cluster, [CLUSTER_ZOOM_STEP] levels closer. The server only
+   * sends the members' mean location, not their bounds, so there's nothing to fit the camera to; each
+   * level halves the server's grid cell, so three usually split the cluster.
+   */
+  fun zoomIntoCluster() {
+    val at = selectedCluster.value ?: return
+    val zoom = (viewport.value?.zoom?.toFloat() ?: USER_ZOOM) + CLUSTER_ZOOM_STEP
+    flyTo.value = FlyTo(at, zoom.coerceAtMost(UNCLUSTERED_ZOOM))
+    selectedCluster.value = null
   }
 
   fun onFlownTo() {
@@ -153,7 +183,12 @@ class ExploreViewModel(
   /** Items plus the filters they were fetched with — their values belong to those filters. */
   private data class Loaded(val filters: ExploreFilters, val items: List<MapItem>, val failed: Boolean)
 
+  private data class FlyTo(val location: GeoLocation, val zoom: Float)
+
   private companion object {
+    const val CLUSTER_ZOOM_STEP = 3f
+    /** The map's zoom from which the server sends no clusters (server's 16 + ExploreMapApi's CLUSTER_ZOOM_OFFSET). */
+    const val UNCLUSTERED_ZOOM = 17f
     val CAMERA_SETTLE = 300.milliseconds
     val TYPING_SETTLE = 300.milliseconds
     val log = Logger.withTag("Explore")
@@ -162,12 +197,12 @@ class ExploreViewModel(
 
 /**
  * Each item draws as what it is: the server clusters per grid cell, so one response can mix clusters
- * (plain dots, design frame 4) with lone stations (pills, frames 1–3).
+ * (dots, design frame 4) with lone stations (pills, frames 1–3). Both are coloured only when one type is selected.
  */
 private fun List<MapItem>.toMarkers(colourType: MeasurementType?, thresholds: Thresholds): List<ExploreMarker> =
   map { item ->
     when (item) {
-      is MapCluster -> ExploreMarker.Dot(item.location)
+      is MapCluster -> ExploreMarker.Dot(item.location, item.count, item.value, colourType?.let { item.levelFor(it, thresholds) })
       is MapStation -> ExploreMarker.Station(item, colourType?.let { item.levelFor(it, thresholds) })
     }
   }

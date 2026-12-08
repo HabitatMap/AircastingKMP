@@ -138,7 +138,29 @@ Chrome, top → bottom:
 |---|---|---|
 | **Show all** / several parameters | Blue halo + white pill with source badge: `GOV` (dot) or `AIRBEAM` (AirBeam icon). **No value, no colour.** | frame 1 |
 | **Exactly one parameter** (e.g. Particulate matter) | Halo + pill tinted by threshold level, pill shows value + unit: `6 µg/m³` (green), `12 µg/m³` (yellow), `23 µg/m³` (orange), `65 µg/m³` (red). AirBeam keeps its icon, gov a dot. | frames 2–3 |
-| Server `cluster` item | Plain blue dot with a ring. No count, no value, never coloured. Lone `station` items in the **same** response keep their pill per the rows above — the server clusters per grid cell, so a response mixes both (live: zoom 10 over NYC = 18 stations + 1 cluster). Decided in `ExploreViewModel.toMarkers`. *Changed 2026-11-16: used to turn every item into a dot once any cluster was present.* | frame 4 |
+| Server `cluster` item | Dot with a ring. With exactly one parameter selected it's tinted by the members' average `value`, using the parameter's threshold family (*changed 2026-12-07*, like the web map; was always plain blue). Otherwise plain blue. Lone `station` items in the **same** response keep their pill per the rows above — the server clusters per grid cell, so a response mixes both (live: zoom 10 over NYC = 18 stations + 1 cluster). Decided in `ExploreViewModel.toMarkers`. *Changed 2026-11-16: used to turn every item into a dot once any cluster was present.* | frame 4 |
+
+**Cluster tap** (*2026-12-07*, mobile take on the web map's cluster popup; not in Figma yet):
+- The first tap opens a **callout that grows out of the cluster** (like the web map): a pill whose
+  first element is the cluster's own marker (`ClusterMarker`, 48 dp halo + 24 dp dot, the same
+  composable the Android marker is drawn from), placed so it covers the tapped marker exactly
+  (`Modifier.pinnedAt`). Then "3 stations" over "**13** µg/m³ avg" (count only when no single
+  parameter is selected), then a zoom-in `OutlinedIconButton` in the primary outlined button colours (`OutlinedActionButton`: white fill, 1.2 dp primary border and icon), the same 48 dp as the marker with its halo. No close ×:
+  tapping the callout or the map closes it. Text and colours as the session map's reading tooltip.
+  *Changed 2026-12-07: earlier versions floated at the bottom of the map, then sat beside the cluster.*
+- The tap also **centres the map on the cluster** (the SDKs' default marker-tap behaviour, kept on
+  purpose), so the callout, which can't flip sides without leaving its cluster, has room to the right.
+- It's Compose drawn in `ExploreMap`'s `overlay` slot (same idea as `PlatformMap`), placed from the live
+  camera, not a map info window: Android draws info windows as a bitmap, so a button inside one can't
+  take its own tap. Placement uses centre + zoom only, so **rotation and tilt are off on the Explore
+  map** (as on the session map).
+- **Zoom in** flies to the cluster's centre, **3 levels** closer, capped at **17** (the map zoom from which
+  the server stops clustering), and closes the callout. The server sends no member bounds to fit to.
+- The callout closes on a tap on the map, and by itself once its cluster is no longer in the response
+  (matched by location, so a refetch of the same cell keeps it open). `ExploreViewModel.selectCluster`
+  / `dismissCluster` / `zoomIntoCluster`.
+- Unit after the average = `MeasurementType.unitSymbol` (a cluster carries none; values as
+  `/explore/map` sends them for stations: µg/m³, ppb, ppb, F, %).
 
 **Sizes** (deviate from Figma on purpose — design review 2026-11-18: "shrink measurement markers and
 enlarge cluster markers, cluster markers should be larger than measurement markers, both smaller than

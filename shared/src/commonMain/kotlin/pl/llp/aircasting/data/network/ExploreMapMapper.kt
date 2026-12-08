@@ -15,7 +15,7 @@ fun ExploreMapResponseDto.toMapItems(): List<MapItem> = items.mapNotNull { it.to
 private fun ExploreMapItemDto.toMapItem(): MapItem? {
   val location = GeoLocation(latitude, longitude)
   return when (this) {
-    is ExploreMapClusterDto -> MapCluster(location, count)
+    is ExploreMapClusterDto -> MapCluster(location, count, value)
     is ExploreMapStationDto -> {
       val source = ExploreSource.entries.find { it.apiName == source } ?: return null
       MapStation(uuid, source, title, provider, location, streams.mapNotNull { it.toMapStream() })

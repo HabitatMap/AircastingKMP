@@ -163,5 +163,8 @@ private fun ExploreRoute(onOpenStation: (String) -> Unit) {
     onSelectPlace = vm::selectPlace,
     onFlownTo = vm::onFlownTo,
     onOpenStation = onOpenStation,
+    onSelectCluster = vm::selectCluster,
+    onDismissCluster = vm::dismissCluster,
+    onZoomIntoCluster = vm::zoomIntoCluster,
   )
 }

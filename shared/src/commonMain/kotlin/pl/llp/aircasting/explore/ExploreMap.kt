@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.domain.MapViewport
 import pl.llp.aircasting.domain.MeasurementType
+import pl.llp.aircasting.map.MapCamera
 
 /** Where Explore's "around me" lands: about a city. */
 const val USER_ZOOM = 10f
@@ -27,11 +28,20 @@ expect fun ExploreMap(
   flyTo: GeoLocation?,
   onFlownTo: () -> Unit,
   onCameraIdle: (MapViewport) -> Unit,
-  /** A station pill was tapped. Dots (clusters / zoomed-out) aren't tappable. */
+  /** A station pill was tapped. */
   onStationClick: (uuid: String) -> Unit,
   modifier: Modifier = Modifier,
   /** The zoom [startCentre] opens at. */
   startZoom: Float = USER_ZOOM,
   /** The zoom a [flyTo] lands at; null keeps whatever zoom the user is at. */
   flyToZoom: Float? = USER_ZOOM,
+  /** A cluster dot was tapped. The map also centres on it (the SDK's default), to make room for a callout. */
+  onClusterClick: (ExploreMarker.Dot) -> Unit = {},
+  /** The map was tapped off any marker. */
+  onMapClick: () -> Unit = {},
+  /**
+   * Compose content over the map, given the live camera to pin itself to a map point (as
+   * PlatformMap's overlay). Rotation and tilt are off, so ScreenTransform's centre + zoom suffice.
+   */
+  overlay: @Composable (camera: () -> MapCamera) -> Unit = {},
 )

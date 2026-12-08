@@ -19,8 +19,12 @@ data class ExploreUiState(
   val sheet: FilterSheet? = null,
   /** Places matching the search field; empty = no list. */
   val suggestions: List<PlaceSuggestion> = emptyList(),
-  /** One-shot camera jump to a picked place; null once the map has moved. */
+  /** One-shot camera jump (a picked place, a cluster's zoom-in); null once the map has moved. */
   val flyTo: GeoLocation? = null,
+  /** The zoom [flyTo] lands at. */
+  val flyToZoom: Float = USER_ZOOM,
+  /** The cluster whose callout is open; null = closed, also once that cluster leaves the map. */
+  val selectedCluster: ExploreMarker.Dot? = null,
   /** Where the camera last came to rest; a re-created map (back from details, tab switch) reopens here. */
   val camera: MapViewport? = null,
 )
@@ -29,8 +33,13 @@ data class ExploreUiState(
 data class FilterSheet(val draft: ExploreFilters, val count: Int? = null)
 
 sealed interface ExploreMarker {
-  /** A server cluster: plain, uncoloured, no count. */
-  data class Dot(val location: GeoLocation) : ExploreMarker
+  /** A server cluster. [level] null = uncoloured (no single type selected, so no [value]). */
+  data class Dot(
+    val location: GeoLocation,
+    val count: Int,
+    val value: Int?,
+    val level: MeasurementLevel?,
+  ) : ExploreMarker
   /** [level] null = draw uncoloured, with the source badge instead of a value. */
   data class Station(val station: MapStation, val level: MeasurementLevel?) : ExploreMarker
 }

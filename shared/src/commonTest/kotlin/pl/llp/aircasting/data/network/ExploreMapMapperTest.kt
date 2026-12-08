@@ -42,11 +42,20 @@ class ExploreMapMapperTest {
   }
 
   @Test
-  fun maps_cluster_to_location_and_count() {
+  fun maps_cluster_to_location_count_and_value() {
     val items = ExploreMapResponseDto(listOf(ExploreMapClusterDto(40.7, -73.9, count = 37, value = 5)))
       .toMapItems()
 
-    assertEquals(listOf(MapCluster(GeoLocation(40.7, -73.9), count = 37)), items)
+    assertEquals(listOf(MapCluster(GeoLocation(40.7, -73.9), count = 37, value = 5)), items)
+  }
+
+  @Test
+  fun a_cluster_without_value_maps_to_a_null_value() {
+    // The server sends `value` only when exactly one measurement type is selected.
+    val items = ExploreMapResponseDto(listOf(ExploreMapClusterDto(40.7, -73.9, count = 37)))
+      .toMapItems()
+
+    assertEquals(listOf(MapCluster(GeoLocation(40.7, -73.9), count = 37, value = null)), items)
   }
 
   @Test

@@ -39,11 +39,10 @@ class ExploreViewModelTest {
   @AfterTest
   fun tearDown() = Dispatchers.resetMain()
 
+  /** As production (`threshold_sets`): one PM2.5 family, government PM2.5 aliased into it. */
   private val thresholds = FakeThresholdsRepository(
-    listOf(
-      SensorThreshold("AirBeam-PM2.5", 0, 9, 35, 55, 150),
-      SensorThreshold("Government-PM2.5", 0, 12, 35, 55, 150),
-    )
+    listOf(SensorThreshold("AirBeam-PM2.5", 0, 9, 35, 55, 150)),
+    aliases = mapOf("Government-PM2.5" to "AirBeam-PM2.5"),
   )
 
   /** stateIn(WhileSubscribed) only runs while someone collects — the screen, here the test. */
@@ -109,7 +108,7 @@ class ExploreViewModelTest {
   }
 
   @Test
-  fun with_one_type_selected_each_station_is_coloured_by_its_own_sensor() = runTest {
+  fun with_one_type_selected_each_station_is_coloured_through_its_own_sensors_family() = runTest {
     val repo = FakeExploreMapRepository { _, _ -> listOf(AIRBEAM_12, GOV_12) }
     val vm = ExploreViewModel(repo, thresholds, NO_LOCATION, FakePlaceSearch())
     subscribe(vm)
@@ -118,11 +117,11 @@ class ExploreViewModelTest {
     vm.onCameraIdle(NYC)
     advanceUntilIdle()
 
-    // Same value 12, different sensors: AirBeam-PM2.5 low=9 → MEDIUM, Government-PM2.5 low=12 → LOW.
+    // Different sensor names, one family: Government-PM2.5 resolves to AirBeam-PM2.5 (low 9), so 12 is MEDIUM for both.
     assertEquals(
       listOf(
         ExploreMarker.Station(AIRBEAM_12, MeasurementLevel.MEDIUM),
-        ExploreMarker.Station(GOV_12, MeasurementLevel.LOW),
+        ExploreMarker.Station(GOV_12, MeasurementLevel.MEDIUM),
       ),
       vm.state.value.markers,
     )
@@ -141,13 +140,121 @@ class ExploreViewModelTest {
     assertEquals(
       listOf(
         ExploreMarker.Station(AIRBEAM_12, MeasurementLevel.MEDIUM),
-        ExploreMarker.Station(GOV_12, MeasurementLevel.LOW),
-        ExploreMarker.Dot(CLUSTER.location),
+        ExploreMarker.Station(GOV_12, MeasurementLevel.MEDIUM),
+        ExploreMarker.Dot(CLUSTER.location, count = 37, value = 20, level = MeasurementLevel.MEDIUM),
       ),
 
       vm.state.value.markers,
     )
   }
+
+  @Test
+  fun with_one_type_selected_a_cluster_is_coloured_by_that_types_family() = runTest {
+    // 20 sits between AirBeam-PM2.5's low 9 and medium 35.
+    val repo = FakeExploreMapRepository { _, _ -> listOf(CLUSTER) }
+    val vm = ExploreViewModel(repo, thresholds, NO_LOCATION, FakePlaceSearch())
+    subscribe(vm)
+
+    vm.applyFilters(PM_ONLY)
+    vm.onCameraIdle(NYC)
+    advanceUntilIdle()
+
+    assertEquals(
+      listOf(ExploreMarker.Dot(CLUSTER.location, count = 37, value = 20, level = MeasurementLevel.MEDIUM)),
+      vm.state.value.markers,
+    )
+  }
+
+  @Test
+  fun with_all_types_selected_a_cluster_stays_uncoloured() = runTest {
+    val showAll = CLUSTER.copy(value = null)
+    val repo = FakeExploreMapRepository { _, _ -> listOf(showAll) }
+    val vm = ExploreViewModel(repo, thresholds, NO_LOCATION, FakePlaceSearch())
+    subscribe(vm)
+
+    vm.onCameraIdle(NYC)
+    advanceUntilIdle()
+
+    assertEquals(
+      listOf(ExploreMarker.Dot(showAll.location, count = 37, value = null, level = null)),
+      vm.state.value.markers,
+    )
+  }
+
+  @Test
+  fun tapping_a_cluster_opens_its_callout() = runTest {
+    val vm = vmShowing(CLUSTER)
+
+    vm.selectCluster(clusterDot(vm))
+
+    advanceUntilIdle()
+
+    assertEquals(clusterDot(vm), vm.state.value.selectedCluster)
+  }
+
+  @Test
+  fun a_map_tap_closes_the_callout() = runTest {
+    val vm = vmShowing(CLUSTER)
+    vm.selectCluster(clusterDot(vm))
+    advanceUntilIdle()
+
+    vm.dismissCluster()
+    advanceUntilIdle()
+
+    assertNull(vm.state.value.selectedCluster)
+  }
+
+  @Test
+  fun zoom_in_flies_three_levels_closer_to_the_cluster_and_closes_the_callout() = runTest {
+    val vm = vmShowing(CLUSTER) // NYC is at zoom 10
+    vm.selectCluster(clusterDot(vm))
+    advanceUntilIdle()
+
+    vm.zoomIntoCluster()
+    advanceUntilIdle()
+
+    assertEquals(CLUSTER.location, vm.state.value.flyTo)
+    assertEquals(13f, vm.state.value.flyToZoom)
+    assertNull(vm.state.value.selectedCluster)
+  }
+
+  @Test
+  fun zoom_in_stops_at_the_level_where_the_map_no_longer_clusters() = runTest {
+    val vm = vmShowing(CLUSTER, at = NYC.copy(zoom = 16.0))
+    vm.selectCluster(clusterDot(vm))
+    advanceUntilIdle()
+
+    vm.zoomIntoCluster()
+    advanceUntilIdle()
+
+    assertEquals(17f, vm.state.value.flyToZoom)
+  }
+
+  @Test
+  fun the_callout_closes_when_its_cluster_leaves_the_map() = runTest {
+    val repo = FakeExploreMapRepository { viewport, _ -> if (viewport == NYC) listOf(CLUSTER) else emptyList() }
+    val vm = ExploreViewModel(repo, thresholds, NO_LOCATION, FakePlaceSearch())
+    subscribe(vm)
+    vm.onCameraIdle(NYC)
+    advanceUntilIdle()
+    vm.selectCluster(clusterDot(vm))
+    advanceUntilIdle()
+
+    vm.onCameraIdle(NEWARK)
+    advanceUntilIdle()
+
+    assertNull(vm.state.value.selectedCluster)
+  }
+
+  private fun TestScope.vmShowing(cluster: MapCluster, at: MapViewport = NYC): ExploreViewModel {
+    val vm = ExploreViewModel(FakeExploreMapRepository { _, _ -> listOf(cluster) }, thresholds, NO_LOCATION, FakePlaceSearch())
+    subscribe(vm)
+    vm.onCameraIdle(at)
+    advanceUntilIdle()
+    return vm
+  }
+
+  private fun clusterDot(vm: ExploreViewModel) = vm.state.value.markers.filterIsInstance<ExploreMarker.Dot>().single()
 
   @Test
   fun with_all_or_several_types_selected_stations_are_uncoloured() = runTest {
@@ -167,8 +274,8 @@ class ExploreViewModelTest {
   }
 
   @Test
-  fun a_threshold_edit_recolours_without_refetching() = runTest {
-    val repo = FakeExploreMapRepository { _, _ -> listOf(AIRBEAM_12) }
+  fun a_threshold_edit_recolours_every_source_in_the_family_without_refetching() = runTest {
+    val repo = FakeExploreMapRepository { _, _ -> listOf(AIRBEAM_12, GOV_12) }
     val vm = ExploreViewModel(repo, thresholds, NO_LOCATION, FakePlaceSearch())
     subscribe(vm)
     vm.applyFilters(PM_ONLY)
@@ -178,7 +285,11 @@ class ExploreViewModelTest {
     thresholds.save(SensorThreshold("AirBeam-PM2.5", 0, 20, 35, 55, 150))
     advanceUntilIdle()
 
-    assertEquals(listOf(ExploreMarker.Station(AIRBEAM_12, MeasurementLevel.LOW)), vm.state.value.markers)
+    // One PM2.5 slider: the government station follows the AirBeam edit.
+    assertEquals(
+      listOf(ExploreMarker.Station(AIRBEAM_12, MeasurementLevel.LOW), ExploreMarker.Station(GOV_12, MeasurementLevel.LOW)),
+      vm.state.value.markers,
+    )
     assertEquals(1, repo.calls.size)
   }
 
@@ -340,7 +451,7 @@ class ExploreViewModelTest {
         MapStream(
           1,
           MeasurementType.ParticulateMatter,
-          // What the server sends per source (BE catalogue), so each colours by its own sensor.
+          // What the server sends per source (BE catalogue); each resolves to its family through the aliases.
           sensorName = "${source.name}-PM2.5",
           unitSymbol = "µg/m³",
           value = it,
@@ -351,6 +462,6 @@ class ExploreViewModelTest {
 
     val AIRBEAM_12 = station(ExploreSource.AirBeam, 12)
     val GOV_12 = station(ExploreSource.Government, 12)
-    val CLUSTER = MapCluster(GeoLocation(40.75, -73.98), count = 37)
+    val CLUSTER = MapCluster(GeoLocation(40.75, -73.98), count = 37, value = 20)
   }
 }

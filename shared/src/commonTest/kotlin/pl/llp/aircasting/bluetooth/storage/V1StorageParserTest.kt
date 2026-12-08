@@ -8,7 +8,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class V1StorageParserTest {
-  private val ab3Line = "767,e2c2e5b0,01/06/2023,11:19:37,50.0582475,19.9261414,73,23,296,50,1,2,3\n"
+  private val ab3Line = "767,e2c2e5b0,01/06/2023,11:19:37,50.0582475,19.9261414,73,23,296,50,1,2,3\r\n"
+  private val miniUuid = "d90ce4d3-1111-2222-3333-444455556666"
 
   @Test
   fun maps_each_header_to_its_step_by_label() {
@@ -49,9 +50,9 @@ class V1StorageParserTest {
   fun mini_v1_data_lines_take_the_uuid_from_the_line_before_them() {
     val parser = V1StorageParser(AirBeamDevice.Mini.V1)
     parser.onMetadata("WiFi Entry Count: 1")
-    val events = parser.onData("d90ce4d3\n09/15/2023,09:52:48,11,12\n")
+    val events = parser.onData("$miniUuid\r\n09/15/2023,09:52:48,11,12\r\n")
     val expected = StoredRecord(
-      sessionUuid = "d90ce4d3",
+      sessionUuid = miniUuid,
       wallClock = LocalDateTime(2023, 9, 15, 9, 52, 48),
       location = null,
       readings = listOf(
@@ -63,17 +64,49 @@ class V1StorageParserTest {
   }
 
   @Test
+  fun a_batch_of_four_lines_gives_four_records() {
+    val parser = V1StorageParser(AirBeamDevice.AirBeam3)
+    parser.onMetadata("BLE Entry Count: 4")
+    assertEquals(4, parser.onData(ab3Line.repeat(4)).filterIsInstance<StorageEvent.Record>().size)
+  }
+
+  @Test
+  fun the_empty_lines_padding_the_last_batch_are_skipped() {
+    val parser = V1StorageParser(AirBeamDevice.AirBeam3)
+    parser.onMetadata("BLE Entry Count: 1")
+    assertEquals(1, parser.onData(ab3Line + "\r\n\r\n\r\n").size)
+  }
+
+  @Test
+  fun a_notification_cut_by_the_mtu_loses_only_its_last_line() {
+    val parser = V1StorageParser(AirBeamDevice.AirBeam3)
+    parser.onMetadata("BLE Entry Count: 5")
+    val cut = parser.onData(ab3Line.repeat(3) + ab3Line.take(30))
+    assertEquals(3, cut.filterIsInstance<StorageEvent.Record>().size)
+    assertEquals(1, cut.filterIsInstance<StorageEvent.Corrupt>().size)
+    assertEquals(1, parser.onData(ab3Line).filterIsInstance<StorageEvent.Record>().size)
+  }
+
+  @Test
+  fun a_mini_v1_uuid_cut_by_the_mtu_is_corrupt_and_takes_no_lines() {
+    val parser = V1StorageParser(AirBeamDevice.Mini.V1)
+    parser.onMetadata("BLE Entry Count: 1")
+    val events = parser.onData("${miniUuid.take(20)}\r\n09/15/2023,09:52:48,11,12\r\n")
+    assertEquals(2, events.filterIsInstance<StorageEvent.Corrupt>().size)
+  }
+
+  @Test
   fun a_line_with_the_wrong_field_count_is_corrupt() {
     val parser = V1StorageParser(AirBeamDevice.AirBeam3)
     parser.onMetadata("BLE Entry Count: 1")
-    assertEquals(listOf(StorageEvent.Corrupt(StorageStep.Mobile, "767,e2c2e5b0,01/06")), parser.onData("767,e2c2e5b0,01/06\n"))
+    assertEquals(listOf(StorageEvent.Corrupt(StorageStep.Mobile, "767,e2c2e5b0,01/06")), parser.onData("767,e2c2e5b0,01/06\r\n"))
   }
 
   @Test
   fun a_line_with_an_impossible_date_is_corrupt() {
     val parser = V1StorageParser(AirBeamDevice.Mini.V1)
     parser.onMetadata("BLE Entry Count: 1")
-    val events = parser.onData("d90ce4d3\n13/45/2023,09:52:48,11,12\n")
+    val events = parser.onData("$miniUuid\r\n13/45/2023,09:52:48,11,12\r\n")
     assertEquals(listOf(StorageEvent.Corrupt(StorageStep.Mobile, "13/45/2023,09:52:48,11,12")), events)
   }
 
@@ -81,36 +114,16 @@ class V1StorageParserTest {
   fun a_value_that_is_not_a_number_drops_only_that_reading() {
     val parser = V1StorageParser(AirBeamDevice.Mini.V1)
     parser.onMetadata("BLE Entry Count: 1")
-    val record = (parser.onData("d90ce4d3\n09/15/2023,09:52:48,x,12\n").single() as StorageEvent.Record).record
+    val record = (parser.onData("$miniUuid\r\n09/15/2023,09:52:48,x,12\r\n").single() as StorageEvent.Record).record
     assertEquals(listOf("AirBeamMini-PM2.5"), record.readings.map { it.sensorName })
   }
 
   @Test
-  fun a_line_split_across_notifications_is_one_record() {
+  fun lines_of_a_file_we_do_not_import_are_ignored() {
     val parser = V1StorageParser(AirBeamDevice.AirBeam3)
-    parser.onMetadata("BLE Entry Count: 1")
-    assertEquals(emptyList(), parser.onData(ab3Line.take(30)))
-    assertEquals(1, parser.onData(ab3Line.drop(30)).filterIsInstance<StorageEvent.Record>().size)
-  }
-
-  @Test
-  fun the_next_header_closes_an_unterminated_line_in_the_step_it_belongs_to() {
-    val parser = V1StorageParser(AirBeamDevice.AirBeam3)
-    parser.onMetadata("BLE Entry Count: 1")
-    parser.onData(ab3Line.trimEnd())
-    val events = parser.onMetadata("WiFi Entry Count: 0")
-    assertEquals(StorageStep.Mobile, (events[0] as StorageEvent.Record).step)
-    assertEquals(StorageEvent.StepStarted(StorageStep.FixedWifi, 0), events[1])
-  }
-
-  @Test
-  fun the_finish_marker_closes_an_unterminated_line_before_finishing() {
-    val parser = V1StorageParser(AirBeamDevice.AirBeam3)
-    parser.onMetadata("BLE Entry Count: 1")
-    parser.onData(ab3Line.trimEnd())
-    val events = parser.onMetadata("SD_SYNC_FINISH")
-    assertEquals(2, events.size)
-    assertEquals(StorageEvent.Finished, events.last())
+    parser.onMetadata("Cell Entry Count: 0")
+    assertEquals(emptyList(), parser.onMetadata("Burst Entry Count: 2"))
+    assertEquals(emptyList(), parser.onData(ab3Line))
   }
 
   @Test

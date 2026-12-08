@@ -39,32 +39,37 @@ class V1StorageParser(device: AirBeamDevice) {
     AirBeamDevice.Mini.V1 -> MiniV1Layout()
     else -> error("$device has no SD-card sync")
   }
-  private val lines = LineAssembler()
+  /** Null before the first header, and inside a file we don't import (AB3's `Burst`). */
   private var step: StorageStep? = null
 
   fun onMetadata(text: String): List<StorageEvent> {
     val message = text.trim()
-    if (message == SYNC_FINISHED) return parse(lines.flush()) + StorageEvent.Finished
+    if (message == SYNC_FINISHED) return listOf(StorageEvent.Finished)
     val header = message.substringBefore(':')
     if (!header.contains("Count")) return emptyList()
-    val next = stepFor(header) ?: return emptyList()
-    val rest = parse(lines.flush()) // the previous step's last line, if it had no terminator
-    step = next
+    step = stepFor(header)
+    val current = step ?: return emptyList()
     val count = message.substringAfterLast(':').trim().toIntOrNull() ?: 0
-    return rest + StorageEvent.StepStarted(next, count)
+    return listOf(StorageEvent.StepStarted(current, count))
   }
 
-  fun onData(chunk: String): List<StorageEvent> = parse(lines.feed(chunk))
-
-  private fun parse(lines: List<String>): List<StorageEvent> {
-    val current = step ?: return emptyList() // nothing arrives before the first header
-    return lines.mapNotNull { line ->
-      when (val row = layout.parse(line)) {
-        Row.Skip -> null
-        Row.Corrupt -> StorageEvent.Corrupt(current, line)
-        is Row.Parsed -> StorageEvent.Record(current, row.record)
+  /**
+   * One `ffdf` notification. The firmware starts each one at a line start and ends every line
+   * with \r\n, so a line never continues into the next notification. A too-small MTU cuts the
+   * end off instead; the cut line comes out corrupt.
+   */
+  fun onData(notification: String): List<StorageEvent> {
+    val current = step ?: return emptyList()
+    return notification.split('\n')
+      .map { it.trim() }
+      .filter { it.isNotEmpty() } // the firmware pads the last batch of a file with empty lines
+      .mapNotNull { line ->
+        when (val row = layout.parse(line)) {
+          Row.Skip -> null
+          Row.Corrupt -> StorageEvent.Corrupt(current, line)
+          is Row.Parsed -> StorageEvent.Record(current, row.record)
+        }
       }
-    }
   }
 
   private companion object {
@@ -126,12 +131,16 @@ private class MiniV1Layout : Layout {
     2 to ("AirBeamMini-PM1" to PM_UNIT),
     3 to ("AirBeamMini-PM2.5" to PM_UNIT),
   )
+  private companion object {
+    const val UUID_LENGTH = 36
+  }
 
   override fun parse(line: String): Row {
     val fields = line.split(',')
     if (fields.size == 1) {
-      sessionUuid = line
-      return Row.Skip
+      // A uuid cut short by the MTU must not become a session; its lines wait for the next uuid.
+      sessionUuid = line.takeIf { it.length == UUID_LENGTH }
+      return if (sessionUuid == null) Row.Corrupt else Row.Skip
     }
     val uuid = sessionUuid ?: return Row.Corrupt
     if (fields.size != 4) return Row.Corrupt

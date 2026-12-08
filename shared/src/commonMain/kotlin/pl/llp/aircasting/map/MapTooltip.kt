@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import pl.llp.aircasting.domain.TrackPoint
@@ -92,12 +93,17 @@ internal fun MapTooltip(
   }
 }
 
-/**
- * Pins the tooltip beside dot [index], vertically centred on it (Figma: 18 dp right of the dot's
- * centre); flips to the left near the right edge. [camera] is read in the placement phase, so
- * panning re-places the bubble without recomposing it — the dots' draw-phase trick, one phase earlier.
- */
+/** Pins the tooltip beside dot [index] of the track: see [beside]. */
 internal fun Modifier.anchoredTo(dots: TrackDots, index: Int, camera: () -> MapCamera): Modifier =
+  beside(dots.worldX[index], dots.worldY[index], camera)
+
+/**
+ * Pins the content beside world point ([worldX], [worldY]), vertically centred on it, [gap] right of
+ * it (Figma: 18 dp right of a track dot's centre); flips to the left near the right edge. [camera]
+ * is read in the placement phase, so panning re-places the bubble without recomposing it — the
+ * dots' draw-phase trick, one phase earlier.
+ */
+internal fun Modifier.beside(worldX: Double, worldY: Double, camera: () -> MapCamera, gap: Dp = TooltipOffset): Modifier =
   layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
     // The overlay Box hands down its own size as the max: that's the map's size.
@@ -110,14 +116,34 @@ internal fun Modifier.anchoredTo(dots: TrackDots, index: Int, camera: () -> MapC
         mapHeight.toFloat(),
         tileSizePx = 256f * density
       )
-      val x = screen.screenX(dots.worldX[index])
-      val y = screen.screenY(dots.worldY[index])
-      val offset = TooltipOffset.toPx()
-      val left =
-        if (x + offset + placeable.width <= mapWidth) x + offset else x - offset - placeable.width
+      val x = screen.screenX(worldX)
+      val y = screen.screenY(worldY)
+      val left = tooltipLeft(x, gap.toPx(), placeable.width.toFloat(), mapWidth)
       placeable.place(left.roundToInt(), (y - placeable.height / 2f).roundToInt())
     }
   }
+
+/**
+ * Places the content so the point [anchorX] in from its left edge (and its vertical middle) sits on
+ * world point ([worldX], [worldY]): for content that redraws the marker it describes, such as the
+ * Explore cluster callout. Read in the placement phase like [beside]. Never flips: the anchor must
+ * stay on the point, so a callout near the right edge runs off the map.
+ */
+internal fun Modifier.pinnedAt(worldX: Double, worldY: Double, camera: () -> MapCamera, anchorX: Dp): Modifier =
+  layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    layout(placeable.width, placeable.height) {
+      val screen = ScreenTransform(camera(), constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), tileSizePx = 256f * density)
+      placeable.place(
+        (screen.screenX(worldX) - anchorX.toPx()).roundToInt(),
+        (screen.screenY(worldY) - placeable.height / 2f).roundToInt(),
+      )
+    }
+  }
+
+/** Right of [anchorX] by [gap] if a [width]-wide bubble fits in the map, else mirrored to its left. */
+internal fun tooltipLeft(anchorX: Float, gap: Float, width: Float, mapWidth: Int): Float =
+  if (anchorX + gap + width <= mapWidth) anchorX + gap else anchorX - gap - width
 
 /**
  * Centres the content on world point ([worldX], [worldY]) under the live [camera]. Like

@@ -74,6 +74,7 @@ class ExplorePlaceSearchTest {
     advanceUntilIdle()
 
     assertEquals(KRAKOW_CENTRE, vm.state.value.flyTo)
+    assertEquals(USER_ZOOM, vm.state.value.flyToZoom) // a place lands at city zoom, whatever the user was at
     assertEquals(emptyList(), vm.state.value.suggestions)
   }
 

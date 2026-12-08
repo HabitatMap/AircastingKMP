@@ -35,6 +35,9 @@ fun ExploreScreen(
   onSelectPlace: (PlaceSuggestion) -> Unit,
   onFlownTo: () -> Unit,
   onOpenStation: (uuid: String) -> Unit,
+  onSelectCluster: (ExploreMarker.Dot) -> Unit,
+  onDismissCluster: () -> Unit,
+  onZoomIntoCluster: () -> Unit,
 ) {
   var query by rememberSaveable { mutableStateOf("") }
   val focus = LocalFocusManager.current
@@ -57,7 +60,20 @@ fun ExploreScreen(
         onCameraIdle = onCameraIdle,
         modifier = Modifier.fillMaxSize(),
         onStationClick = onOpenStation,
-      )
+        flyToZoom = state.flyToZoom,
+        onClusterClick = onSelectCluster,
+        onMapClick = onDismissCluster,
+      ) { camera ->
+        state.selectedCluster?.let { cluster ->
+          ClusterCallout(
+            cluster,
+            unit = state.filters.colourType?.unitSymbol,
+            camera = camera,
+            onZoomIn = onZoomIntoCluster,
+            onClose = onDismissCluster,
+          )
+        }
+      }
       if (state.error) {
         Surface(
           modifier = Modifier.align(Alignment.TopCenter).padding(16.dp),

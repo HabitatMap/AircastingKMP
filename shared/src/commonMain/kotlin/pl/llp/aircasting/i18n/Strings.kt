@@ -375,6 +375,11 @@ interface Strings {
   val stationOutdoor: String
   fun exploreShowResults(n: Int?): String
   fun exploreRemoveFilter(name: String): String
+  /** Cluster callout: "5 stations". */
+  fun exploreClusterStations(n: Int): String
+  /** Cluster callout, after the value: "4 µg/m³ avg". */
+  val exploreClusterAverage: String
+  val exploreZoomIn: String
 
   // Thresholds
   val colourThresholds: String

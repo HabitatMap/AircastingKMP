@@ -21,4 +21,14 @@ class MapTooltipTest {
   fun follows_the_regional_clock() {
     assertEquals("12:15:30 PM", tooltipTime(reading, warsaw, DateFormatter(RegionalFormat.US)))
   }
+
+  @Test
+  fun sits_to_the_right_of_its_point_when_it_fits() {
+    assertEquals(118f, tooltipLeft(anchorX = 100f, gap = 18f, width = 80f, mapWidth = 400))
+  }
+
+  @Test
+  fun flips_to_the_left_of_its_point_near_the_right_edge() {
+    assertEquals(252f, tooltipLeft(anchorX = 350f, gap = 18f, width = 80f, mapWidth = 400))
+  }
 }

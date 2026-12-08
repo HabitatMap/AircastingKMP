@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -28,7 +29,10 @@ import pl.llp.aircasting.domain.ExploreSource
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.domain.GeoSquare
 import pl.llp.aircasting.domain.MapViewport
+import pl.llp.aircasting.domain.MeasurementLevel
 import pl.llp.aircasting.domain.MeasurementType
+import pl.llp.aircasting.map.MapCamera
+import pl.llp.aircasting.ui.components.ClusterMarker
 import pl.llp.aircasting.ui.components.StationPill
 import pl.llp.aircasting.ui.theme.LocalAqColors
 import com.google.android.gms.maps.model.MapStyleOptions
@@ -52,6 +56,9 @@ actual fun ExploreMap(
   modifier: Modifier,
   startZoom: Float,
   flyToZoom: Float?,
+  onClusterClick: (ExploreMarker.Dot) -> Unit,
+  onMapClick: () -> Unit,
+  overlay: @Composable (camera: () -> MapCamera) -> Unit,
 ) {
   // Pinned at first composition: later idles update state.camera, but must not move this map.
   val restored = remember { initialCamera }
@@ -99,56 +106,68 @@ actual fun ExploreMap(
   val properties = remember(style, satellite) {
     if (satellite) MapProperties(mapType = MapType.HYBRID) else MapProperties(mapStyleOptions = MapStyleOptions(style))
   }
-  val dotColour = MaterialTheme.colorScheme.primaryContainer
+  val uncoloured = MaterialTheme.colorScheme.primaryContainer
+  val aqColors = LocalAqColors.current
 
-  GoogleMap(
-    modifier = modifier,
-    cameraPositionState = camera,
-    properties = properties,
-    uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
-  ) {
-    val dotIcon = rememberComposeBitmapDescriptor(dotColour) { ClusterDot() }
+  Box(modifier) {
+    GoogleMap(
+      modifier = Modifier.matchParentSize(),
+      cameraPositionState = camera,
+      properties = properties,
+      // No rotation or tilt: the overlay places itself from centre + zoom only (ScreenTransform).
+      uiSettings = MapUiSettings(
+        zoomControlsEnabled = false,
+        mapToolbarEnabled = false,
+        rotationGesturesEnabled = false,
+        tiltGesturesEnabled = false,
+      ),
+      onMapClick = { onMapClick() },
+    ) {
+      // One bitmap per level (null = uncoloured), shared by every cluster: a cluster's look depends only on its level.
+      // A fixed list, so the remember calls stay in the same order every composition.
+      val dotIcons = (MeasurementLevel.entries + null).associateWith { level ->
+        val colour = level?.let(aqColors::forLevel) ?: uncoloured
+        rememberComposeBitmapDescriptor(colour) { ClusterMarker(colour) }
+      }
 
-    markers.forEach { marker ->
-      when (marker) {
-        is ExploreMarker.Dot -> key(marker) {
-          Marker(
-            state = rememberUpdatedMarkerState(marker.location.toLatLng()),
-            icon = dotIcon,
-            anchor = CENTER,
-          )
-        }
-
-        is ExploreMarker.Station -> key(marker.station.uuid) {
-          val label = marker.label(colourType)
-          MarkerComposable(
-            label, marker,
-            state = rememberUpdatedMarkerState(marker.station.location.toLatLng()),
-            anchor = CENTER,
-            // Returning true consumes the tap.
-            // Otherwise, Google Maps also centres the camera on the marker while the screen slides in.
-            onClick = { onStationClick(marker.station.uuid); true },
-          ) {
-            StationPill(
-              label,
-              marker.level?.let(LocalAqColors.current::forLevel),
-              airBeam = marker.station.source == ExploreSource.AirBeam,
+      markers.forEach { marker ->
+        when (marker) {
+          is ExploreMarker.Dot -> key(marker) {
+            Marker(
+              state = rememberUpdatedMarkerState(marker.location.toLatLng()),
+              icon = dotIcons.getValue(marker.level),
+              anchor = CENTER,
+              // Returning false keeps the SDK's default: it animates the camera to centre the cluster,
+              // so the callout pinned on it (and running right) has room on screen.
+              onClick = { onClusterClick(marker); false },
             )
+          }
+
+          is ExploreMarker.Station -> key(marker.station.uuid) {
+            val label = marker.label(colourType)
+            MarkerComposable(
+              label, marker,
+              state = rememberUpdatedMarkerState(marker.station.location.toLatLng()),
+              anchor = CENTER,
+              // Returning true consumes the tap.
+              // Otherwise, Google Maps also centres the camera on the marker while the screen slides in.
+              onClick = { onStationClick(marker.station.uuid); true },
+            ) {
+              StationPill(
+                label,
+                marker.level?.let(LocalAqColors.current::forLevel),
+                airBeam = marker.station.source == ExploreSource.AirBeam,
+              )
+            }
           }
         }
       }
     }
+    // `position` is snapshot state that maps-compose updates on every camera frame.
+    overlay { camera.position.let { MapCamera(it.target.latitude, it.target.longitude, it.zoom) } }
   }
 }
 
-@Composable
-private fun ClusterDot() {
-  val colour = MaterialTheme.colorScheme.primaryContainer
-  // Larger than a station's ~45 dp halo (StationPill), so clusters stand out from single stations.
-  Box(Modifier.size(48.dp).background(colour.copy(alpha = 0.4f), CircleShape), contentAlignment = Alignment.Center) {
-    Box(Modifier.size(24.dp).background(colour, CircleShape))
-  }
-}
 
 private fun GeoLocation.toLatLng() = LatLng(latitude, longitude)
 

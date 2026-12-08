@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import pl.llp.aircasting.bluetooth.AirBeamDevice
 import pl.llp.aircasting.domain.LocalThresholdsRepository
+import pl.llp.aircasting.domain.MeasurementType
 import pl.llp.aircasting.domain.SensorThreshold
 import pl.llp.aircasting.recording.streamsFor
 import kotlin.test.Test
@@ -46,6 +47,14 @@ class DefaultThresholdsTest {
     // BE Explore::Parameters::CATALOGUE (docs/API_V3.md → Explore map)
     listOf("AirBeam-PM2.5", "AirBeam-F", "AirBeam-RH", "Government-PM2.5", "Government-NO2", "Government-Ozone")
       .forEach { assertNotNull(forSensor(it), "no default for $it") }
+  }
+
+  @Test
+  fun everyMeasurementTypeHasAClusterThreshold() = runTest {
+    // Clusters carry no sensor_name, so they colour by the selected type's family.
+    MeasurementType.entries.forEach {
+      assertNotNull(forSensor(it.thresholdSensor), "no default for ${it.thresholdSensor} (${it.name})")
+    }
   }
 
   @Test

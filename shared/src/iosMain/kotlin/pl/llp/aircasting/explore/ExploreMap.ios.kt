@@ -1,8 +1,11 @@
 package pl.llp.aircasting.explore
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -12,6 +15,7 @@ import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.useContents
@@ -20,10 +24,12 @@ import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.domain.GeoSquare
 import pl.llp.aircasting.domain.MapViewport
 import pl.llp.aircasting.domain.MeasurementType
+import pl.llp.aircasting.map.MapCamera
 import pl.llp.aircasting.ui.theme.LocalAqColors
 import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
+import platform.CoreLocation.CLLocationCoordinate2D
 import platform.CoreLocation.CLLocationCoordinate2DMake
 import platform.Foundation.NSAttributedString
 import platform.Foundation.NSBundle
@@ -65,17 +71,26 @@ actual fun ExploreMap(
   modifier: Modifier,
   startZoom: Float,
   flyToZoom: Float?,
+  onClusterClick: (ExploreMarker.Dot) -> Unit,
+  onMapClick: () -> Unit,
+  overlay: @Composable (camera: () -> MapCamera) -> Unit,
 ) {
   val currentOnCameraIdle by rememberUpdatedState(onCameraIdle)
   val currentOnStationClick by rememberUpdatedState(onStationClick)
-  val delegate = remember {
-    ExploreMapDelegate(
-      onCameraIdle = { currentOnCameraIdle(it) },
-      onStationTap = { currentOnStationClick(it) },
-    )
-  }
+  val currentOnClusterClick by rememberUpdatedState(onClusterClick)
+  val currentOnMapClick by rememberUpdatedState(onMapClick)
   // Pinned at first composition: later idles update state.camera, but must not move this map.
   val restored = remember { initialCamera }
+  val delegate = remember {
+    ExploreMapDelegate(
+      initial = restored?.let { MapCamera(it.centre.latitude, it.centre.longitude, it.zoom.toFloat()) }
+        ?: MapCamera(START.latitude, START.longitude, START_ZOOM),
+      onCameraIdle = { currentOnCameraIdle(it) },
+      onStationTap = { currentOnStationClick(it) },
+      onClusterTap = { currentOnClusterClick(it) },
+      onMapTap = { currentOnMapClick() },
+    )
+  }
   val style = mapStyle()
   val satellite = satelliteMap()
   // Colours resolve here, in Compose, then cross into UIKit as plain values.
@@ -83,7 +98,7 @@ actual fun ExploreMap(
   val uncoloured = MaterialTheme.colorScheme.primaryContainer
   val styled = markers.map { marker ->
     when (marker) {
-      is ExploreMarker.Dot -> StyledMarker(marker, label = null, colour = uncoloured)
+      is ExploreMarker.Dot -> StyledMarker(marker, label = null, colour = marker.level?.let(aqColors::forLevel) ?: uncoloured)
       is ExploreMarker.Station -> StyledMarker(
         marker,
         label = marker.label(colourType),
@@ -91,28 +106,34 @@ actual fun ExploreMap(
       )
     }
   }
-  UIKitView(
-    factory = {
-      apiKeyProvided
-      val camera = restored?.let { GMSCameraPosition.cameraWithLatitude(it.centre.latitude, it.centre.longitude, it.zoom.toFloat()) }
-        ?: GMSCameraPosition.cameraWithLatitude(START.latitude, START.longitude, START_ZOOM)
-      GMSMapView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0), camera = camera).apply {
-        this.delegate = delegate
-      }
-    },
-    modifier = modifier,
-    update = { map ->
-      delegate.style(map, style, satellite)
-      delegate.show(map, styled)
-      if (restored == null) delegate.centre(map, startCentre, startZoom) // re-created map: stay where the user left it
-      flyTo?.let {
-        map.setCamera(GMSCameraPosition.cameraWithLatitude(it.latitude, it.longitude, flyToZoom ?: map.camera.zoom))
-        onFlownTo()
-      }
-    },
-    // The map owns its gestures; Compose doesn't wait to see if a touch is a scroll.
-    properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative),
-  )
+  Box(modifier) {
+    UIKitView(
+      factory = {
+        apiKeyProvided
+        val camera = restored?.let { GMSCameraPosition.cameraWithLatitude(it.centre.latitude, it.centre.longitude, it.zoom.toFloat()) }
+          ?: GMSCameraPosition.cameraWithLatitude(START.latitude, START.longitude, START_ZOOM)
+        GMSMapView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0), camera = camera).apply {
+          this.delegate = delegate
+          // No rotation or tilt: the overlay places itself from centre + zoom only (ScreenTransform).
+          settings.rotateGestures = false
+          settings.tiltGestures = false
+        }
+      },
+      modifier = Modifier.matchParentSize(),
+      update = { map ->
+        delegate.style(map, style, satellite)
+        delegate.show(map, styled)
+        if (restored == null) delegate.centre(map, startCentre, startZoom) // re-created map: stay where the user left it
+        flyTo?.let {
+          map.setCamera(GMSCameraPosition.cameraWithLatitude(it.latitude, it.longitude, flyToZoom ?: map.camera.zoom))
+          onFlownTo()
+        }
+      },
+      // The map owns its gestures; Compose doesn't wait to see if a touch is a scroll.
+      properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative),
+    )
+    overlay { delegate.camera }
+  }
 }
 
 /** Once per process, before the first GMSMapView. Key comes from Info.plist (GMSApiKey ← Secrets.xcconfig). */
@@ -126,9 +147,14 @@ private data class StyledMarker(val marker: ExploreMarker, val label: String?, v
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private class ExploreMapDelegate(
+  initial: MapCamera,
   private val onCameraIdle: (MapViewport) -> Unit,
   private val onStationTap: (uuid: String) -> Unit,
+  private val onClusterTap: (ExploreMarker.Dot) -> Unit,
+  private val onMapTap: () -> Unit,
 ) : NSObject(), GMSMapViewDelegateProtocol {
+  /** GMSMapView has no Compose state: mirrored here every camera frame, for the overlay. */
+  var camera by mutableStateOf(initial)
   private var centredOn: GeoLocation? = null
   private var styledWith: Pair<String, Boolean>? = null
   private val shown = mutableMapOf<StyledMarker, GMSMarker>()
@@ -149,12 +175,29 @@ private class ExploreMapDelegate(
     )
   }
 
-  /** Station pills carry their uuid in userData; dots don't, so they keep the SDK's default tap. */
+  /**
+   * userData: a station's uuid, or the cluster's Dot itself (a Kotlin object crosses into ObjC as an
+   * opaque id and comes back as the same instance). True = handled, skip the SDK's default. A cluster
+   * returns false: the default animates the camera to centre it, so its callout has room on screen.
+   */
   @ObjCSignatureOverride
-  override fun mapView(mapView: GMSMapView, didTapMarker: GMSMarker): Boolean {
-    val uuid = didTapMarker.userData as? String ?: return false
-    onStationTap(uuid)
-    return true
+  override fun mapView(mapView: GMSMapView, didTapMarker: GMSMarker): Boolean =
+    when (val data = didTapMarker.userData) {
+      is String -> { onStationTap(data); true }
+      is ExploreMarker.Dot -> { onClusterTap(data); false }
+      else -> false
+    }
+
+  /** Fires on every frame of a gesture or animation: the overlay re-places against it. */
+  @ObjCSignatureOverride
+  override fun mapView(mapView: GMSMapView, didChangeCameraPosition: GMSCameraPosition) {
+    camera = didChangeCameraPosition.target.useContents { MapCamera(latitude, longitude, didChangeCameraPosition.zoom) }
+  }
+
+  /** A tap on the map, off any marker. */
+  @ObjCSignatureOverride
+  override fun mapView(mapView: GMSMapView, didTapAtCoordinate: CValue<CLLocationCoordinate2D>) {
+    onMapTap()
   }
 
   /** update{} re-runs on every recomposition — restyle only when light/dark or the map type actually flips. */
@@ -171,7 +214,10 @@ private class ExploreMapDelegate(
     (shown.keys - next).forEach { shown.remove(it)!!.map = null }
     (next - shown.keys).forEach { styled ->
       shown[styled] = GMSMarker.markerWithPosition(styled.location()).apply {
-        userData = (styled.marker as? ExploreMarker.Station)?.station?.uuid
+        userData = when (val m = styled.marker) {
+          is ExploreMarker.Station -> m.station.uuid
+          is ExploreMarker.Dot -> m
+        }
         iconView = markerView(styled)
         groundAnchor = CGPointMake(0.5, 0.5)
         tracksViewChanges = false // static icon — don't re-snapshot the view every frame

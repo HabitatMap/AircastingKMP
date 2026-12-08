@@ -353,6 +353,9 @@ object EnStrings : Strings {
       else -> "Show $n results"
     }
   override fun exploreRemoveFilter(name: String): String = "Remove filter: $name"
+  override fun exploreClusterStations(n: Int): String = "$n stations" // a cluster has at least 2
+  override val exploreClusterAverage: String = "avg"
+  override val exploreZoomIn: String = "Zoom in"
   override val colourThresholds: String = "Color thresholds"
   override val save = "Save"
   override val thresholdsEdit = "Edit"

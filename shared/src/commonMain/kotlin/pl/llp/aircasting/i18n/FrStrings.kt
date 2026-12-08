@@ -381,6 +381,9 @@ object FrStrings : Strings {
     }
 
   override fun exploreRemoveFilter(name: String): String = "Retirer le filtre : $name"
+  override fun exploreClusterStations(n: Int): String = "$n stations" // a cluster has at least 2
+  override val exploreClusterAverage: String = "moy."
+  override val exploreZoomIn: String = "Zoomer"
   override val colourThresholds: String = "Seuils de couleur"
   override val save = "Enregistrer"
   override val thresholdsEdit = "Modifier"

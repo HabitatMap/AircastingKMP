@@ -3,6 +3,7 @@ package pl.llp.aircasting.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,15 +40,20 @@ fun TabContent(
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit = { _, _ -> },
   onOpenAlerts: (uuid: String) -> Unit = {},
 ) {
-  when (tab) {
-    AppTab.Home -> HomeRoute(onRequestLocation, onOpenSettings)
-    AppTab.Record -> RecordStartScreen(
-      onStartNewSession = { onStartNewSession(null) },
-      onRecoverData = { /* TODO: recover & sync flow */ },
-    )
-    AppTab.Explore -> ExploreRoute(onOpenStation)
-    AppTab.Active -> ActiveRoute(onStartNewSession, onOpenSession, onOpenFixedSession, onOpenAlerts)
-    AppTab.MyData -> MyDataRoute(onOpenPastSessions, onOpenSession, onOpenFixedSession)
+  // The `when` below disposes a tab when another is picked, and its rememberSaveable state with it.
+  // The holder keeps each tab's state while it is away: scroll positions, Explore's search text.
+  val saveableState = rememberSaveableStateHolder()
+  saveableState.SaveableStateProvider(tab.name) {
+    when (tab) {
+      AppTab.Home -> HomeRoute(onRequestLocation, onOpenSettings)
+      AppTab.Record -> RecordStartScreen(
+        onStartNewSession = { onStartNewSession(null) },
+        onRecoverData = { /* TODO: recover & sync flow */ },
+      )
+      AppTab.Explore -> ExploreRoute(onOpenStation)
+      AppTab.Active -> ActiveRoute(onStartNewSession, onOpenSession, onOpenFixedSession, onOpenAlerts)
+      AppTab.MyData -> MyDataRoute(onOpenPastSessions, onOpenSession, onOpenFixedSession)
+    }
   }
 }
 
@@ -88,6 +94,7 @@ private fun ActiveRoute(
   ActiveScreen(
     state = state,
     onSelectStream = vm::selectStream,
+    onToggleSection = vm::toggleSection,
     onFinish = vm::requestFinish,
     onConfirmFinish = vm::confirmFinish,
     onDismissFinish = vm::dismissFinish,

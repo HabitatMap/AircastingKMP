@@ -49,6 +49,7 @@ import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.settings.SettingsSheet
 import kotlin.math.abs
 import kotlin.math.sin
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 @Composable
 fun MicCalibrationSheet(offset: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
@@ -158,7 +159,7 @@ private fun Waveform(loudness: Float, modifier: Modifier = Modifier) {
           .width(3.dp)
           .height(height)
           .background(
-            MaterialTheme.colorScheme.primaryContainer
+            LocalBrandColors.current.tint
               .copy(alpha = 0.25f + 0.72f * i / (WaveformBars - 1f)),
             CircleShape,
           ),
@@ -202,7 +203,7 @@ private fun OffsetStepper(offset: Int, onChange: (Int) -> Unit) {
       StepButton(
         icon = Res.drawable.ic_add,
         label = strings.micIncreaseOffset,
-        background = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f),
+        background = LocalBrandColors.current.tint.copy(alpha = 0.16f),
         tint = MaterialTheme.colorScheme.onPrimaryContainer,
         enabled = offset < CalibrationOffsetRange.last,
       ) { onChange(offset.steppedBy(1)) }

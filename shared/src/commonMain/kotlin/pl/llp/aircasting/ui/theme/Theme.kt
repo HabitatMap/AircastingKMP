@@ -50,11 +50,15 @@ internal val LightColors = lightColorScheme(
   scrim = Color(0xFF000000),
 )
 
+/**
+ * Figma `material-theme` collection, Dark mode. Brand cyan uses are in [BrandColorsDark], since
+ * Figma's dark primaryContainer is navy.
+ */
 internal val DarkColors = darkColorScheme(
   primary = Color(0xFF7BD0FF),
   onPrimary = Color(0xFF00354A),
-  primaryContainer = Color(0xFF00B2EF),
-  onPrimaryContainer = Color(0xFF004059),
+  primaryContainer = Color(0xFF004F6C),
+  onPrimaryContainer = Color(0xFFC3E8FF),
   inversePrimary = Color(0xFF00668A),
   secondary = Color(0xFF7AD1FB),
   onSecondary = Color(0xFF003547),
@@ -68,14 +72,16 @@ internal val DarkColors = darkColorScheme(
   onError = Color(0xFF611116),
   errorContainer = Color(0xFFDE6F6D),
   onErrorContainer = Color(0xFF54060E),
-  background = Color(0xFF121111),
-  onBackground = Color(0xFFE5E2E1),
+  background = Color(0xFF0F1418),
+  onBackground = Color(0xFFDEE3E8),
   surface = Color(0xFF141313),
   onSurface = Color(0xFFE5E2E1),
+  surfaceVariant = Color(0xFF44474A),
   onSurfaceVariant = Color(0xFFC5C6CA),
   surfaceTint = Color(0xFF7BD0FF),
   surfaceDim = Color(0xFF141313),
   surfaceBright = Color(0xFF3A3939),
+  // Figma: #1C1B1B. Kept lighter so cards stay raised above the page; see ColorSchemeTest.
   surfaceContainerLowest = Color(0xFF242323),
   surfaceContainerLow = Color(0xFF1C1B1B),
   surfaceContainer = Color(0xFF201F1F),
@@ -92,7 +98,8 @@ internal val DarkColors = darkColorScheme(
 fun AircastingTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
   CompositionLocalProvider(
     LocalAqColors provides AqPalette,
-    LocalAqTextColors provides if (darkTheme) AqPalette else AqTextPaletteLight,
+    LocalBrandColors provides if (darkTheme) BrandColorsDark else BrandColorsLight,
+    LocalAqTextColors provides if (darkTheme) AqTextPaletteDark else AqTextPaletteLight,
     LocalAqBadgeColors provides if (darkTheme) AqBadgePaletteDark else AqBadgePaletteLight,
   ) {
     MaterialTheme(

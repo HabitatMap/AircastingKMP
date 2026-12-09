@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import pl.llp.aircasting.i18n.LocalStrings
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 
@@ -65,7 +66,7 @@ fun CustomDataServerScreen(
           StatusBadge(
             Res.drawable.ic_check,
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            background = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
+            background = LocalBrandColors.current.tint.copy(alpha = 0.2f),
           )
         },
       )

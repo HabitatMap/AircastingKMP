@@ -29,6 +29,7 @@ import pl.llp.aircasting.map.pinnedAt
 import pl.llp.aircasting.ui.components.ClusterHaloSize
 import pl.llp.aircasting.ui.components.ClusterMarker
 import pl.llp.aircasting.ui.theme.LocalAqColors
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /**
  * The first tap on a cluster (web map's cluster popup). The cluster's own marker becomes the
@@ -64,7 +65,7 @@ fun ClusterCallout(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      ClusterMarker(cluster.level?.let(LocalAqColors.current::forLevel) ?: colours.primaryContainer)
+      ClusterMarker(cluster.level?.let(LocalAqColors.current::forLevel) ?: LocalBrandColors.current.accent)
       Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(strings.exploreClusterStations(cluster.count), style = MaterialTheme.typography.labelSmall, color = muted)
         cluster.value?.let { value ->
@@ -92,7 +93,7 @@ fun ClusterCallout(
         border = BorderStroke(1.2.dp, colours.primary),
         colors = IconButtonDefaults.outlinedIconButtonColors(
           containerColor = colours.surfaceContainerLowest,
-          contentColor = colours.primary,
+          contentColor = colours.onPrimaryContainer,
         ),
       ) {
         Icon(painterResource(Res.drawable.ic_zoom_in), contentDescription = strings.exploreZoomIn)

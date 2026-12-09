@@ -44,8 +44,7 @@ internal val AqPalette = AqColors(
  * [AqPalette] is well under 3:1 on white, so the designs letter level text in these instead (Figma:
  * `Extended Colors/Green`, `Custom/Badge/On Moderate Container`, `Custom/Badge/On Unhealthy
  * Container`; the orange has no Figma token and keeps the app's earlier darker shade). Fills —
- * dots, borders, graph bands — stay on [AqPalette]. Dark theme letters text in
- * [AqPalette] itself, which already clears 3:1 on the dark card.
+ * dots, borders, graph bands — stay on [AqPalette]. Dark theme letters text in [AqTextPaletteDark].
  */
 internal val AqTextPaletteLight = AqColors(
   good = Color(0xFF006E02),
@@ -53,6 +52,20 @@ internal val AqTextPaletteLight = AqColors(
   unhealthySensitive = Color(0xFFE8720C),
   unhealthy = Color(0xFFC62828),
   hazardous = Color(0xFFC62828),
+)
+
+/**
+ * Dark-theme level text, the same tokens as [AqTextPaletteLight] in Figma's Dark mode (`🌙 Dark
+ * mode` page, Home status line): `Extended Colors/Green`, `Custom/Badge/On Moderate Container`,
+ * `Extended Colors/Orange`, `Custom/Badge/On Unhealthy Container`. Pale tints rather than the
+ * bright [AqPalette], so a status line reads as text, not as a fill.
+ */
+internal val AqTextPaletteDark = AqColors(
+  good = Color(0xFF76DD63),
+  moderate = Color(0xFFFFE07D),
+  unhealthySensitive = Color(0xFFFFC896),
+  unhealthy = Color(0xFFFFDAD6),
+  hazardous = Color(0xFFFFDAD6),
 )
 
 /** Background ([container]) and label ([content]) of the level pill (Figma "StatusBadge"). */
@@ -83,15 +96,27 @@ internal val AqBadgePaletteLight = AqBadgeColors(
   ),
 )
 
-/** Dark theme has no badge design: a faint tint of the bright level colour, lettered in it. */
+/**
+ * Dark-theme badge, Figma's Dark mode of the same tokens as [AqBadgePaletteLight]: `Extended
+ * Colors/Green Container` / `On Green Container`, `Custom/Badge/Moderate Container` / `On Moderate
+ * Container`, `Custom/Badge/Poor Container` / `Extended Colors/Orange` (the "Poor" badge label),
+ * `Custom/Badge/Unhealthy Container` / `On Unhealthy Container`.
+ */
 internal val AqBadgePaletteDark = AqBadgeColors(
-  container = with(AqPalette) {
-    AqColors(
-      good.copy(alpha = 0.12f), moderate.copy(alpha = 0.12f), unhealthySensitive.copy(alpha = 0.12f),
-      unhealthy.copy(alpha = 0.12f), hazardous.copy(alpha = 0.12f),
-    )
-  },
-  content = AqPalette,
+  container = AqColors(
+    good = Color(0xFF005300),
+    moderate = Color(0xFF564500),
+    unhealthySensitive = Color(0xFF4A2800),
+    unhealthy = Color(0xFF93000A),
+    hazardous = Color(0xFF93000A),
+  ),
+  content = AqColors(
+    good = Color(0xFF91F97D),
+    moderate = Color(0xFFFFE07D),
+    unhealthySensitive = Color(0xFFFFC896),
+    unhealthy = Color(0xFFFFDAD6),
+    hazardous = Color(0xFFFFDAD6),
+  ),
 )
 
 val LocalAqColors = staticCompositionLocalOf { AqPalette }

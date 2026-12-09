@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /**
  * Figma stream "Tag": 28dp pill, 1dp border, brand-accent border + tint when selected.
@@ -24,7 +25,7 @@ fun StreamChip(label: String, selected: Boolean, onClick: () -> Unit) {
   Surface(
     modifier = Modifier.clip(CircleShape).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     shape = CircleShape,
-    color = if (selected) colors.primaryContainer.copy(alpha = 0.08f) else Color.Transparent,
+    color = if (selected) LocalBrandColors.current.tint.copy(alpha = 0.08f) else Color.Transparent,
     contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
     border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
   ) {

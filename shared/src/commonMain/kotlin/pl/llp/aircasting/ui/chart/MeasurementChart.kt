@@ -186,7 +186,8 @@ fun MeasurementChart(
           lineProvider = LineCartesianLayer.LineProvider.series(
             LineCartesianLayer.rememberLine(
               fill = LineCartesianLayer.LineFill.single(
-                Fill(if (threshold != null) Color.White else MaterialTheme.colorScheme.onSurface),
+                // Figma: On Primary over the AQ bands (white in light, navy in dark).
+                Fill(if (threshold != null) colors.onPrimary else colors.onSurface),
               ),
               stroke = LineCartesianLayer.LineStroke.Continuous(thickness = 4.dp),
               interpolator = LineCartesianLayer.Interpolator.Sharp,
@@ -244,7 +245,7 @@ fun MeasurementChart(
             }
           },
           indicatorSize = 12.dp,
-          guideline = rememberLineComponent(fill = Fill(Color.White), thickness = 1.dp),
+          guideline = rememberLineComponent(fill = Fill(colors.onPrimary), thickness = 1.dp),
         ),
         decorations = decorations,
         markerController = markerController,

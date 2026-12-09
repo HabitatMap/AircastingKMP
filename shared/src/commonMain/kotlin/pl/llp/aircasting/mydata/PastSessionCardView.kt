@@ -115,7 +115,7 @@ fun PastSessionCardView(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
       HorizontalDivider(color = colors.surfaceContainerHighest)
-      CardButton(strings.activeSeeDetails, onSeeDetails, colors.primary, colors.primary, Modifier.fillMaxWidth())
+      CardButton(strings.activeSeeDetails, onSeeDetails, colors.primary, colors.onPrimaryContainer, Modifier.fillMaxWidth())
     }
   }
 }

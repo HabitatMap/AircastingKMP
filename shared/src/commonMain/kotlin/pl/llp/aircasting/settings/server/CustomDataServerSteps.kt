@@ -37,6 +37,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.ui.components.LoadingSpinner
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 @Composable
 fun IntroStep() {
@@ -77,7 +78,7 @@ private fun NumberedStep(number: Int, text: String) {
     Box(
       Modifier
         .size(32.dp)
-        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f), CircleShape),
+        .background(LocalBrandColors.current.tint.copy(alpha = 0.16f), CircleShape),
       contentAlignment = Alignment.Center,
     ) {
       Text(

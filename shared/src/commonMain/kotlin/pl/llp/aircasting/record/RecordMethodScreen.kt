@@ -1,6 +1,5 @@
 package pl.llp.aircasting.record
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import pl.llp.aircasting.i18n.LocalStrings
+import pl.llp.aircasting.ui.components.TintedTag
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 
@@ -82,17 +82,7 @@ private fun MethodCard(copy: RecordingMethodCopy, selected: Boolean, onSelect: (
       horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
       Column(Modifier.weight(1f)) {
-        Text(
-          copy.tag,
-          modifier = Modifier
-            .background(
-              MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f),
-              RoundedCornerShape(8.dp),
-            )
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
+        TintedTag(copy.tag)
         Spacer(Modifier.height(8.dp))
         Text(
           copy.title,

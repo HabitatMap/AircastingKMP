@@ -32,6 +32,7 @@ import pl.llp.aircasting.explore.PlaceSuggestion
 import pl.llp.aircasting.explore.PlaceSuggestions
 import pl.llp.aircasting.explore.SearchPill
 import pl.llp.aircasting.i18n.LocalStrings
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 
@@ -89,7 +90,7 @@ fun AirBeamLocationScreen(
           contentDescription = null,
           // The glyph's tip is 2/24 above its bottom edge: lift it 20dp so the tip, not the middle, marks the spot.
           modifier = Modifier.align(Alignment.Center).offset(y = (-20).dp).size(48.dp),
-          tint = MaterialTheme.colorScheme.primaryContainer,
+          tint = LocalBrandColors.current.accent,
         )
         SmallFloatingActionButton(
           onClick = onLocateMe,

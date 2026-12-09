@@ -18,13 +18,14 @@ import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.ui.aqStatus
 import pl.llp.aircasting.ui.theme.LocalAqColors
 import pl.llp.aircasting.ui.theme.LocalAqBadgeColors
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /** Brand-tinted source tag, e.g. `GOV MONITOR`, `AIRBEAM FIXED` (Figma "Tag"). */
 @Composable
 fun TintedTag(text: String) {
   Box(
     Modifier.clip(RoundedCornerShape(8.dp))
-      .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f))
+      .background(LocalBrandColors.current.chipContainer)
       .padding(horizontal = 6.dp, vertical = 2.dp),
   ) {
     Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)

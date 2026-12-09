@@ -40,6 +40,7 @@ import pl.llp.aircasting.domain.ExploreFilters
 import pl.llp.aircasting.domain.MeasurementType
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.i18n.Strings
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 
 /**
@@ -139,7 +140,7 @@ private fun ActiveFilterChips(filters: ExploreFilters, onApplyFilters: (ExploreF
 }
 
 /**
- * 32dp-tall pill (16dp corners, primaryContainer @16%). Clickable Surface pads its layout to the
+ * 32dp-tall pill (16dp corners, brand tint @16%). Clickable Surface pads its layout to the
  * 48dp touch target, which supplies Figma's 8dp gap above and 8dp of the bottom padding.
  */
 @Composable
@@ -148,7 +149,7 @@ private fun ActiveChip(label: String, onRemove: () -> Unit) {
   Surface(
     onClick = onRemove,
     shape = RoundedCornerShape(16.dp),
-    color = colors.primaryContainer.copy(alpha = 0.16f),
+    color = LocalBrandColors.current.tint.copy(alpha = 0.16f),
     contentColor = colors.onPrimaryContainer,
   ) {
     Row(

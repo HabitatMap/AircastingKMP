@@ -463,7 +463,7 @@ private fun EmptySectionCard(title: String, body: String, action: String, onActi
       Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
       Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
     }
-    CardButton(action, onAction, colors.primary, colors.primary, Modifier.fillMaxWidth())
+    CardButton(action, onAction, colors.primary, colors.onPrimaryContainer, Modifier.fillMaxWidth())
   }
 }
 
@@ -508,7 +508,7 @@ private fun Footer(state: CardState, onFinish: () -> Unit, onSeeDetails: () -> U
           strings.activeSeeDetails,
           onClick = onSeeDetails,
           colors.primary,
-          colors.primary,
+          colors.onPrimaryContainer,
           Modifier.weight(1f)
         )
       }

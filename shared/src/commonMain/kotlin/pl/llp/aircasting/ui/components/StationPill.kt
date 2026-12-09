@@ -21,10 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /**
- * A station on a map: halo + white pill with a coloured marker and the label; blue
- * (primaryContainer) when uncoloured. The marker tells the source apart: the AirBeam glyph
+ * A station on a map: halo + pill (surfaceContainerLowest: white in light, the dark card in dark)
+ * with a coloured marker and the label; brand accent when uncoloured. The marker tells the source apart: the AirBeam glyph
  * (Figma 1138:28376) for an [airBeam] station, a dot for a government one. Explore's Android
  * markers and the details map both draw it; ExploreMap.ios.kt has a UIKit twin with the same metrics.
  *
@@ -34,14 +35,14 @@ import org.jetbrains.compose.resources.painterResource
  */
 @Composable
 fun StationPill(label: String, levelColour: Color?, airBeam: Boolean, modifier: Modifier = Modifier) {
-  val colour = levelColour ?: MaterialTheme.colorScheme.primaryContainer
+  val colour = levelColour ?: LocalBrandColors.current.accent
   val markerCentreX = PadStart + (if (airBeam) GlyphWidth else DotSize) / 2
   Layout(
     modifier = modifier,
     content = {
       Box(Modifier.size(HaloSize).background(colour.copy(alpha = 0.4f), CircleShape))
-      // Figma "Tag" (783:5110): white in both themes — it sits on the map, not on a surface.
-      Surface(shape = RoundedCornerShape(50), shadowElevation = 1.dp, color = Color.White) {
+      // Figma "Tag" (783:5110; dark 1379:19977): Surface Container Lowest, under onPrimaryContainer text.
+      Surface(shape = RoundedCornerShape(50), shadowElevation = 1.dp, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Row(
           modifier = Modifier.padding(start = PadStart, end = PadEnd, top = PadY, bottom = PadY),
           horizontalArrangement = Arrangement.spacedBy(Gap),

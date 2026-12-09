@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /**
  * Design-system option tile: 10dp corners, 1.5dp border, brand-accent tint when selected.
@@ -53,7 +54,7 @@ fun SelectableChip(
       .clip(shape)
       .selectable(selected = selected, role = role, onClick = onClick),
     shape = shape,
-    color = if (selected) colors.primaryContainer.copy(alpha = 0.08f) else colors.surfaceContainerLowest,
+    color = if (selected) LocalBrandColors.current.tint.copy(alpha = 0.08f) else colors.surfaceContainerLowest,
     contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
     border = BorderStroke(1.5.dp, if (selected) colors.primary else colors.outlineVariant),
   ) {

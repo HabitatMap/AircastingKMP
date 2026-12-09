@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import pl.llp.aircasting.bluetooth.DiscoveredAirBeam
 import pl.llp.aircasting.i18n.LocalStrings
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 import pl.llp.aircasting.ui.components.LoadingSpinner
@@ -147,7 +148,7 @@ private fun NumberedStep(number: Int, text: String) {
     Box(
       Modifier
         .size(32.dp)
-        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f), CircleShape),
+        .background(LocalBrandColors.current.tint.copy(alpha = 0.16f), CircleShape),
       contentAlignment = Alignment.Center,
     ) {
       Text(

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /** Figma "UserTag": hairline-outlined pill. */
 @Composable
@@ -44,7 +45,7 @@ fun CountBadge(count: Int) {
     Modifier.clip(CircleShape)
       .background(
         if (empty) MaterialTheme.colorScheme.surfaceContainerHigh
-        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
+        else LocalBrandColors.current.tint.copy(alpha = 0.08f),
       )
       .padding(horizontal = 8.dp, vertical = 2.dp),
     style = MaterialTheme.typography.labelLargeEmphasized,

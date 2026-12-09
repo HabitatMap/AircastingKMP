@@ -135,7 +135,7 @@ internal fun AuthHeader(
 @Composable
 private fun SubmitButton(state: AuthFormState, onClick: () -> Unit) {
   val strings = LocalStrings.current
-  // Same recipe as OutlinedActionButton: border and label in primary.
+  // Same recipe as OutlinedActionButton: primary border, label in on-primary-container.
   OutlinedButton(
     onClick = onClick,
     modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -144,7 +144,7 @@ private fun SubmitButton(state: AuthFormState, onClick: () -> Unit) {
     border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary),
     colors = ButtonDefaults.outlinedButtonColors(
       containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-      contentColor = MaterialTheme.colorScheme.primary,
+      contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ),
   ) {
     if (state.isSubmitting) {

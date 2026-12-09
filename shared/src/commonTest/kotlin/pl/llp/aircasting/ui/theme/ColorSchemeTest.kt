@@ -69,6 +69,24 @@ class ColorSchemeTest {
     }
   }
 
+  @Test
+  fun `air quality text colors are legible on the dark card`() {
+    // The dark status line letters in Figma's pale level tints; they must still read on the card.
+    MeasurementLevel.entries.forEach { level ->
+      val ratio = contrastRatio(AqTextPaletteDark.forLevel(level), DarkColors.surfaceContainerLowest)
+      assertTrue(ratio >= 3.0, "dark text $level contrast ${ratio.format()} < 3.0:1")
+    }
+  }
+
+  @Test
+  fun `dark badge labels are legible on their own container`() {
+    // Same floor as light: Figma's tightest light pair, which every dark pair clears comfortably.
+    MeasurementLevel.entries.forEach { level ->
+      val ratio = contrastRatio(AqBadgePaletteDark.content.forLevel(level), AqBadgePaletteDark.container.forLevel(level))
+      assertTrue(ratio >= 4.3, "dark badge $level contrast ${ratio.format()} < 4.3:1")
+    }
+  }
+
   private fun assertRaised(name: String, scheme: ColorScheme, minRatio: Double) = with(scheme) {
     // The card is the lightest of the three in both schemes. `surface` vs `background` is
     // deliberately *not* asserted: light's blue page tint (#F5FAFF) is lighter than the warm

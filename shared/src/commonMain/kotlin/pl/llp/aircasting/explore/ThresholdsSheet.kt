@@ -43,6 +43,7 @@ import pl.llp.aircasting.domain.invalidBounds
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.settings.SettingsSheet
 import pl.llp.aircasting.ui.theme.LocalAqColors
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 private val FieldShape = RoundedCornerShape(10.dp)
 
@@ -176,7 +177,7 @@ private fun ThresholdField(value: String, onValueChange: (String) -> Unit, label
     textStyle = MaterialTheme.typography.titleSmallEmphasized.copy(color = colors.onSurface, textAlign = TextAlign.Center),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
     singleLine = true,
-    cursorBrush = SolidColor(colors.primaryContainer),
+    cursorBrush = SolidColor(LocalBrandColors.current.accent),
     interactionSource = interaction,
     decorationBox = { inner ->
       Box(Modifier.fillMaxSize().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { inner() }

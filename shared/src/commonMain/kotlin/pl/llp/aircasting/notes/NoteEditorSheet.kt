@@ -45,6 +45,7 @@ import pl.llp.aircasting.settings.SettingsSheet
 import pl.llp.aircasting.ui.components.ConfirmDialog
 import pl.llp.aircasting.ui.components.OutlinedActionButton
 import kotlin.math.min
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /**
  * Figma "Bottom sheet - add notes" (1138:28658), "… photo added" (1140:29086) and "Edit notes"
@@ -165,7 +166,7 @@ private fun AddPhotoSlot(onClick: () -> Unit) {
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Box(
-      Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)),
+      Modifier.size(32.dp).clip(CircleShape).background(LocalBrandColors.current.tint.copy(alpha = 0.2f)),
       contentAlignment = Alignment.Center,
     ) {
       Icon(painterResource(Res.drawable.ic_add_a_photo), contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)

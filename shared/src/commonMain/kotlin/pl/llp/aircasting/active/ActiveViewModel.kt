@@ -28,6 +28,8 @@ data class ActiveUiState(
   val addingNote: String? = null,
   /** A list walk is running: the pull-to-refresh indicator. */
   val refreshing: Boolean = false,
+  /** Sections the user folded; stored, so they stay folded after a restart. */
+  val collapsed: Set<ActiveSection> = emptySet(),
 )
 
 /** The overlays and the indicator, as one combine source: combine's typed overloads stop at five flows. */
@@ -37,6 +39,7 @@ class ActiveViewModel(
   sessions: ActiveSessionsRepository,
   private val fixedSessions: ActiveFixedSessionsRepository,
   thresholds: ThresholdsRepository,
+  private val sections: StoredActiveSections,
   /** Judges "Offline" on each emission; the fixed list re-emits every poll, so it stays current. */
   private val clock: Clock,
   private val refresher: SessionsRefresh,
@@ -76,10 +79,13 @@ class ActiveViewModel(
       addingNote = (mobile + microphone).firstOrNull { it.uuid == noteUuid }?.uuid,
       refreshing = refreshing,
     )
-  }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActiveUiState())
+  }.combine(sections.collapsed) { state, collapsed -> state.copy(collapsed = collapsed) }
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActiveUiState())
 
 
   fun selectStream(uuid: String, sensorName: String) = selectedSensors.update { it + (uuid to sensorName) }
+
+  fun toggleSection(section: ActiveSection) = sections.toggle(section)
 
   /** Pull-to-refresh: the active fixed sessions now, and the whole session lists (docs/SYNC.md §3). */
   fun refresh() {

@@ -40,11 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +74,7 @@ import pl.llp.aircasting.ui.components.LoadingSpinner
 fun ActiveScreen(
   state: ActiveUiState,
   onSelectStream: (uuid: String, sensorName: String) -> Unit,
+  onToggleSection: (ActiveSection) -> Unit,
   onFinish: (uuid: String) -> Unit,
   onConfirmFinish: () -> Unit,
   onDismissFinish: () -> Unit,
@@ -101,9 +98,6 @@ fun ActiveScreen(
   val clock = koinInject<Clock>()
   // Re-read on every state: a recording session re-emits each second, so "x min ago" stays fresh.
   val now = remember(state) { clock.now() }
-  var mobileExpanded by rememberSaveable { mutableStateOf(true) }
-  var fixedExpanded by rememberSaveable { mutableStateOf(true) }
-  var micExpanded by rememberSaveable { mutableStateOf(true) }
   PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
   LazyColumn(
     Modifier.fillMaxSize(),
@@ -114,8 +108,8 @@ fun ActiveScreen(
       key = "mobile",
       title = strings.activeMobileSessions,
       cards = state.mobile,
-      expanded = mobileExpanded,
-      onToggle = { mobileExpanded = !mobileExpanded },
+      expanded = ActiveSection.Mobile !in state.collapsed,
+      onToggle = { onToggleSection(ActiveSection.Mobile) },
       empty = {
         EmptySectionCard(
           strings.activeNoMobileTitle,
@@ -137,8 +131,8 @@ fun ActiveScreen(
       key = "fixed",
       title = strings.activeFixedSessions,
       cards = state.fixed,
-      expanded = fixedExpanded,
-      onToggle = { fixedExpanded = !fixedExpanded },
+      expanded = ActiveSection.Fixed !in state.collapsed,
+      onToggle = { onToggleSection(ActiveSection.Fixed) },
       empty = {
         EmptySectionCard(
           strings.activeNoFixedTitle,
@@ -160,8 +154,8 @@ fun ActiveScreen(
       key = "mic",
       title = strings.activePhoneMicrophone,
       cards = state.microphone,
-      expanded = micExpanded,
-      onToggle = { micExpanded = !micExpanded },
+      expanded = ActiveSection.Microphone !in state.collapsed,
+      onToggle = { onToggleSection(ActiveSection.Microphone) },
       empty = {
         EmptySectionCard(
           strings.activeNoMicTitle,

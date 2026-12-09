@@ -383,6 +383,14 @@ On iOS the cover sits above `TabView`, which is what hides the tab bar — note 
 `NavigationStack` push would *not* have hidden it either without
 `.toolbar(.hidden, for: .tabBar)`.
 
+**Tab state.** The shell shows one tab at a time (`TabContent`'s `when`), so a tab left behind
+leaves composition and loses its `rememberSaveable` state. Tab ViewModels survive (they are
+scoped to the shell's back-stack entry); UI-only state — list scroll, Explore's search text —
+would not — so `TabContent` wraps every tab in a `SaveableStateHolder`
+(`saveableState.SaveableStateProvider(tab.name)`, 2026-12-08), which keeps each tab's
+`rememberSaveable` state while it is away. State that must outlive the app process goes into
+`Settings` instead (e.g. Active's section toggles).
+
 Swift learns exactly two things: "open settings" and "settings dismissed". No per-route
 bridging, so `SettingsRoute` never has to be `Hashable` in Swift.
 

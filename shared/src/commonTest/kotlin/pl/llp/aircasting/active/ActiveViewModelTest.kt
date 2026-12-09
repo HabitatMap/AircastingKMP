@@ -1,5 +1,6 @@
 package pl.llp.aircasting.active
 
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -45,9 +46,10 @@ class ActiveViewModelTest {
   )
   private val finished = mutableListOf<String>()
   private val refresh = FakeSessionsRefresh()
+  private val storage = MapSettings()
 
   private fun TestScope.subscribedViewModel(): ActiveViewModel {
-    val vm = ActiveViewModel(repo, fixedRepo, thresholds, FixedClock(T0), refresh, finish = { finished += it })
+    val vm = ActiveViewModel(repo, fixedRepo, thresholds, StoredActiveSections(storage), FixedClock(T0), refresh, finish = { finished += it })
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
     return vm
   }
@@ -77,6 +79,29 @@ class ActiveViewModelTest {
       listOf("AirBeamMini-PM1", "AirBeamMini-PM2.5"),
       vm.state.value.mobile.map { it.selected?.sensorName },
     )
+  }
+
+  @Test
+  fun toggling_a_section_folds_it_and_toggling_again_unfolds_it() = runTest {
+    val vm = subscribedViewModel()
+
+    vm.toggleSection(ActiveSection.Fixed)
+    advanceUntilIdle()
+    assertEquals(setOf(ActiveSection.Fixed), vm.state.value.collapsed)
+
+    vm.toggleSection(ActiveSection.Fixed)
+    advanceUntilIdle()
+    assertEquals(emptySet(), vm.state.value.collapsed)
+  }
+
+  @Test
+  fun a_section_folded_before_a_restart_starts_folded() = runTest {
+    StoredActiveSections(storage).toggle(ActiveSection.Microphone)
+
+    val vm = subscribedViewModel()
+    advanceUntilIdle()
+
+    assertEquals(setOf(ActiveSection.Microphone), vm.state.value.collapsed)
   }
 
   @Test

@@ -17,6 +17,7 @@ import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
 import pl.llp.aircasting.active.ActiveFixedSessionsRepository
 import pl.llp.aircasting.active.ActiveViewModel
+import pl.llp.aircasting.active.StoredActiveSections
 import pl.llp.aircasting.mydata.PastSessionsViewModel
 import pl.llp.aircasting.mydata.SessionEdits
 import pl.llp.aircasting.data.network.RemoteSessionEdits
@@ -137,7 +138,7 @@ val recordModule = module {
   viewModel {
     val mic = get<MicrophoneRecorder>()
     val engine = get<RecordingEngine>()
-    ActiveViewModel(get(), get(), get(), get(), get(), finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) })
+    ActiveViewModel(get(), get(), get(), get(), get(), get(), finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) })
   }
   viewModel(SessionDetailsQualifier) { (uuid: String, sensorName: String?) ->
     val details = MobileSessionDetailsRepository(get<SessionDetailsRepository>(), get())
@@ -176,6 +177,7 @@ val recordModule = module {
 
 val onboardingModule = module {
   single<OnboardingRepository> { StoredOnboardingRepository(get()) }
+  single { StoredActiveSections(get()) }
 }
 
 val bleModule = module {

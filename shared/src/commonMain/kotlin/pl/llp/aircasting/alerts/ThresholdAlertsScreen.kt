@@ -56,6 +56,7 @@ import pl.llp.aircasting.ui.deviceDisplayName
 import pl.llp.aircasting.ui.format.LocalDateFormatter
 import pl.llp.aircasting.ui.format.forDates
 import pl.llp.aircasting.ui.theme.LocalAqBadgeColors
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /**
  * Figma "Alert threshold" (2218:2643: 771:6877 all off, 795:6543 one on). Per stream: a switch, and when on
@@ -264,7 +265,7 @@ private fun ValueField(value: String, onValueChange: (String) -> Unit, label: St
     textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurfaceVariant, textAlign = TextAlign.Center),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
     singleLine = true,
-    cursorBrush = SolidColor(colors.primaryContainer),
+    cursorBrush = SolidColor(LocalBrandColors.current.accent),
     decorationBox = { inner ->
       Box(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { inner() }
     },
@@ -280,7 +281,7 @@ private fun FrequencyChip(text: String, selected: Boolean, enabled: Boolean, onC
     modifier
       .height(44.dp)
       .clip(shape)
-      .background(if (selected) colors.primaryContainer.copy(alpha = 0.08f) else colors.surfaceContainerLowest)
+      .background(if (selected) LocalBrandColors.current.tint.copy(alpha = 0.08f) else colors.surfaceContainerLowest)
       .border(BorderStroke(1.5.dp, if (selected) colors.primary else colors.outlineVariant), shape)
       .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),

@@ -164,7 +164,7 @@ private fun OnboardingActions(onNext: () -> Unit, onSkip: () -> Unit) {
       border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary),
       colors = ButtonDefaults.outlinedButtonColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        contentColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
       ),
     ) {
       Text(strings.onboardingNext, style = MaterialTheme.typography.titleMedium)

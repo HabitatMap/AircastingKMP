@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import pl.llp.aircasting.i18n.LocalStrings
 import kotlin.time.Duration.Companion.seconds
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 private val SplashDuration = 1.seconds
 
@@ -55,7 +56,7 @@ fun SplashGate(content: @Composable () -> Unit) {
 @Composable
 private fun SplashScreen() {
   Box(
-    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer),
+    Modifier.fillMaxSize().background(LocalBrandColors.current.splashBackground),
     contentAlignment = Alignment.Center,
   ) {
     Icon(

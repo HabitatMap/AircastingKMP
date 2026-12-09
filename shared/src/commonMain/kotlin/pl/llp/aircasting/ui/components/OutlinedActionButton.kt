@@ -15,13 +15,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import pl.llp.aircasting.ui.theme.AircastingTheme
 
-/** Figma "Button - outline": white fill, 1.2dp border and label in primary, 16dp corners. */
+/** Figma "Button - outline": white fill, 1.2dp primary border, label in on-primary-container, 16dp corners. */
 @Composable
 fun OutlinedActionButton(
   label: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  contentColor: Color = MaterialTheme.colorScheme.primary,
+  contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
   borderColor: Color = MaterialTheme.colorScheme.primary,
   enabled: Boolean = true,
 ) {

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import pl.llp.aircasting.i18n.LocalStrings
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 @Composable
 fun AircastingNavBar(selected: AppTab, onSelect: (AppTab) -> Unit, modifier: Modifier = Modifier) {
@@ -42,10 +43,9 @@ fun AircastingNavBar(selected: AppTab, onSelect: (AppTab) -> Unit, modifier: Mod
         },
         label = { Text(strings.label(tab), style = MaterialTheme.typography.labelMedium) },
         colors = NavigationBarItemDefaults.colors(
-          selectedIconColor = MaterialTheme.colorScheme.primaryContainer,
+          selectedIconColor = LocalBrandColors.current.accent,
           selectedTextColor = MaterialTheme.colorScheme.onSurface,
-          // Figma "tinted chip container" #EBF8FE = primaryContainer at 8 percent over white.
-          indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
+          indicatorColor = LocalBrandColors.current.chipContainer,
           unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
           unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),

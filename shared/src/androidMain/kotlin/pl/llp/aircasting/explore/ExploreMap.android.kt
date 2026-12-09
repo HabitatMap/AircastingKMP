@@ -41,6 +41,7 @@ import com.google.maps.android.compose.MapType
 import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.rememberComposeBitmapDescriptor
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 @OptIn(MapsComposeExperimentalApi::class)
 @Composable
@@ -106,7 +107,7 @@ actual fun ExploreMap(
   val properties = remember(style, satellite) {
     if (satellite) MapProperties(mapType = MapType.HYBRID) else MapProperties(mapStyleOptions = MapStyleOptions(style))
   }
-  val uncoloured = MaterialTheme.colorScheme.primaryContainer
+  val uncoloured = LocalBrandColors.current.accent
   val aqColors = LocalAqColors.current
 
   Box(modifier) {

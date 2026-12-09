@@ -44,6 +44,7 @@ import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.ui.chart.WindowStats
 import pl.llp.aircasting.ui.components.StationPill
 import pl.llp.aircasting.ui.theme.LocalAqColors
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 
 /**
@@ -79,7 +80,7 @@ fun TrackMap(
     val levelColours = remember(aq) { MeasurementLevel.entries.map(aq::forLevel) }
     val uncoloured = MaterialTheme.colorScheme.primary
     // Half-transparent so the map's streets show through the path (2026-11-24).
-    val line = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+    val line = LocalBrandColors.current.tint.copy(alpha = 0.5f)
     var selected by remember { mutableStateOf<Int?>(null) }
     val reportStats by rememberUpdatedState(onVisibleStats)
     val widthDp = maxWidth.value

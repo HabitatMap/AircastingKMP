@@ -26,6 +26,7 @@ import pl.llp.aircasting.domain.MapViewport
 import pl.llp.aircasting.domain.MeasurementType
 import pl.llp.aircasting.map.MapCamera
 import pl.llp.aircasting.ui.theme.LocalAqColors
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
@@ -95,14 +96,16 @@ actual fun ExploreMap(
   val satellite = satelliteMap()
   // Colours resolve here, in Compose, then cross into UIKit as plain values.
   val aqColors = LocalAqColors.current
-  val uncoloured = MaterialTheme.colorScheme.primaryContainer
+  val uncoloured = LocalBrandColors.current.accent
+  val pill = PillColours(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.colorScheme.onPrimaryContainer)
   val styled = markers.map { marker ->
     when (marker) {
-      is ExploreMarker.Dot -> StyledMarker(marker, label = null, colour = marker.level?.let(aqColors::forLevel) ?: uncoloured)
+      is ExploreMarker.Dot -> StyledMarker(marker, label = null, colour = marker.level?.let(aqColors::forLevel) ?: uncoloured, pill)
       is ExploreMarker.Station -> StyledMarker(
         marker,
         label = marker.label(colourType),
         colour = marker.level?.let(aqColors::forLevel) ?: uncoloured,
+        pill,
       )
     }
   }
@@ -142,8 +145,11 @@ internal val apiKeyProvided: Boolean by lazy {
   GMSServices.provideAPIKey(NSBundle.mainBundle.objectForInfoDictionaryKey("GMSApiKey") as? String ?: "")
 }
 
-/** A marker with its look resolved in Compose — UIKit only sees text and a colour. */
-private data class StyledMarker(val marker: ExploreMarker, val label: String?, val colour: Color)
+/** A marker with its look resolved in Compose — UIKit only sees text and colours. */
+private data class StyledMarker(val marker: ExploreMarker, val label: String?, val colour: Color, val pill: PillColours)
+
+/** StationPill's theme colours: the pill's fill and its label. */
+private data class PillColours(val background: Color, val label: Color)
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private class ExploreMapDelegate(
@@ -240,7 +246,7 @@ private fun StyledMarker.location() = when (val m = marker) {
 }.let { CLLocationCoordinate2DMake(it.latitude, it.longitude) }
 
 /**
- * UIKit twin of StationPill (ui/components) / ClusterDot: a translucent halo with a white pill
+ * UIKit twin of StationPill (ui/components) / ClusterDot: a translucent halo with a pill
  * (dot or AirBeam glyph + label) for a station or a solid dot for a cluster. The halo is centred on
  * the pill's marker, and the view is padded symmetric around it so groundAnchor 0.5/0.5 lands the
  * marker on the station — same layout as StationPill.
@@ -251,7 +257,7 @@ private fun markerView(styled: StyledMarker): UIView {
   val label = styled.label
   val haloSize = if (label == null) 48.0 else 56.0 * SCALE // same as ClusterDot / StationPill
   val airBeam = (styled.marker as? ExploreMarker.Station)?.station?.source == ExploreSource.AirBeam
-  val content = if (label == null) dot(24.0, colour) else pill(label, colour, airBeam)
+  val content = if (label == null) dot(24.0, colour) else pill(label, colour, airBeam, styled.pill)
   val (contentWidth, contentHeight) = content.frame.useContents { size.width to size.height }
   val markerX = if (label == null) contentWidth / 2 else PAD_START + (if (airBeam) GLYPH_W else DOT) / 2
   val half = maxOf(haloSize / 2, markerX, contentWidth - markerX)
@@ -263,15 +269,15 @@ private fun markerView(styled: StyledMarker): UIView {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun pill(text: String, colour: UIColor, airBeam: Boolean): UIView {
-  // Label Small (11 pt medium, +0.5 tracking) scaled by SCALE, in on-primary-container (#004059 in both schemes).
+private fun pill(text: String, colour: UIColor, airBeam: Boolean, colours: PillColours): UIView {
+  // Label Small (11 pt medium, +0.5 tracking) scaled by SCALE, in on-primary-container.
   val label = UILabel().apply {
     attributedText = NSAttributedString.create(
       string = text,
       attributes = mapOf<Any?, Any?>(
         NSFontAttributeName to UIFont.systemFontOfSize(11.0 * SCALE, UIFontWeightMedium),
         NSKernAttributeName to 0.5 * SCALE,
-        NSForegroundColorAttributeName to LABEL_COLOUR,
+        NSForegroundColorAttributeName to colours.label.toUIColor(),
       ),
     )
     sizeToFit()
@@ -288,7 +294,7 @@ private fun pill(text: String, colour: UIColor, airBeam: Boolean): UIView {
   val width = PAD_START + markerWidth + GAP + textWidth + PAD_END
   val height = PAD_Y + LINE + PAD_Y
   return UIView(CGRectMake(0.0, 0.0, width, height)).apply {
-    backgroundColor = UIColor.whiteColor
+    backgroundColor = colours.background.toUIColor()
     layer.cornerRadius = height / 2
     layer.shadowColor = UIColor.blackColor.CGColor
     layer.shadowOpacity = 0.3f
@@ -315,9 +321,6 @@ private const val GAP = 4.0 * SCALE
 private const val GLYPH_W = 14.0 * SCALE // ic_airbeam_marker
 private const val GLYPH_H = 16.0 * SCALE
 private const val LINE = 16.0 * SCALE // labelSmall line height
-
-@OptIn(ExperimentalForeignApi::class)
-private val LABEL_COLOUR = UIColor(red = 0x00 / 255.0, green = 0x40 / 255.0, blue = 0x59 / 255.0, alpha = 1.0)
 
 // Same camera numbers as ExploreMap.android.kt — both platforms now speak Google zoom levels.
 private val START = GeoLocation(39.8, -98.6) // contiguous US

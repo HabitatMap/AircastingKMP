@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import pl.llp.aircasting.i18n.LocalStrings
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 
@@ -137,10 +138,10 @@ private fun SummaryTag(tag: String) {
     tag,
     modifier = Modifier
       .background(
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.08f),
+        LocalBrandColors.current.chipContainer,
         RoundedCornerShape(percent = 50),
       )
-      .border(1.2.dp, MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(percent = 50))
+      .border(1.2.dp, LocalBrandColors.current.accent, RoundedCornerShape(percent = 50))
       .padding(horizontal = 12.dp, vertical = 8.dp),
     style = MaterialTheme.typography.labelSmall,
     color = MaterialTheme.colorScheme.onPrimaryContainer,

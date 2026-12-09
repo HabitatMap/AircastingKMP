@@ -29,6 +29,7 @@ import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.navigation.SettingsRoute
 import pl.llp.aircasting.navigation.subtitle
 import pl.llp.aircasting.navigation.title
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 @Composable
 fun SettingsRootScreen(onBack: () -> Unit, onSection: (SettingsRoute) -> Unit) {
@@ -57,7 +58,7 @@ private fun SectionIcon(icon: DrawableResource) {
   Box(
     modifier = Modifier
       .size(36.dp)
-      .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.1f), CircleShape),
+      .background(LocalBrandColors.current.tint.copy(alpha = 0.1f), CircleShape),
     contentAlignment = Alignment.Center,
   ) {
     Icon(

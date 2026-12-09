@@ -31,7 +31,7 @@ fun OutlinedIconActionButton(
   res: DrawableResource,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  contentColor: Color = MaterialTheme.colorScheme.primary,
+  contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
   borderColor: Color = MaterialTheme.colorScheme.primary,
   enabled: Boolean = true,
 ) {

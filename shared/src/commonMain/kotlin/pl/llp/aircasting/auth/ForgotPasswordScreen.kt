@@ -60,7 +60,7 @@ fun ForgotPasswordScreen(
         border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary),
         colors = ButtonDefaults.outlinedButtonColors(
           containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-          contentColor = MaterialTheme.colorScheme.primary,
+          contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
       ) {
         if (state.status == ForgotPasswordState.Status.Sending) {

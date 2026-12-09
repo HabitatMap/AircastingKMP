@@ -56,7 +56,9 @@ fun WizardScaffold(
         progress = { progress },
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.primary,
-        trackColor = MaterialTheme.colorScheme.surfaceTint,
+        // Figma: Primary Container track in both themes (Record page; dark 1379:24742). surfaceTint
+        // equals primary in dark, which hid the track.
+        trackColor = MaterialTheme.colorScheme.primaryContainer,
       )
       Row(
         Modifier.fillMaxWidth(),
@@ -107,6 +109,9 @@ fun WizardButton(
     border = androidx.compose.foundation.BorderStroke(
       1.2.dp,
       MaterialTheme.colorScheme.primary
+    ),
+    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+      contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ),
     contentPadding = androidx.compose.foundation.layout.PaddingValues(
       horizontal = 24.dp,

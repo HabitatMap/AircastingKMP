@@ -36,6 +36,7 @@ import pl.llp.aircasting.navigation.SettingsRoute
 import pl.llp.aircasting.navigation.title
 import pl.llp.aircasting.settings.SettingsScaffold
 import pl.llp.aircasting.ui.components.OutlinedActionButton
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 @Composable
 fun SettingsAccountScreen(
@@ -130,7 +131,7 @@ private fun ProfileCard(profile: AccountProfile) {
     Box(
       modifier = Modifier
         .size(36.dp)
-        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.1f), CircleShape),
+        .background(LocalBrandColors.current.tint.copy(alpha = 0.1f), CircleShape),
       contentAlignment = Alignment.Center,
     ) {
       Icon(

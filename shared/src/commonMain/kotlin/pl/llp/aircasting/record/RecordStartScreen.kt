@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import pl.llp.aircasting.i18n.LocalStrings
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 @Composable
 fun RecordStartScreen(onStartNewSession: () -> Unit, onRecoverData: () -> Unit) {
@@ -111,14 +112,14 @@ private fun RecordActionCard(
       Box(
         Modifier
           .size(54.dp)
-          .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f), CircleShape),
+          .background(LocalBrandColors.current.tint.copy(alpha = 0.25f), CircleShape),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
           painterResource(icon),
           contentDescription = null,
           modifier = Modifier.size(width = 23.dp, height = 27.dp),
-          tint = MaterialTheme.colorScheme.primaryContainer,
+          tint = LocalBrandColors.current.accent,
         )
       }
       Column(Modifier.weight(1f)) {

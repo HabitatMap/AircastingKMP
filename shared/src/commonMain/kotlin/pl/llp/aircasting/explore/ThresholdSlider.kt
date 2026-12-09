@@ -48,6 +48,7 @@ import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.ui.chart.ElevationLight1
 import pl.llp.aircasting.ui.theme.LocalAqColors
 import kotlin.math.roundToInt
+import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 private val ThumbSize = 24.dp
 private val TrackHeight = 10.dp
@@ -141,7 +142,7 @@ fun ThresholdSlider(
             .size(ThumbSize)
             .dropShadow(CircleShape, ElevationLight1[0])
             .dropShadow(CircleShape, ElevationLight1[1])
-            .background(Color.White, CircleShape),
+            .background(LocalBrandColors.current.sliderHandle, CircleShape),
         )
         Text("$value", Modifier.padding(top = LabelTop).centredOn { xOf(value) }, style = labelStyle, color = labelColor)
       }

@@ -21,13 +21,6 @@ data class StoredRecord(
   val readings: List<SensorReading>,
 )
 
-sealed interface StorageEvent {
-  data class StepStarted(val step: StorageStep, val reportedCount: Int) : StorageEvent
-  data class Record(val step: StorageStep, val record: StoredRecord) : StorageEvent
-  data class Corrupt(val step: StorageStep, val line: String) : StorageEvent
-  data object Finished : StorageEvent
-}
-
 /**
  * Reads the V1 SD-card download (AirBeam3 and Mini V1): step headers and the end marker on the
  * config characteristic ([onMetadata]), CSV text on the sync characteristic ([onData]).

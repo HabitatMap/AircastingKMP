@@ -8,10 +8,13 @@ import com.juul.kable.State
 import com.juul.kable.WriteType
 import com.juul.kable.characteristicOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -20,13 +23,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.job
@@ -48,6 +51,9 @@ import pl.llp.aircasting.bluetooth.Transport
 import pl.llp.aircasting.bluetooth.detection.airBeamFrom
 import pl.llp.aircasting.bluetooth.protocol.AirBeamProtocol
 import pl.llp.aircasting.bluetooth.protocol.AirBeamProtocol.MiniV2.CommandResponse
+import pl.llp.aircasting.bluetooth.storage.StorageEvent
+import pl.llp.aircasting.bluetooth.storage.StoragePacket
+import pl.llp.aircasting.bluetooth.storage.toStorageEvents
 import pl.llp.aircasting.bluetooth.transport.accumulateDistinct
 import pl.llp.aircasting.bluetooth.v2_firmware_specific.DeviceReportedState
 import pl.llp.aircasting.bluetooth.v2_firmware_specific.awaitFixedStart
@@ -59,6 +65,9 @@ import kotlin.uuid.Uuid
 private val SCAN_TIMEOUT_DURATION = 10.seconds
 private val CONNECT_TIMEOUT_DURATION = 30.seconds
 private val STATUS_SETTLE_TIMEOUT = 5.seconds
+private val DOWNLOAD_IDLE_TIMEOUT = 30.seconds
+/** How long a phase-closing message is held back. Legacy `V2BleSyncOrchestrator.POST_READY_DRAIN_MS`. */
+private val MARKER_LAG = 250.milliseconds
 
 /** Legacy `SyncableAirBeamConfigurator.MAX_MTU`: one ASCII measurement line per notification. */
 private const val V1_MTU = 517
@@ -110,10 +119,13 @@ class BleAirBeamConnector() : AirBeamConnector {
     }
 
     return try {
-      val readings = peripheral.readings(target.device, linkScope)
-      val deviceState = if (target.device is AirBeamDevice.Mini.V2) settleV2(peripheral, linkScope) else null
+      val mtu = peripheral.maximumWriteValueLengthForType(WriteType.WithoutResponse) + 3
+      Logger.withTag("BleConnection").i { "${target.device} MTU $mtu" }
+      val downloading = MutableStateFlow(false)
+      val readings = peripheral.readings(target.device, linkScope, downloading)
       val battery = peripheral.batteryLevels(target.device)
-      ConnectResult.Connected(BleConnection(peripheral, target.device, readings, battery, deviceState))
+      val deviceState = if (target.device is AirBeamDevice.Mini.V2) settleV2(peripheral, linkScope) else null
+      ConnectResult.Connected(BleConnection(peripheral, target.device, readings, battery, deviceState, downloading))
     } catch (cancel: CancellationException) {
       peripheral.release()
       throw cancel
@@ -139,7 +151,7 @@ class BleAirBeamConnector() : AirBeamConnector {
  * Subscribes every measurement characteristic of [device] and buffers what arrives until the
  * reader collects it. Closes when the link ends.
  */
-private fun Peripheral.readings(device: AirBeamDevice, linkScope: CoroutineScope): Flow<SensorReading> {
+private fun Peripheral.readings(device: AirBeamDevice, linkScope: CoroutineScope, downloading: StateFlow<Boolean>): Flow<SensorReading> {
   val received = Channel<SensorReading>(Channel.UNLIMITED)
   val log = Logger.withTag("BleConnection")
   linkScope.coroutineContext.job.invokeOnCompletion { received.close() }
@@ -147,6 +159,7 @@ private fun Peripheral.readings(device: AirBeamDevice, linkScope: CoroutineScope
     observe(characteristic)
       .onEach { bytes ->
         // V2 frames are binary; AB3 / Mini V1 send ASCII measurement lines.
+        if (characteristic === AirBeamGatt.MiniV2.sync && downloading.value) return@onEach
         log.v { if (device is AirBeamDevice.Mini.V2) bytes.toHexString() else bytes.decodeToString().trimEnd() }
         parse(bytes).forEach { received.trySend(it) }
       }
@@ -198,6 +211,7 @@ private class BleConnection(
   override val readings: Flow<SensorReading>,
   override val battery: Flow<Int>,
   override val deviceState: StateFlow<DeviceReportedState>?,
+  private val downloading: MutableStateFlow<Boolean>,
 ) : AirBeamConnection {
   private val _status = MutableStateFlow(ConnectionStatus.Ready)
   override val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
@@ -234,7 +248,7 @@ private class BleConnection(
       AirBeamDevice.Mini.V2 -> {
         sendV2Command(AirBeamProtocol.MiniV2.timeSyncCommand())
         when (deviceState?.value) {
-          DeviceReportedState.HasSavedSession ->
+          is DeviceReportedState.HasSavedSession ->
             sendV2AndAwait(AirBeamProtocol.MiniV2.continueSessionCommand(), 10.seconds)
           // Running: sync + live data already flow. Idle / unknown: legacy logs and carries on.
           else -> ConfigResult.Success
@@ -254,6 +268,78 @@ private class BleConnection(
       sendV2Command(AirBeamProtocol.MiniV2.discardSessionCommand())
       ConfigResult.Success
     }
+  }
+
+  override fun downloadStorage(): Flow<StorageEvent> = when (device) {
+    AirBeamDevice.AirBeam3, AirBeamDevice.Mini.V1 -> v1StoragePackets()
+    AirBeamDevice.Mini.V2 -> v2StoragePackets()
+    AirBeamDevice.AirBeam2 -> return super.downloadStorage()
+  }.toStorageEvents(device, DOWNLOAD_IDLE_TIMEOUT)
+
+  override suspend fun clearStorage(): Boolean = when (device) {
+    AirBeamDevice.AirBeam3, AirBeamDevice.Mini.V1 -> guarded {
+      sendCommand(AirBeamProtocol.Standard.clearMemoryCommand())
+      ConfigResult.Success
+    } == ConfigResult.Success
+    // Mini V2 wipes its storage itself when it sends Ready.
+    AirBeamDevice.Mini.V2 -> true
+    AirBeamDevice.AirBeam2 -> false
+  }
+
+  /**
+   * Headers and the end marker come on `ffde`, lines on `ffdf`. Two observations can deliver out
+   * of order, so each `ffde` message waits [MARKER_LAG]: lines sent before it get in first, and a
+   * header still leads its own lines, which the firmware sends ~1 s later.
+   */
+  private fun v1StoragePackets() = storagePackets(
+    sources = listOf(
+      { onSubscribed ->
+        peripheral.observe(AirBeamGatt.Standard.config, onSubscribed)
+          .map { delay(MARKER_LAG); StoragePacket.V1Metadata(it.decodeToString()) }
+      },
+      { onSubscribed ->
+        peripheral.observe(AirBeamGatt.Standard.sdSync, onSubscribed).map { StoragePacket.V1Lines(it.decodeToString()) }
+      },
+    ),
+    trigger = { sendCommand(AirBeamProtocol.Standard.startSyncCommand()) },
+  )
+
+  /** `Ready` waits [MARKER_LAG] too, so the last Sync chunks land before it (legacy does the same). */
+  private fun v2StoragePackets() = storagePackets(
+    sources = listOf(
+      { onSubscribed ->
+        peripheral.observe(AirBeamGatt.MiniV2.status, onSubscribed).mapNotNull {
+          (AirBeamProtocol.MiniV2.StatusNotification.parse(it) as? AirBeamProtocol.MiniV2.StatusNotification.ReadyToSync)?.let { ready -> StoragePacket.V2Size(ready.fileSize) }
+        }
+      },
+      { onSubscribed ->
+        peripheral.observe(AirBeamGatt.MiniV2.response, onSubscribed)
+          .mapNotNull { CommandResponse.parse(it) }
+          .onEach { if (it == CommandResponse.Ready) delay(MARKER_LAG) }
+          .map { StoragePacket.V2Response(it) }
+      },
+      { onSubscribed -> peripheral.observe(AirBeamGatt.MiniV2.sync, onSubscribed).map { StoragePacket.V2Chunk(it) } },
+    ),
+    trigger = { sendV2Command(AirBeamProtocol.MiniV2.startBleSyncCommand()) },
+  )
+    .onStart { downloading.value = true }
+    .onCompletion { downloading.value = false }
+
+  /**
+   * Relays [sources] into one stream. [trigger] goes out once every source is subscribed, so the
+   * first reply can't slip past; the stream ends with the link.
+   */
+  private fun storagePackets(
+    sources: List<(onSubscribed: suspend () -> Unit) -> Flow<StoragePacket>>,
+    trigger: suspend () -> Unit,
+  ): Flow<StoragePacket> = channelFlow {
+    val subscribed = sources.map { source ->
+      CompletableDeferred<Unit>().also { live -> launch { source { live.complete(Unit) }.collect { send(it) } } }
+    }
+    subscribed.awaitAll()
+    trigger()
+    status.first { it != ConnectionStatus.Ready }
+    coroutineContext.cancelChildren()
   }
 
   override suspend fun disconnect() {

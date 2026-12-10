@@ -310,6 +310,11 @@ sealed class AirBeamProtocol {
       return buffer
     }
 
+    fun uuidFromLittleEndian(bytes: ByteArray): Uuid = Uuid.fromByteArray(
+      byteArrayOf(bytes[3], bytes[2], bytes[1], bytes[0], bytes[5], bytes[4], bytes[7], bytes[6]) +
+        bytes.copyOfRange(8, 16),
+    )
+
     /** 0x10: ContinueSession */
     fun continueSessionCommand(): ByteArray = byteArrayOf(CMD_CONTINUE_SESSION)
 

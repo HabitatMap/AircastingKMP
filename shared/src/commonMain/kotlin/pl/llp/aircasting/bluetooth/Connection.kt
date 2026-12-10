@@ -3,6 +3,9 @@ package pl.llp.aircasting.bluetooth
 import pl.llp.aircasting.bluetooth.v2_firmware_specific.DeviceReportedState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
+import pl.llp.aircasting.bluetooth.storage.DownloadFailure
+import pl.llp.aircasting.bluetooth.storage.StorageEvent
 import pl.llp.aircasting.domain.GeoLocation
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -46,6 +49,19 @@ interface AirBeamConnection {
    * again: Mini V2 still runs its session and would reject a new config.
    */
   suspend fun resumeMobileSession(config: SessionConfig.Mobile): ConfigResult
+
+  /**
+   * Downloads what the device stored while no phone was connected. Cold: each collection is a new
+   * download. Ends with one [StorageEvent.Finished] or [StorageEvent.Failed]. Not while a session
+   * records over this link.
+   */
+  fun downloadStorage(): Flow<StorageEvent> = flowOf(StorageEvent.Failed(DownloadFailure.Unsupported))
+
+  /**
+   * Wipes the device's storage — only once the download passed the corruption gate and every
+   * upload succeeded. False when the command couldn't be sent.
+   */
+  suspend fun clearStorage(): Boolean = false
 
   /** Stops the device's own session before a [disconnect] that finishes it (legacy `discardSession()`). */
   suspend fun endSession()

@@ -403,7 +403,7 @@ device time or none). Sensor name + unit are the stream identity the v3 create c
 | Device | Source | Format | Time |
 |--------|--------|--------|------|
 | AB3 | notify `ffe1` temp F, `ffe3` humidity, `ffe4` PM1, `ffe5` PM2.5, `ffe6` PM10 (`AirBeam3Configurator`) | ASCII line, below | none — stamp on receipt |
-| Mini V1 | notify `ffe4`, `ffe5` (`AirBeamMiniConfigurator`; its `ffe7` sends only battery `"85%"`) | ASCII line | none |
+| Mini V1 | notify `ffe4`, `ffe5` (`AirBeamMiniConfigurator`; its `ffe7` sends only battery `"85%"` — `AirBeamConnection.battery`, see below) | ASCII line | none |
 | AB2 | RFCOMM socket, one line per reading (`AirBeam2Reader`) | ASCII line | none |
 | Mini V2 | indicate `…0005` live, `…0006` sync backlog | binary LE (`ble_mobile_app_guide.md` §6) | device epoch seconds |
 
@@ -459,6 +459,49 @@ truth for these devices; where the rewrite's own protocol code disagreed with it
     (`deviceName = "AirBeamMini"`, `sensorName = "$deviceName-$sensor"`); config is the shared
     AB3 path (`SyncableAirBeamConfigurator`). Not yet confirmed on hardware — check the raw-line
     log on the first run.
+
+### AirBeam Mini battery notification — **KEEP** (legacy researched 2026-12-09)
+
+Legacy `BatteryLevelService` + `NewSessionController`; rewrite `battery/` package.
+
+- **Which sessions:** only a **mobile** session on an **AirBeam Mini** (V1 or V2). Legacy gates
+  on `DeviceItem.Type.isBatteryLevelAvailable` = `AIRBEAMMINI`. AB3 lines can carry `NN%` too,
+  but legacy never showed it. Fixed sessions: never.
+- **Where the level comes from:**
+  - Mini V1: characteristic `0000ffe7`, ASCII `"85%"`; regex `(\d+)%` (`SyncableAirBeamReader`).
+  - Mini V2: Status byte 1, signed: positive = charging, negative = not; level = `abs` of it.
+    Every Status but ReadyToSync (0x03), which has no battery byte (`AirBeamMiniV2Configurator.parseStatus`).
+    Firmware re-notifies `Running{battery}` after **every measurement**
+    (`RustAirbeamMiniFirmware/src/ble.rs`), so the level refreshes once per interval with no
+    polling. The rewrite also reads Status once on connect for an immediate value.
+- **Rules** (`BatteryNoticePolicy`):
+  - Redraw only when the level leaves the band from 3 below to 2 above the last shown one.
+  - 15 % or less: text "Battery low: N%. Charge your AirBeam." The first such level alerts
+    (high-importance channel, sound and vibration). The alert re-arms only above 20 %.
+  - Legacy compared the first reading to 0, so a first level of 0–2 % was never shown; the
+    rewrite always shows the first one.
+- **Lifecycle:** up while the session records and the link is connected. Cleared on stop, on
+  standalone, and while reconnecting (legacy stopped the service on
+  `SensorDisconnectedUnexpectedlyEvent`). After a reconnect the rules start afresh, so a still-low
+  battery alerts again; legacy restarted its service from `AirBeamMiniConfigurator.reconnectMobileSession`.
+- **Android:** a notification of its own (id 102), separate from the session's foreground
+  notification. Channels use legacy's ids `BatteryLevel` (low importance) and `BatteryAlert`
+  (high). Legacy also ran it as a second foreground service; the rewrite doesn't need one,
+  because `AirBeamForegroundService` already keeps the process alive.
+- **iOS** — legacy iOS (`MeasurementsRecordingServices`, `NotificationsManager`; Mini V1 only,
+  no V2 support): no ongoing notifications exist, so every level is posted as a banner and only
+  the newest is kept. The rewrite posts every notice under one identifier, so iOS replaces the
+  delivered one: level updates without sound, the low alert with it. A notification-center
+  delegate lets them show while the app is in front. Legacy iOS's own rules differed slightly
+  (low at `< 15`, band 2 below to 1 above, no re-alert after reconnect, nothing cleared on stop,
+  permission asked at app launch); the rewrite uses the Android rules on both platforms
+  (decided 2026-12-09). Legacy iOS also documents Mini V1's `ffe7` text as `"3.56V  53% Load"`.
+- **Permission prompt** (`BatteryNotificationPrompt`): Start on a Mini mobile session with
+  notifications off first shows "Enable notifications for AirCasting". *OK* shows the system
+  prompt (Android 13+ `POST_NOTIFICATIONS`, iOS authorization) and starts once it is answered.
+  On Android 12 and older it opens the app's notification settings, as legacy did.
+  *Don't allow* starts the session and never asks again (legacy `notif_dialog_dismissed`).
+- **Not tied to the app's push-notifications setting** (decided 2026-12-09). Legacy had no such link.
 
 UI consumes the DB reactively: Room `LiveData` → repository projections → `SessionsObserver`
 (diff engine) → dashboard cards. DB is the intended single source of truth.

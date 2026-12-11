@@ -292,6 +292,27 @@ class AirBeamLinkTest {
     assertEquals(listOf(reading(1.0), reading(2.0)), received)
   }
 
+  @Test
+  fun battery_follows_the_current_connection_across_a_reconnect() = runTest {
+    val link = link()
+    val dropped = FakeConnection()
+    val fresh = FakeConnection()
+    connector.willConnect(dropped.connected(), fresh.connected())
+    val received = mutableListOf<Int>()
+    backgroundScope.launch { link.battery.collect { received += it } }
+    link.connect(target)
+    link.configure(mobile)
+    runCurrent()
+
+    dropped.sendBattery(80)
+    dropped.drop()
+    advance(2.seconds)
+    fresh.sendBattery(79)
+    runCurrent()
+
+    assertEquals(listOf(80, 79), received)
+  }
+
   private fun reading(value: Double) = SensorReading("AirBeam3-PM2.5", "µg/m³", value, measuredAt = null)
 
   private fun TestScope.advance(by: Duration) {

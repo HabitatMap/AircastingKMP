@@ -45,6 +45,9 @@ interface AirBeamLink {
   /** Readings of whichever connection is current; carries on across reconnects. One collector. */
   val readings: Flow<SensorReading>
 
+  /** Battery percent of whichever connection is current; carries on across reconnects. */
+  val battery: Flow<Int>
+
   /** Suspends until the attempt settles: [LinkState.Connected] or [LinkState.Failed]. */
   suspend fun connect(target: DiscoveredAirBeam): LinkState
 
@@ -81,6 +84,9 @@ class DefaultAirBeamLink(
 
   @OptIn(ExperimentalCoroutinesApi::class)
   override val readings: Flow<SensorReading> = current.flatMapLatest { it?.readings ?: emptyFlow() }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  override val battery: Flow<Int> = current.flatMapLatest { it?.battery ?: emptyFlow() }
 
   /** Serializes [connect] / [disconnect]: each one cancels and awaits the previous [link]. */
   private val commands = Mutex()

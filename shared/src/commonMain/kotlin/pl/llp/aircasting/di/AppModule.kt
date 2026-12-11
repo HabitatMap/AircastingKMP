@@ -93,6 +93,9 @@ import pl.llp.aircasting.settings.account.AccountRepository
 import pl.llp.aircasting.settings.account.AccountViewModel
 import pl.llp.aircasting.settings.account.NetworkAccountRepository
 import pl.llp.aircasting.settings.app.AppSettingsRepository
+import pl.llp.aircasting.battery.BatteryMonitor
+import pl.llp.aircasting.battery.BatteryNotificationPrompt
+import pl.llp.aircasting.i18n.stringsFor
 import pl.llp.aircasting.settings.app.AppSettingsViewModel
 import pl.llp.aircasting.settings.app.StoredAppSettingsRepository
 import pl.llp.aircasting.settings.help.HelpRepository
@@ -157,6 +160,11 @@ val recordModule = module {
     SessionGraphViewModel(uuid, sensorName, timeZone, FixedSessionDetailsRepository(get<SessionDetailsRepository>(), get()))
   }
   single { FixedSessionRegistrar(get(), get(), TimeZone.currentSystemDefault()) }
+  single {
+    val settings = get<AppSettingsRepository>()
+    BatteryMonitor(get<RecordingEngine>().recording, get(), get()) { stringsFor(settings.preferences.value.language) }
+  }
+  single { BatteryNotificationPrompt(get()) }
   single {
     FixedSessionStarter(
       link = get(),
@@ -289,9 +297,11 @@ fun initKoin(extra: KoinAppDeclaration = {}) = startKoin {
 private fun startRecordingEngine(koin: Koin) {
   val engine = koin.get<RecordingEngine>()
   val mic = koin.get<MicrophoneRecorder>()
+  val battery = koin.get<BatteryMonitor>()
   CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
     launch { engine.run() }
     launch { mic.run() }
+    launch { battery.run() }
   }
 }
 

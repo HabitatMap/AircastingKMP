@@ -17,6 +17,8 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import org.koin.dsl.module
 import pl.llp.aircasting.AppVersion
+import pl.llp.aircasting.battery.AndroidBatteryNotifier
+import pl.llp.aircasting.battery.BatteryNotifier
 import pl.llp.aircasting.bluetooth.AndroidBluetoothRadio
 import pl.llp.aircasting.bluetooth.BluetoothRadio
 import pl.llp.aircasting.data.local.AndroidDatabaseDriverFactory
@@ -49,6 +51,7 @@ actual fun platformModule() = module {
   single<LocationProvider> { AndroidLocationProvider(get()) }
   single<DatabaseDriverFactory> { AndroidDatabaseDriverFactory(get()) }
   single<UploadBackstop> { WorkManagerUploadBackstop(get()) }
+  single<BatteryNotifier> { AndroidBatteryNotifier(get()) }
   single {
     val ctx = get<Context>()
     @Suppress("DEPRECATION") // PackageInfoFlags overload needs API 33; minSdk here is 28

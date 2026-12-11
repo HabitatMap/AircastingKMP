@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
@@ -111,7 +112,8 @@ class BleAirBeamConnector() : AirBeamConnector {
     return try {
       val readings = peripheral.readings(target.device, linkScope)
       val deviceState = if (target.device is AirBeamDevice.Mini.V2) settleV2(peripheral, linkScope) else null
-      ConnectResult.Connected(BleConnection(peripheral, target.device, readings, deviceState))
+      val battery = peripheral.batteryLevels(target.device)
+      ConnectResult.Connected(BleConnection(peripheral, target.device, readings, battery, deviceState))
     } catch (cancel: CancellationException) {
       peripheral.release()
       throw cancel
@@ -158,6 +160,16 @@ private fun Peripheral.readings(device: AirBeamDevice, linkScope: CoroutineScope
   return received.receiveAsFlow()
 }
 
+/** Legacy: Mini V1 on its own characteristic (`AirBeamMiniConfigurator`), V2 in every Status. */
+private fun Peripheral.batteryLevels(device: AirBeamDevice): Flow<Int> = when (device) {
+  AirBeamDevice.Mini.V1 -> observe(AirBeamGatt.Standard.battery)
+    .mapNotNull { AirBeamProtocol.Standard.parseBatteryLevel(it.decodeToString()) }
+  // The read gives the level at once; the firmware then re-notifies Status after every measurement.
+  AirBeamDevice.Mini.V2 -> merge(flow { emit(read(AirBeamGatt.MiniV2.status)) }, observe(AirBeamGatt.MiniV2.status))
+    .mapNotNull { AirBeamProtocol.MiniV2.parseBatteryLevel(it) }
+  AirBeamDevice.AirBeam3, AirBeamDevice.AirBeam2 -> emptyFlow()
+}.logFailures()
+
 private fun readingSources(device: AirBeamDevice): List<Pair<Characteristic, (ByteArray) -> List<SensorReading>>> {
   val line = { bytes: ByteArray -> listOfNotNull(AirBeamProtocol.Standard.parseReading(bytes.decodeToString())) }
   return when (device) {
@@ -178,6 +190,7 @@ private class BleConnection(
   private val peripheral: Peripheral,
   override val device: AirBeamDevice,
   override val readings: Flow<SensorReading>,
+  override val battery: Flow<Int>,
   override val deviceState: StateFlow<DeviceReportedState>?,
 ) : AirBeamConnection {
   private val _status = MutableStateFlow(ConnectionStatus.Ready)
@@ -386,6 +399,8 @@ object AirBeamGatt {
     val PM1 = characteristicOf(service, Uuid.parse("0000ffe4$BASE"))
     val PM2_5 = characteristicOf(service, Uuid.parse("0000ffe5$BASE"))
     val PM10 = characteristicOf(service, Uuid.parse("0000ffe6$BASE"))
+    /** Mini V1 only. */
+    val battery = characteristicOf(service, Uuid.parse("0000ffe7$BASE"))
   }
 
   object MiniV2 {

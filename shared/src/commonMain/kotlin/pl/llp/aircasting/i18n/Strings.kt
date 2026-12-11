@@ -503,4 +503,17 @@ interface Strings {
   val wifiTurnOnLocation: String
   val wifiRetryHint: String
   val powerOnAirBeam2Hint: String
+
+  // AirBeam Mini battery notification (legacy BatteryLevelService)
+  val batteryNotificationTitle: String
+  fun batteryLevel(percent: Int): String
+  fun batteryLow(percent: Int): String
+  val batteryChannelName: String
+  val batteryChannelDescription: String
+  val batteryAlertChannelName: String
+  val batteryAlertChannelDescription: String
+  val batteryNotificationPromptTitle: String
+  val batteryNotificationPromptBody: String
+  val batteryNotificationPromptAllow: String
+  val batteryNotificationPromptDontAllow: String
 }

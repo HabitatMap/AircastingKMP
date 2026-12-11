@@ -515,4 +515,16 @@ object FrStrings : Strings {
   override val wifiTurnOnLocation = "Activer la localisation"
   override val wifiRetryHint = "Cette session existe déjà sur AirCasting : seuls ses identifiants Wi-Fi peuvent encore changer. Vérifiez le mot de passe et réessayez."
   override val powerOnAirBeam2Hint = "Si vous utilisez AirBeam2, attendez que l'indicateur de connexion passe du rouge au vert avant de continuer."
+  override val batteryNotificationTitle = "Niveau de batterie de l'AirBeam"
+  override fun batteryLevel(percent: Int): String = "$percent %"
+  override fun batteryLow(percent: Int): String = "Batterie faible : $percent %. Chargez votre AirBeam."
+  override val batteryChannelName = "Niveau de batterie"
+  override val batteryChannelDescription = "Le niveau de batterie de votre AirBeam pendant l'enregistrement"
+  override val batteryAlertChannelName = "Alertes de niveau de batterie"
+  override val batteryAlertChannelDescription = "Vous prévient quand la batterie de votre AirBeam est faible"
+  override val batteryNotificationPromptTitle = "Activez les notifications pour AirCasting"
+  override val batteryNotificationPromptBody =
+    "Les notifications afficheront le niveau de batterie de votre AirBeam et vous alerteront lorsque l'AirBeam aura besoin d'être chargé."
+  override val batteryNotificationPromptAllow = "D'accord"
+  override val batteryNotificationPromptDontAllow = "Ne pas autoriser"
 }

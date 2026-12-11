@@ -3,6 +3,7 @@ package pl.llp.aircasting.bluetooth
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -12,6 +13,7 @@ class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) 
 
   private val sent = Channel<SensorReading>(Channel.UNLIMITED)
   override val readings: Flow<SensorReading> = sent.receiveAsFlow()
+  override val battery = MutableSharedFlow<Int>(extraBufferCapacity = Int.MAX_VALUE)
 
   /** When set, [connect] waits in [LinkState.Connecting] until it completes: an attempt still in flight. */
   var pendingConnect: CompletableDeferred<Unit>? = null

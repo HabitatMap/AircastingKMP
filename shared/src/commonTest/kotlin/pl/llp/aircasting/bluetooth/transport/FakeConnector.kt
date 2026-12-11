@@ -2,6 +2,7 @@ package pl.llp.aircasting.bluetooth.transport
 
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -47,6 +48,7 @@ class FakeConnection(
   override val deviceState = null
   private val sent = Channel<SensorReading>(Channel.UNLIMITED)
   override val readings = sent.receiveAsFlow()
+  override val battery = MutableSharedFlow<Int>(extraBufferCapacity = Int.MAX_VALUE)
 
   val configured = mutableListOf<SessionConfig>()
   val resumed = mutableListOf<SessionConfig.Mobile>()
@@ -59,6 +61,10 @@ class FakeConnection(
 
   fun send(reading: SensorReading) {
     sent.trySend(reading)
+  }
+
+  fun sendBattery(percent: Int) {
+    battery.tryEmit(percent)
   }
 
   override suspend fun configure(config: SessionConfig): ConfigResult {

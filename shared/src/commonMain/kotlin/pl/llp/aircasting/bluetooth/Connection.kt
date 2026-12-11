@@ -39,6 +39,9 @@ interface AirBeamConnection {
    */
   val readings: Flow<SensorReading>
 
+  /** Battery percent, as often as the device reports it. Only the AirBeam Mini (V1 and V2) does. */
+  val battery: Flow<Int>
+
   suspend fun configure(config: SessionConfig): ConfigResult
 
   /**

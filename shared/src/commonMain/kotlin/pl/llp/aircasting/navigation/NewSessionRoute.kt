@@ -17,6 +17,9 @@ import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.record.AirBeamLocationScreen
 import pl.llp.aircasting.record.ConfiguringScreen
 import pl.llp.aircasting.record.ConnectScreen
+import pl.llp.aircasting.battery.BatteryNotificationDialog
+import pl.llp.aircasting.battery.BatteryNotificationPrompt
+import pl.llp.aircasting.battery.rememberNotificationPermission
 import pl.llp.aircasting.record.DevicePickerScreen
 import pl.llp.aircasting.record.DeviceStatusScreen
 import pl.llp.aircasting.record.NewSessionStep
@@ -131,6 +134,24 @@ fun NewSessionDestination(
     NewSessionStep.Confirm -> {
       val micPermission = rememberMicrophonePermission()
       val needsMic = state.form.method == RecordingMethod.PhoneMicrophone
+      // Legacy: a Mini's mobile session first asks for notifications, for its battery ones.
+      val notifications = rememberNotificationPermission()
+      val batteryPrompt = koinInject<BatteryNotificationPrompt>()
+      var askNotifications by remember { mutableStateOf(false) }
+      if (askNotifications) {
+        BatteryNotificationDialog(
+          onAllow = {
+            askNotifications = false
+            notifications.request { recorder.start(state.form) }
+          },
+          onDontAllow = {
+            askNotifications = false
+            batteryPrompt.dismiss()
+            recorder.start(state.form)
+          },
+          onDismiss = { askNotifications = false },
+        )
+      }
       // Start tapped before the grant: carry on by itself once the user allows it.
       var startOnGrant by remember { mutableStateOf(false) }
       LaunchedEffect(startOnGrant, micPermission.isGranted) {
@@ -156,6 +177,8 @@ fun NewSessionDestination(
           if (needsMic && !micPermission.isGranted) {
             startOnGrant = true
             micPermission.request()
+          } else if (batteryPrompt.shouldAsk(state.form, notifications.granted)) {
+            askNotifications = true
           } else {
             recorder.start(state.form)
           }

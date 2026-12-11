@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import com.russhwolf.settings.NSUserDefaultsSettings
 import com.russhwolf.settings.Settings
+import pl.llp.aircasting.battery.BatteryNotifier
+import pl.llp.aircasting.battery.IosBatteryNotifier
 import pl.llp.aircasting.bluetooth.AirBeamConnector
 import pl.llp.aircasting.bluetooth.transport.CompositeAirBeamConnector
 import pl.llp.aircasting.bluetooth.transport.ble.BleAirBeamConnector
@@ -48,6 +50,7 @@ actual fun platformModule() = module {
     }
   }
   single<UploadBackstop> { IosUploadBackstop(get()) }
+  single<BatteryNotifier> { IosBatteryNotifier() }
   single {
     AppVersion(
       NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "",

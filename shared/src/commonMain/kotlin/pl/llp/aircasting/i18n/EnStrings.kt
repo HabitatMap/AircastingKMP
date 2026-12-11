@@ -488,6 +488,18 @@ object EnStrings : Strings {
   override val wifiRetryHint = "This session already exists on AirCasting, so only its Wi-Fi details can change. Check the password and try again."
   override val powerOnAirBeam2Hint =
     "If using AirBeam2, wait for the connection indicator to change from red to green before continuing."
+  override val batteryNotificationTitle = "AirBeam battery level"
+  override fun batteryLevel(percent: Int): String = "$percent%"
+  override fun batteryLow(percent: Int): String = "Battery low: $percent%. Charge your AirBeam."
+  override val batteryChannelName = "Battery level"
+  override val batteryChannelDescription = "Your AirBeam's battery level while it records"
+  override val batteryAlertChannelName = "Battery level alerts"
+  override val batteryAlertChannelDescription = "Warns you when your AirBeam's battery runs low"
+  override val batteryNotificationPromptTitle = "Enable notifications for AirCasting"
+  override val batteryNotificationPromptBody =
+    "Notifications will display the battery level of your AirBeam and will alert you when your AirBeam needs charging."
+  override val batteryNotificationPromptAllow = "OK"
+  override val batteryNotificationPromptDontAllow = "Don't allow"
 }
 
 /** Every available locale, keyed by BCP-47 tag. Lyricist selects one by the system locale at runtime. */

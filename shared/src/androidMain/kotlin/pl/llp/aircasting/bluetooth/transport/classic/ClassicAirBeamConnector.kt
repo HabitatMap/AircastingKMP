@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -138,6 +139,7 @@ private class ClassicConnection(
   private val log = Logger.withTag("ClassicConnection")
   private val received = Channel<SensorReading>(Channel.UNLIMITED)
   override val readings = received.receiveAsFlow()
+  override val battery = emptyFlow<Int>() // AB2 reports no battery
 
   init {
     // AB2 streams one ASCII measurement line at a time (legacy AirBeam2Reader).

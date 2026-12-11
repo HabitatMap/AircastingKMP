@@ -86,6 +86,11 @@ sealed class AirBeamProtocol {
     }
 
     private const val READING_FIELDS = 12
+
+    /** Mini V1's battery characteristic (`ffe7`) sends e.g. `"85%"`. Legacy `SyncableAirBeamReader`. */
+    fun parseBatteryLevel(text: String): Int? = BatteryPercent.find(text)?.groupValues?.get(1)?.toIntOrNull()
+
+    private val BatteryPercent = Regex("""(\d+)%""")
   }
 
   /**
@@ -105,6 +110,15 @@ sealed class AirBeamProtocol {
     val RESPONSE_CHARACTERISTIC_UUID: Uuid = Uuid.parse("a0e1f000-0004-4b3c-8e9a-1f2d3c4b5a60")
     val MEASUREMENT_CHARACTERISTIC_UUID: Uuid = Uuid.parse("a0e1f000-0005-4b3c-8e9a-1f2d3c4b5a60")
     val SYNC_CHARACTERISTIC_UUID: Uuid = Uuid.parse("a0e1f000-0006-4b3c-8e9a-1f2d3c4b5a60")
+
+    /**
+     * Byte 1 of every Status but ReadyToSync (0x03), signed: positive while charging, negative
+     * while not; the level is its absolute value. Legacy `AirBeamMiniV2Configurator.parseStatus`.
+     */
+    fun parseBatteryLevel(status: ByteArray): Int? {
+      if (status.size < 2 || status[0] == 0x03.toByte()) return null
+      return abs(status[1].toInt())
+    }
 
     private const val CMD_CONTINUE_SESSION = 0x10.toByte()
     private const val CMD_DISCARD_SESSION = 0x11.toByte()

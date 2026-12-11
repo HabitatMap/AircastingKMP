@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
@@ -143,7 +145,7 @@ private fun ThresholdLadder(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
           )
-          ThresholdField(fields[i], { onFieldChange(i, it) }, label = labels[i], isError = i in invalid)
+          ThresholdField(fields[i], { onFieldChange(i, it) }, label = labels[i], isError = i in invalid, isLast = i == 0)
         }
       }
     }
@@ -152,8 +154,9 @@ private fun ThresholdLadder(
 
 /** Figma "Field / Threshold value" (1903:528): 96×44 numeric box. States: Default, Focused, Error. */
 @Composable
-private fun ThresholdField(value: String, onValueChange: (String) -> Unit, label: String, isError: Boolean) {
+private fun ThresholdField(value: String, onValueChange: (String) -> Unit, label: String, isError: Boolean, isLast: Boolean) {
   val colors = MaterialTheme.colorScheme
+  val focus = LocalFocusManager.current
   val errorText = LocalStrings.current.thresholdsInvalid
   val interaction = remember { MutableInteractionSource() }
   val focused by interaction.collectIsFocusedAsState()
@@ -175,7 +178,8 @@ private fun ThresholdField(value: String, onValueChange: (String) -> Unit, label
         if (isError) error(errorText)
       },
     textStyle = MaterialTheme.typography.titleSmallEmphasized.copy(color = colors.onSurface, textAlign = TextAlign.Center),
-    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = if (isLast) ImeAction.Done else ImeAction.Next),
+    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
     singleLine = true,
     cursorBrush = SolidColor(LocalBrandColors.current.accent),
     interactionSource = interaction,

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -126,6 +128,7 @@ fun FormStep(form: CustomServerForm, onEdit: (CustomServerForm) -> Unit, onUseOf
       supporting = strings.customServerPortHint,
       isError = form.hasPortError,
       keyboard = KeyboardType.Number,
+      imeAction = ImeAction.Done,
     )
     Text(
       strings.customServerUseOfficial,
@@ -147,8 +150,10 @@ private fun ServerField(
   supporting: String,
   isError: Boolean,
   keyboard: KeyboardType,
+  imeAction: ImeAction = ImeAction.Next,
 ) {
   val strings = LocalStrings.current
+  val focus = LocalFocusManager.current
   TextField(
     value = value,
     onValueChange = onValueChange,
@@ -157,7 +162,8 @@ private fun ServerField(
     supportingText = { Text(supporting) },
     isError = isError,
     singleLine = true,
-    keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
+    keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = imeAction),
+    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
     trailingIcon = {
       if (value.isNotEmpty()) {
         IconButton(onClick = { onValueChange("") }) {

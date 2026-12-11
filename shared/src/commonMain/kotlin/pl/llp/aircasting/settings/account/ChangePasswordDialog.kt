@@ -6,6 +6,7 @@ import aircasting.shared.generated.resources.ic_visibility_off
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -21,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -28,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.i18n.Strings
+import pl.llp.aircasting.ui.clearFocusOnTap
 
 @Composable
 internal fun ChangePasswordDialog(
@@ -40,11 +44,12 @@ internal fun ChangePasswordDialog(
   val values = remember { mutableStateMapOf<PasswordField, String>() }
   var revealed by remember { mutableStateOf(false) }
   val complete = PasswordField.entries.all { !values[it].isNullOrEmpty() }
+  val focus = LocalFocusManager.current
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(strings.accountChangePassword) },
     text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(Modifier.clearFocusOnTap(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PasswordField.entries.forEach { field ->
           val error = errors[field]
           OutlinedTextField(
@@ -52,7 +57,11 @@ internal fun ChangePasswordDialog(
             onValueChange = { values[field] = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(strings.label(field)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            keyboardOptions = KeyboardOptions(
+              keyboardType = KeyboardType.Password,
+              imeAction = if (field == PasswordField.entries.last()) ImeAction.Done else ImeAction.Next,
+            ),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
             visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
               IconButton(onClick = { revealed = !revealed }) {

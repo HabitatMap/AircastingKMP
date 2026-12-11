@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -253,6 +255,7 @@ private fun NowBadge(text: String, level: MeasurementLevel?) {
 @Composable
 private fun ValueField(value: String, onValueChange: (String) -> Unit, label: String, isError: Boolean, enabled: Boolean) {
   val colors = MaterialTheme.colorScheme
+  val focus = LocalFocusManager.current
   val shape = RoundedCornerShape(4.dp)
   BasicTextField(
     value = value,
@@ -264,6 +267,7 @@ private fun ValueField(value: String, onValueChange: (String) -> Unit, label: St
       .semantics { contentDescription = label },
     textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurfaceVariant, textAlign = TextAlign.Center),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
     singleLine = true,
     cursorBrush = SolidColor(LocalBrandColors.current.accent),
     decorationBox = { inner ->

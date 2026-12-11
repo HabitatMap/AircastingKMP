@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AirBeam connection notification small icon (Figma node 882:16310). The Figma outline is
+  ~1.2 units thick; redrawn here as a 2-unit stroke to match the battery icon's weight.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <group
+      android:translateX="4.5"
+      android:translateY="3">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:pathData="M1,17 V7.07 A6.5,6.07 0 0,1 14,7.07 V17 C12.9,17 11.8,15.5 10.7,15.5 C9.6,15.5 8.6,17 7.5,17 C6.4,17 5.4,15.5 4.3,15.5 C3.2,15.5 2.1,17 1,17 Z" />
+  </group>
+</vector>

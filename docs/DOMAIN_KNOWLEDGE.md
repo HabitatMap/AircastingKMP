@@ -187,6 +187,9 @@ Paths below are under legacy `app/src/main/java/pl/llp/aircasting/`.
   decided at Next, with no screen shown and then swapped. Turning Bluetooth on moves to power-on;
   turning it off on power-on or the picker goes back to it. The Bluetooth permission screen still
   gates those steps (read synchronously; Android's enable request needs BLUETOOTH_CONNECT).
+  On iOS no `CBCentralManager` exists before that screen's Allow (`BluetoothAuthorization`), so
+  the system prompt shows there, not on the method step; until iOS has asked,
+  `IosBluetoothRadio.isOff` reports on (*decided 2026-12-10*).
 - After the picker's Next, `NewSessionStep.Connect` shows *Connecting* → *AirBeam connected* (Next
   to Details) or *Something went wrong* (Try again = back to the picker), as legacy
   `connect_airbeam/ConnectingAirBeamFragment` / `AirBeamConnectedFragment`. The outcome is
@@ -609,8 +612,11 @@ graph/map.
     newest point at that zoom instead of re-fitting the track. Leaving details forgets it.
     Legacy `MapContainer`: default = centre on the last measurement at the current zoom;
     `locate()` → `MapController.locateRequested` centres on the phone's last fix at zoom 16.
-  - **Finished session** (not built yet): default view frames the whole track; no Centre button
-    (`TrackMap(live = false)`).
+  - **Finished session** (past session from My Data, *confirmed 2026-12-10*): default view frames
+    the whole path and every dot (`fitCamera` over the track, 32 dp padding, capped at zoom 16);
+    no Centre button (`TrackMap(live = false)`). A pan/zoom is kept through screen off/on,
+    backgrounding, the Graph/Notes tabs and full screen; leaving details returns to the default
+    view next time.
   - The user's camera lives in `SessionMapViewModel` (per stream), so it survives the graph tab,
     the full-screen toggle, screen off and backgrounding, and resets when details are left.
     Not persisted across process death.

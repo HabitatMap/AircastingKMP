@@ -19,14 +19,18 @@ import platform.darwin.NSObject
 actual fun rememberLocationPermission(): LocationPermission {
   val manager = remember { CLLocationManager() }
   val status = remember { mutableStateOf(manager.authorizationStatus) }
-  DisposableEffect(manager) {
-    val delegate = object : NSObject(), CLLocationManagerDelegateProtocol {
+  // CLLocationManager holds its delegate weakly, so Kotlin must own it: remember keeps it alive
+  // for as long as this composable is shown. A local captured by nobody gets collected by the GC
+  // and the grant is never seen.
+  val delegate = remember(manager) {
+    object : NSObject(), CLLocationManagerDelegateProtocol {
       override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {
         status.value = manager.authorizationStatus
       }
     }
+  }
+  DisposableEffect(manager, delegate) {
     manager.delegate = delegate
-    // CLLocationManager holds its delegate weakly — referencing it here keeps it alive until disposed.
     onDispose { manager.delegate = null }
   }
   return remember(manager) {

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import pl.llp.aircasting.i18n.LocalStrings
+import pl.llp.aircasting.ui.clearFocusOnTap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,7 +58,8 @@ fun SettingsSheet(
     ) {
       // The app's own motion back for the content: only the sheet's hide is retuned.
       MaterialTheme(motionScheme = motion) {
-        Column(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+        // A sheet is its own window, out of reach of the app root's tap-to-close-the-keyboard.
+        Column(Modifier.clearFocusOnTap().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
           SheetHeader(
             title,
             // Removing a ModalBottomSheet from composition skips its exit animation: slide out first.

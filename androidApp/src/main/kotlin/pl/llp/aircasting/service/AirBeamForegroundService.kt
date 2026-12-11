@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import pl.llp.aircasting.R
 import pl.llp.aircasting.bluetooth.AirBeamLink
 import pl.llp.aircasting.bluetooth.LinkState
 
@@ -107,7 +108,7 @@ class AirBeamForegroundService : Service(), KoinComponent {
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setContentTitle("AirCasting")
       .setContentText(contentText)
-      .setSmallIcon(android.R.drawable.ic_menu_compass)
+      .setSmallIcon(R.drawable.ic_notification_airbeam)
       .setOngoing(true)
       .setPriority(NotificationCompat.PRIORITY_LOW)
       .build()

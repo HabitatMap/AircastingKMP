@@ -18,6 +18,7 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,8 +50,10 @@ fun AuthTextField(
   modifier: Modifier = Modifier,
   error: String? = null,
   keyboardType: KeyboardType = KeyboardType.Text,
+  imeAction: ImeAction = ImeAction.Next,
 ) {
   val strings = LocalStrings.current
+  val focus = LocalFocusManager.current
   TextField(
     value = value,
     onValueChange = onValueChange,
@@ -61,7 +64,8 @@ fun AuthTextField(
     supportingText = supportingText(error),
     shape = FieldShape,
     colors = authFieldColors(),
-    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
+    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
     trailingIcon = {
       if (value.isNotEmpty()) {
         IconButton(onClick = { onValueChange("") }) {
@@ -89,6 +93,7 @@ fun AuthPasswordField(
   error: String? = null,
 ) {
   val strings = LocalStrings.current
+  val focus = LocalFocusManager.current
   TextField(
     value = value,
     onValueChange = onValueChange,
@@ -105,7 +110,7 @@ fun AuthPasswordField(
       keyboardType = KeyboardType.Password,
       imeAction = ImeAction.Done,
     ),
-    keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+    keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); onSubmit() }),
     trailingIcon = {
       IconButton(onClick = onToggleReveal) {
         Icon(

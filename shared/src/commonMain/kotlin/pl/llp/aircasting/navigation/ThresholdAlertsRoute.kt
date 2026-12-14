@@ -46,7 +46,7 @@ fun ThresholdAlertsDestination(route: ThresholdAlertsRoute, onBack: () -> Unit) 
   var opened by remember { mutableStateOf(false) }
   LaunchedEffect(details != null) {
     if (details != null) {
-      alerts.open(route.uuid, details.alertStreams)
+      alerts.open(route.uuid, details.source, details.alertStreams)
       opened = true
     }
   }

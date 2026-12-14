@@ -62,8 +62,8 @@ import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /**
  * Figma "Alert threshold" (2218:2643: 771:6877 all off, 795:6543 one on). Per stream: a switch, and when on
- * a value and how often to email. Only the design's NOTIFY ABOVE row: the server can't alert below a value
- * (decided 2026-12-03). The 24 h / 1 h chips are the email frequency, the only window the server has.
+ * a NOTIFY BELOW and a NOTIFY ABOVE value, each with how often to email; either may be left blank. The
+ * 24 h / 1 h chips are the email frequency, the only window the server has.
  *
  * [details] fills the station card and each stream's NOW badge; [thresholds] colours the badge.
  */
@@ -74,8 +74,8 @@ fun ThresholdAlertsScreen(
   form: AlertsForm?,
   onBack: () -> Unit,
   onToggle: (sensorName: String, on: Boolean) -> Unit,
-  onThreshold: (sensorName: String, text: String) -> Unit,
-  onFrequency: (sensorName: String, AlertFrequency) -> Unit,
+  onThreshold: (sensorName: String, AlertDirection, text: String) -> Unit,
+  onFrequency: (sensorName: String, AlertDirection, AlertFrequency) -> Unit,
   onSave: () -> Unit,
   onRetry: () -> Unit,
 ) {
@@ -113,8 +113,8 @@ fun ThresholdAlertsScreen(
                   level = level,
                   enabled = !form.saving,
                   onToggle = { onToggle(row.sensorName, it) },
-                  onThreshold = { onThreshold(row.sensorName, it) },
-                  onFrequency = { onFrequency(row.sensorName, it) },
+                  onThreshold = { direction, text -> onThreshold(row.sensorName, direction, text) },
+                  onFrequency = { direction, frequency -> onFrequency(row.sensorName, direction, frequency) },
                 )
               }
               if (form.error == AlertsError.SaveFailed) {
@@ -181,8 +181,8 @@ private fun AlertCard(
   level: MeasurementLevel?,
   enabled: Boolean,
   onToggle: (Boolean) -> Unit,
-  onThreshold: (String) -> Unit,
-  onFrequency: (AlertFrequency) -> Unit,
+  onThreshold: (AlertDirection, String) -> Unit,
+  onFrequency: (AlertDirection, AlertFrequency) -> Unit,
 ) {
   val strings = LocalStrings.current
   val label = alertStreamLabel(row.sensorName, strings)
@@ -215,26 +215,63 @@ private fun AlertCard(
       )
     }
     if (!row.on) return@Column
+    // Below first, as in Figma.
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-      Text(strings.alertsNotifyAbove, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
-      Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-          ValueField(row.threshold, onThreshold, label = "$label ${strings.alertsNotifyAbove}", isError = row.invalid, enabled = enabled)
-          Text(row.unit, style = MaterialTheme.typography.bodyLargeEmphasized, color = MaterialTheme.colorScheme.onSurface)
+      listOf(AlertDirection.Below to strings.alertsNotifyBelow, AlertDirection.Above to strings.alertsNotifyAbove)
+        .forEach { (direction, title) ->
+          BoundRow(
+            row.bound(direction),
+            title,
+            row.unit,
+            fieldLabel = "$label $title",
+            isError = row.bound(direction).invalid || row.crossed,
+            enabled = enabled,
+            onThreshold = { onThreshold(direction, it) },
+            onFrequency = { onFrequency(direction, it) },
+          )
         }
-        // 24 h first, as in Figma.
-        Row(Modifier.weight(1f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf(AlertFrequency.Daily to strings.alertsDaily, AlertFrequency.Hourly to strings.alertsHourly).forEach { (frequency, text) ->
-            FrequencyChip(text, selected = row.frequency == frequency, enabled = enabled, onClick = { onFrequency(frequency) }, Modifier.weight(1f))
-          }
-        }
-      }
-      row.setting?.let {
-        Text(
-          strings.alertsSummary(label, row.threshold.trim(), row.unit),
+      when {
+        row.crossed -> Text(strings.alertsCrossed, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        row.alerts != null -> Text(
+          strings.alertsSummary(
+            label,
+            below = row.below.threshold.trim().takeIf { row.below.setting != null },
+            above = row.above.threshold.trim().takeIf { row.above.setting != null },
+            unit = row.unit,
+          ),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+      }
+    }
+  }
+}
+
+/** One NOTIFY BELOW / ABOVE block: its title, the value in the stream's unit, and the 24 h | 1 h chips. */
+@Composable
+private fun BoundRow(
+  bound: AlertBound,
+  title: String,
+  unit: String,
+  fieldLabel: String,
+  isError: Boolean,
+  enabled: Boolean,
+  onThreshold: (String) -> Unit,
+  onFrequency: (AlertFrequency) -> Unit,
+) {
+  val strings = LocalStrings.current
+  Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ValueField(bound.threshold, onThreshold, label = fieldLabel, isError = isError, enabled = enabled)
+        Text(unit, style = MaterialTheme.typography.bodyLargeEmphasized, color = MaterialTheme.colorScheme.onSurface)
+      }
+      // 24 h first, as in Figma.
+      Row(Modifier.weight(1f).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(AlertFrequency.Daily to strings.alertsDaily, AlertFrequency.Hourly to strings.alertsHourly).forEach { (frequency, text) ->
+          FrequencyChip(text, selected = bound.frequency == frequency, enabled = enabled, onClick = { onFrequency(frequency) }, Modifier.weight(1f))
+        }
       }
     }
   }
@@ -251,7 +288,7 @@ private fun NowBadge(text: String, level: MeasurementLevel?) {
   }
 }
 
-/** Figma "Text field" (859:5874): 77×56 outlined, value centred. Red border while on without a number. */
+/** Figma "Text field" (859:5874): 77×56 outlined, value centred. Red border on a value the row can't save. */
 @Composable
 private fun ValueField(value: String, onValueChange: (String) -> Unit, label: String, isError: Boolean, enabled: Boolean) {
   val colors = MaterialTheme.colorScheme

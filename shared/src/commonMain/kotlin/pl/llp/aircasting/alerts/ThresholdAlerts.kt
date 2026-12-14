@@ -4,61 +4,42 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import pl.llp.aircasting.data.auth.AuthSession
 import pl.llp.aircasting.data.auth.tokenOrNull
-import pl.llp.aircasting.data.network.NewThresholdAlertDto
+import pl.llp.aircasting.data.network.AlertSettingDto
+import pl.llp.aircasting.data.network.StreamAlertsDto
 import pl.llp.aircasting.data.network.ThresholdAlertsApi
+import pl.llp.aircasting.domain.DataSource
 
 /**
- * A session's threshold alerts, on the server. Online only and not stored locally, like legacy
- * (`ThresholdAlertRepository`): the server sends the emails, and the sheet reads them fresh each time.
+ * A station's threshold alerts, on the server: one of the AirBeam fixed sessions, or a government station
+ * ([DataSource] picks the endpoint). Online only and not stored locally, like legacy
+ * (`ThresholdAlertRepository`): the server sends the emails, and the screen reads them fresh each time.
  */
 interface ThresholdAlerts {
   /** Null = couldn't load: signed out, offline or a server error. */
-  suspend fun forSession(uuid: String): List<ThresholdAlert>?
+  suspend fun forStation(uuid: String, source: DataSource): List<StreamAlerts>?
 
-  /** Sends [changes] in order. False if any failed; the rest are still sent, like legacy `saveEditedAlerts`. */
-  suspend fun apply(uuid: String, changes: List<AlertChange>): Boolean
+  /**
+   * Makes [alerts] the user's complete set on [uuid]: any stream or direction left out is deleted. One
+   * request, all or nothing. Returns what the server now stores, or null if it failed.
+   */
+  suspend fun replace(uuid: String, source: DataSource, alerts: List<StreamAlerts>): List<StreamAlerts>?
 }
 
-/**
- * [timezoneOffsetSeconds]: the phone's offset from UTC now, as legacy `TimezoneHelper` sends it. The server
- * stores it with the alert; its worker compares UTC times, so it only matters for the email's wording.
- */
 class RemoteThresholdAlerts(
   private val api: ThresholdAlertsApi,
   private val auth: AuthSession,
-  private val timezoneOffsetSeconds: () -> Int,
 ) : ThresholdAlerts {
 
-  override suspend fun forSession(uuid: String): List<ThresholdAlert>? {
+  override suspend fun forStation(uuid: String, source: DataSource): List<StreamAlerts>? {
     val token = auth.state.value.tokenOrNull ?: return null
-    return attempt("$uuid: alerts load") {
-      // The server only lists all of the user's alerts.
-      api.alerts(token)
-        .filter { it.sessionUuid == uuid }
-        .map { ThresholdAlert(it.id, it.sensorName, it.thresholdValue, AlertFrequency.fromHours(it.frequency)) }
-    }
+    return attempt("$uuid: alerts load") { api.alerts(token, uuid, source).map { it.toDomain() } }
   }
 
-  override suspend fun apply(uuid: String, changes: List<AlertChange>): Boolean {
-    val token = auth.state.value.tokenOrNull ?: return false
-    // Not all { }: that stops at the first failure, and an unrelated stream's change should still go.
-    return changes.map { change ->
-      attempt("$uuid: $change") {
-        when (change) {
-          is AlertChange.Delete -> api.deleteAlert(token, change.id)
-          is AlertChange.Create -> api.createAlert(
-            token,
-            NewThresholdAlertDto(
-              sessionUuid = uuid,
-              sensorName = change.sensorName,
-              thresholdValue = change.setting.threshold,
-              frequency = change.setting.frequency.hours,
-              timezoneOffset = timezoneOffsetSeconds(),
-            ),
-          )
-        }
-      } != null
-    }.all { it }
+  override suspend fun replace(uuid: String, source: DataSource, alerts: List<StreamAlerts>): List<StreamAlerts>? {
+    val token = auth.state.value.tokenOrNull ?: return null
+    return attempt("$uuid: alerts save") {
+      api.replace(token, uuid, source, alerts.map { it.toDto() }).map { it.toDomain() }
+    }
   }
 
   /** [block]'s result, or null after logging any failure but cancellation. */
@@ -75,3 +56,11 @@ class RemoteThresholdAlerts(
     val log = Logger.withTag("ThresholdAlerts")
   }
 }
+
+private fun StreamAlertsDto.toDomain() = StreamAlerts(sensorName, above?.toDomain(), below?.toDomain())
+
+private fun AlertSettingDto.toDomain() = AlertSetting(thresholdValue, AlertFrequency.fromHours(frequency))
+
+private fun StreamAlerts.toDto() = StreamAlertsDto(sensorName, above?.toDto(), below?.toDto())
+
+private fun AlertSetting.toDto() = AlertSettingDto(threshold, frequency.hours)

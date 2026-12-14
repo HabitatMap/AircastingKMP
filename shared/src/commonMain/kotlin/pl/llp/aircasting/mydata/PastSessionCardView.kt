@@ -7,7 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
@@ -36,7 +35,7 @@ import pl.llp.aircasting.ui.components.CardButton
 import pl.llp.aircasting.ui.components.LevelDot
 import pl.llp.aircasting.ui.components.StreamChip
 import pl.llp.aircasting.ui.components.TintedTag
-import pl.llp.aircasting.ui.components.UserTag
+import pl.llp.aircasting.ui.components.UserTagRow
 import pl.llp.aircasting.ui.format.LocalDateFormatter
 import pl.llp.aircasting.ui.format.forDates
 
@@ -83,11 +82,7 @@ fun PastSessionCardView(
             LocalDateFormatter.current.range(card.startTime, card.endTime, card.timeZone),
             style = MaterialTheme.typography.bodySmall.forDates(), color = colors.onSurfaceVariant)
         }
-        if (card.tags.isNotEmpty()) {
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            card.tags.forEach { UserTag(it) }
-          }
-        }
+        UserTagRow(card.tags)
       }
     }
 

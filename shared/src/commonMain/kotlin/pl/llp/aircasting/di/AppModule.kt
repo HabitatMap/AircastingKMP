@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.offsetAt
 import kotlinx.datetime.todayIn
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
@@ -228,10 +227,7 @@ val networkModule = module {
   single { FixedStationsRepository(get(), get()) }
   // Alerts & Export
   single { ThresholdAlertsApi(get()) }
-  single<ThresholdAlerts> {
-    val clock = get<Clock>()
-    RemoteThresholdAlerts(get(), get()) { TimeZone.currentSystemDefault().offsetAt(clock.now()).totalSeconds }
-  }
+  single<ThresholdAlerts> { RemoteThresholdAlerts(get(), get()) }
   // Thresholds: server defaults, refreshed on app start
   single { ThresholdSetsApi(get()) }
   single { ThresholdDefaultsSync(get(), get()) }

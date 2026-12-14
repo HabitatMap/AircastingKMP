@@ -14,7 +14,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,7 +60,7 @@ import pl.llp.aircasting.ui.components.LevelDot
 import pl.llp.aircasting.ui.components.SectionHeader
 import pl.llp.aircasting.ui.components.StreamChip
 import pl.llp.aircasting.ui.components.TintedTag
-import pl.llp.aircasting.ui.components.UserTag
+import pl.llp.aircasting.ui.components.UserTagRow
 import pl.llp.aircasting.ui.format.LocalDateFormatter
 import pl.llp.aircasting.ui.format.forDates
 import pl.llp.aircasting.ui.theme.LocalAqColors
@@ -303,27 +302,20 @@ private fun CardHeader(card: ActiveSessionCard, now: Instant, tag: String, onOpe
           color = MaterialTheme.colorScheme.onSurface
         )
         // Same start - newest measurement line as the details screen, its own row (2026-11-24).
-        card.startTime?.let { start ->
-          Text(
-            LocalDateFormatter.current.range(start, card.lastSeen, card.timeZone),
-            style = MaterialTheme.typography.bodySmall.forDates(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+        // Blank but still one line tall before the start is known, so every card keeps one height.
+        val formatter = LocalDateFormatter.current
+        Text(
+          card.startTime?.let { formatter.range(it, card.lastSeen, card.timeZone) }.orEmpty(),
+          style = MaterialTheme.typography.bodySmall.forDates(),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         DotSeparatedRow(
           card.meta(now, strings),
           MaterialTheme.typography.bodySmall,
           MaterialTheme.colorScheme.onSurfaceVariant
         )
       }
-      if (card.tags.isNotEmpty()) {
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(4.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-          card.tags.forEach { UserTag(it) }
-        }
-      }
+      UserTagRow(card.tags)
     }
   }
 }

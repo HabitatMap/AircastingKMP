@@ -23,7 +23,7 @@ costs one empty request a minute indefinitely, and a fresh login pulls 24 h × e
 session the user ever owned. The legacy commits (`238e785eb`, 2020-09; `fec30f586`, 2021-03) give no
 reason. The likely one: the pre-v3 session list carried no latest value, so the card's NOW value and
 colour could only come from local measurements. Threshold alerts were never a reason; they are
-server-side (`api/fixed/threshold_alerts`).
+server-side (now `/api/v3/fixed_sessions/{uuid}/threshold_alerts`).
 
 The rewrite doesn't need that, because the list payload carries each stream's newest reading. So:
 - **Own active, card:** the list sync (`FixedSessionsSync.syncList`) re-runs every 60 s while the Active

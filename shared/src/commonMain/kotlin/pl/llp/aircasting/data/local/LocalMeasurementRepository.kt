@@ -56,7 +56,7 @@ class LocalMeasurementRepository(
   }
   override suspend fun lastLocation(sessionUuid: String): GeoLocation? = withContext(ioDispatcher) {
     queries.selectLastLocationBySession(sessionUuid).executeAsOneOrNull()
-      ?.let { row -> GeoLocation(row.latitude!!, row.longitude!!) }
+      ?.let { row -> GeoLocation(row.latitude, row.longitude) }
   }
 }
 

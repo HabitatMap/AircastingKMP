@@ -136,10 +136,10 @@ and does nothing until sync exists.
   Sessions; before, finished ones were never inserted). A `finished_at: null` never reopens a row (the sync doesn't touch
   status/`end_time` otherwise, so a list answered just before a finish can't undo it), and a row missing
   from the answer just stays.
-- **Sign-out** (*decided 2026-11-24*): `FixedSessionsSync.clearWhenSignedOut` (started with Koin, runs for
-  the process's life) deletes every fixed row, cascading to streams and measurements, whenever no one is
-  signed in — at launch too — so the next account never sees them. Mobile rows stay. Legacy
-  `LogoutService` clears the whole DB.
+- **Sign-out** (*decided 2026-11-24, widened 2026-12-11*): `AccountDataWiper` (started with Koin, runs for
+  the process's life) deletes every session, fixed and mobile, cascading to streams and measurements,
+  whenever no one is signed in — at launch too — so the next account never sees them. Like legacy
+  `LogoutService`, which clears the whole DB.
 - **Start time is never null** (*decided 2026-11-24*): the backend sets `start_time` when the session is
   created, before any measurement, so `sessions.start_time` stays NOT NULL. (The spec marks it nullable
   without saying when; a `/fixed_sessions` entry without one is skipped by `FixedSessionsSync`, logged.)

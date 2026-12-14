@@ -137,7 +137,8 @@ AirBeam fixed (roof-mounted) sessions — the AirBeamMini path this project is b
 Optional: `is_indoor` (default false), `time_zone` (IANA — **required for indoor sessions**, which send
 placeholder coords `200, 200`; otherwise derived from lat/lng).
 
-- `device.mac_address` is "any stable device id — not necessarily a hardware MAC".
+- `device.mac_address` is "any stable device id — not necessarily a hardware MAC". Clients must send the id
+  from the advertised name (rewrite fix pending) — see [Devices](#devices--airbeam-management-proposed-to-be-2026-12-11-not-in-the-spec-yet).
 - Shipped app versions may still send the device object under the key `airbeam`.
 
 **`201` response:**
@@ -355,6 +356,29 @@ by the same user holds the lock — retry the same body. No `timezone_offset` an
 
 The legacy endpoints list and delete only `above` alerts, so a client still on them can't see or remove a
 `below` one. App: `data/network/ThresholdAlertApi.kt` (path picked by `DataSource`) → `alerts/ThresholdAlerts.kt`.
+
+## Devices — AirBeam management (*proposed to BE 2026-12-11, not in the spec yet*)
+
+For the Settings → AirBeam management screens. "Connected", battery, memory and clear-storage come
+over BLE; the backend only lists devices and renames them. A device appears once a session
+create registers it — no register endpoint, no delete (not in the design).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/v3/devices` | The user's **AirBeams** (exclude Phone Microphone): `mac_address`, `model`, `name`, `last_used_at` |
+| PATCH | `/api/v3/devices/{mac_address}` | `{ name }`; empty name resets it to the default. Max length TBD |
+
+- **Identifier** = `mac_address` = the id from the advertised name (`24587CACA6B4`); see
+  [`DOMAIN_KNOWLEDGE.md` → Device identity](./DOMAIN_KNOWLEDGE.md). BE to match it case-insensitively.
+- **`name` is a user setting.** Session create ignores `device.name` (old apps keep sending the
+  session title — harmless). Default name = `<model>:<mac_address>`, e.g. `AirBeamMini:24587CACA6B4`,
+  the same string the device advertises and legacy stores as `sensor_package_name`. Set on first
+  registration, on reset, and by the migration over existing rows (which hold session titles).
+- **`last_used_at`** = latest measurement time, UTC epoch, nullable; kept on the device row, not
+  computed per request.
+- **Migration** must also merge rows that are one AirBeam under different ids (see the rewrite note in
+  Device identity) and fix `model`, which legacy hardcoded to `AirBeamMini` — derive it from the
+  streams' `sensor_package_name`, and let later creates update it.
 
 ## App configuration — tag `Mobile app: App configuration`
 

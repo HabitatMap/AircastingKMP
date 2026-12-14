@@ -24,7 +24,7 @@ SELECT uuid
 FROM sessions
 WHERE type = 'MOBILE' AND is_finished_on_server = 1 AND deleted = 0;
 
--- Signed out: the server keeps them. A session still uploading stays, so nothing recorded is lost.
-deleteAllOnServer:
-DELETE FROM sessions
-WHERE type = 'MOBILE' AND is_finished_on_server = 1;
+-- What blocks sign-out: a mobile recording still running, or waiting for its AirBeam to come back.
+countRecording:
+SELECT COUNT(*) FROM sessions
+WHERE type = 'MOBILE' AND status IN ('RECORDING', 'DISCONNECTED');

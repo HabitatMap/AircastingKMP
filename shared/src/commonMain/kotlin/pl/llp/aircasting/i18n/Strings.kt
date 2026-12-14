@@ -249,6 +249,12 @@ interface Strings {
   val accountNewPasswordLabel: String
   val accountConfirmPasswordLabel: String
   val accountSignOut: String
+  val signOutRecordingTitle: String
+  val signOutRecordingBody: String
+  val signOutUnsentTitle: String
+  val signOutUnsentBody: String
+  val signOutAnyway: String
+  val ok: String
   val accountDeleteAccount: String
   val accountSave: String
   val accountUpdateFailed: String

@@ -37,6 +37,8 @@ fun AccountRoute(onBack: () -> Unit) {
       }
     },
     onSignOut = vm::signOut,
+    onSignOutDiscard = vm::discardUnsentAndSignOut,
+    onSignOutDismissed = vm::dismissSignOut,
     onDeleteAccount = vm::startAccountDeletion,
     onDeletionConfirmed = vm::sendDeletionCode,
     onDeletionCodeSubmit = vm::submitDeletionCode,

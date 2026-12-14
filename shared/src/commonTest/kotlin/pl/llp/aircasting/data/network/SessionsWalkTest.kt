@@ -133,6 +133,25 @@ class SessionsWalkTest {
     job.cancel()
   }
 
+  @Test
+  fun `a sign in that waits on the previous account pull to refresh still gets its own walk`() = runTest {
+    auth.start("token-a", PROFILE)
+    val job = launch { walk.walkOnEverySignIn() }
+    runCurrent()
+    val gate = CompletableDeferred<Unit>().also { fixedGate = it }
+    launch { walk.refreshNow() } // account A pulls to refresh: still walking
+    runCurrent()
+    auth.end()
+    auth.start("token-b", PROFILE)
+    runCurrent()
+
+    gate.complete(Unit)
+    runCurrent()
+
+    assertEquals(3, fixedWalks) // A at launch, A pulled, B signed in
+    job.cancel()
+  }
+
   private fun TestScope.later(by: Duration) {
     now += by
     runCurrent()

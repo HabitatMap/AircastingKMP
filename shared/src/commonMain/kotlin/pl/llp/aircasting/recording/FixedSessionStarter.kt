@@ -36,13 +36,16 @@ sealed interface FixedStartResult {
 /**
  * Starts a fixed session over an already connected [link] (DOMAIN_KNOWLEDGE.md "Starting a fixed
  * session"). Registers it on the backend first: the AirBeam needs a token from that answer, and Mini V2
- * also its sensor_type_ids. Stores nothing locally — the AirBeam uploads by itself.
+ * also its sensor_type_ids. Once the AirBeam runs, [refresh] pulls the session from the backend into
+ * the DB; the AirBeam uploads its readings by itself.
  */
 class FixedSessionStarter(
   private val link: AirBeamLink,
   /** The phone's standard UTC offset in whole hours, which V1 Wi-Fi configs carry ([standardOffsetHours]). */
   private val zoneOffsetHours: () -> Int,
   private val register: suspend (NewFixedSession) -> RegisteredFixedSession?,
+  /** Pulls the started session into the DB so Active shows it at once (docs/SYNC.md §1). Must not throw. */
+  private val refresh: suspend (Uuid) -> Unit = {},
 ) {
   private val log = Logger.withTag("FixedSessionStarter")
 
@@ -77,6 +80,7 @@ class FixedSessionStarter(
     if (result != ConfigResult.Success) return FixedStartResult.DeviceFailed(result, pending)
     link.disconnect()
     log.i { "Fixed ${session.uuid} running on ${session.device.name}" }
+    refresh(session.uuid)
     return FixedStartResult.Started
   }
 

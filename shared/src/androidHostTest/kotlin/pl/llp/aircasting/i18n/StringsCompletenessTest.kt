@@ -43,6 +43,7 @@ class StringsCompletenessTest {
     "thresholdMax",
     "pastSessionsMin", // "Min." / "Max." are French too
     "pastSessionsMax",
+    "ok", // "OK" is the French button label too
     "customServerUrlLabel",
     "customServerPortLabel",
     "newSessionDeviceAirBeamHeader",

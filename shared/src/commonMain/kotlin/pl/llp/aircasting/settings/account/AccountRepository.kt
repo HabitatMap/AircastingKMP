@@ -30,7 +30,6 @@ class AccountUpdateRejected(
 interface AccountRepository {
   val storedProfile: AccountProfile?
   suspend fun profile(): AccountProfile
-  suspend fun signOut()
   suspend fun requestPasswordReset(login: String)
   suspend fun requestAccountDeletion()
   suspend fun confirmAccountDeletion(code: String)
@@ -65,8 +64,6 @@ class NetworkAccountRepository(
     return update(token, UpdateAccountParams(username = name, email = email)).toProfile()
       .also { session.updateProfile(token, it) }
   }
-
-  override suspend fun signOut() = session.end()
 
   override suspend fun requestPasswordReset(login: String) = api.requestPasswordReset(login)
 

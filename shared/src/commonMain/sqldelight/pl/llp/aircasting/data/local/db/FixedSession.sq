@@ -47,8 +47,3 @@ selectStoredFixedUuids:
 SELECT uuid
 FROM sessions
 WHERE type = 'FIXED' AND deleted = 0;
-
--- Signed out: they're the account's own sessions. Cascades to their streams and measurements.
-deleteAllFixed:
-DELETE FROM sessions
-WHERE type = 'FIXED';

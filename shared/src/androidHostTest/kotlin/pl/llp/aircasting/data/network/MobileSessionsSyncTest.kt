@@ -11,10 +11,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import pl.llp.aircasting.data.auth.AccountProfile
 import pl.llp.aircasting.data.auth.StoredAuthSession
@@ -42,6 +40,18 @@ class MobileSessionsSyncTest {
   private var failingMeasurements = false
   private var notesJson = "[]"
   private var failingPhoto = false
+  /** Runs while a request is in flight, before it answers: e.g. a sign out racing a sync. */
+  private var onRequest: () -> Unit = {}
+
+  @Test
+  fun a_walk_page_that_answers_after_sign_out_is_not_stored() = runTest {
+    auth.start("user-token", PROFILE)
+    onRequest = { auth.end() }
+
+    sync().syncAll()
+
+    assertEquals(emptyList(), past())
+  }
 
   @Test
   fun the_walk_requests_every_page_with_the_user_token_and_a_20s_timeout() = runTest {
@@ -184,23 +194,6 @@ class MobileSessionsSyncTest {
   fun signed_out_the_walk_asks_nothing_and_reports_incomplete() = runTest {
     assertEquals(false, sync().syncAll())
     assertEquals(emptyList(), requests)
-  }
-
-  @Test
-  fun signing_out_deletes_the_sessions_the_server_has_but_not_one_still_uploading() = runTest {
-    auth.start("user-token", PROFILE)
-    sync().syncAll()
-    insertLocalRecording("local")
-    val sync = sync()
-    backgroundScope.launch { sync.clearWhenSignedOut() } // never returns; cancelled with the test
-    runCurrent()
-    assertEquals("Commute", db.sessionQueries.selectSessionByUuid("m1").executeAsOne().name) // signed in: kept
-
-    auth.end()
-    runCurrent()
-
-    assertEquals(null, db.sessionQueries.selectSessionByUuid("m1").executeAsOneOrNull())
-    assertEquals("My walk", db.sessionQueries.selectSessionByUuid("local").executeAsOne().name)
   }
 
   @Test
@@ -425,6 +418,7 @@ class MobileSessionsSyncTest {
         dispatcher = UnconfinedTestDispatcher(testScheduler)
         addHandler { request ->
           requests += request
+          onRequest()
           val path = request.url.encodedPath
           val page = request.url.parameters["page"]?.toInt()
           val uuid = path.removePrefix("/api/v3/mobile_sessions/")

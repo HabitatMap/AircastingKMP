@@ -82,6 +82,10 @@ VALUES (?, ?, ?, ?, ?, ?);
 deleteOverride:
 DELETE FROM threshold_overrides WHERE sensor_name = :sensorName;
 
+-- Sign-out: the user's edits go with the account; the server defaults stay.
+deleteAllOverrides:
+DELETE FROM threshold_overrides;
+
 -- threshold_sets refresh: replaces defaults + aliases wholesale, inside one transaction.
 deleteDefaults:
 DELETE FROM threshold_defaults;

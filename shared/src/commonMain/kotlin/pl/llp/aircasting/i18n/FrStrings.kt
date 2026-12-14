@@ -205,6 +205,15 @@ object FrStrings : Strings {
   override val accountNewPasswordLabel = "Nouveau mot de passe"
   override val accountConfirmPasswordLabel = "Confirmez le nouveau mot de passe"
   override val accountSignOut = "Se déconnecter"
+  override val signOutRecordingTitle = "Enregistrement en cours"
+  override val signOutRecordingBody =
+    "Arrêtez votre session mobile avant de vous déconnecter, afin qu'elle soit envoyée sur votre compte."
+  override val signOutUnsentTitle = "Certaines sessions ne sont pas envoyées"
+  override val signOutUnsentBody =
+    "Impossible de joindre le serveur. Si vous vous déconnectez maintenant, les sessions non envoyées " +
+      "seront supprimées de ce téléphone."
+  override val signOutAnyway = "Se déconnecter quand même"
+  override val ok = "OK"
   override val accountDeleteAccount = "Supprimer le compte"
   override val accountSave = "Enregistrer"
   override val accountUpdateFailed =

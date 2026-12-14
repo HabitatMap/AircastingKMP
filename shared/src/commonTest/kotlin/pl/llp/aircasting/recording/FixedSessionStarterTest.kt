@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 /** Fixed start: register on the backend, then configure the AirBeam (DOMAIN_KNOWLEDGE.md "Starting a fixed session"). */
 class FixedSessionStarterTest {
@@ -21,10 +22,45 @@ class FixedSessionStarterTest {
   private var registration: RegisteredFixedSession? = REGISTERED
   private var createFails = false
 
-  private val starter = FixedSessionStarter(link, zoneOffsetHours = { 2 }) { session ->
-    registered += session
-    if (createFails) error("500 from the backend")
-    registration
+  private val refreshed = mutableListOf<Uuid>()
+
+  private val starter = FixedSessionStarter(
+    link,
+    zoneOffsetHours = { 2 },
+    register = { session ->
+      registered += session
+      if (createFails) error("500 from the backend")
+      registration
+    },
+    refresh = { refreshed += it },
+  )
+
+  /** Active shows only what the DB holds: pull the new session in now, not on the next 60 s list sync. */
+  @Test
+  fun a_started_session_is_synced_from_the_backend_right_away() = runTest {
+    starter.start(MINI_V2, DETAILS, OUTDOOR, WIFI)
+
+    assertEquals(listOf(registered.single().uuid), refreshed)
+  }
+
+  @Test
+  fun a_retry_that_succeeds_syncs_the_session_it_configured() = runTest {
+    link.configureResult = ConfigResult.WifiPassFailure
+    val failed = starter.start(MINI_V2, DETAILS, OUTDOOR, WIFI) as FixedStartResult.DeviceFailed
+    link.configureResult = ConfigResult.Success
+
+    starter.configure(failed.pending!!, WIFI)
+
+    assertEquals(listOf(registered.single().uuid), refreshed)
+  }
+
+  @Test
+  fun a_device_failure_syncs_nothing() = runTest {
+    link.configureResult = ConfigResult.WifiPassFailure
+
+    starter.start(MINI_V2, DETAILS, OUTDOOR, WIFI)
+
+    assertTrue(refreshed.isEmpty())
   }
 
   @Test

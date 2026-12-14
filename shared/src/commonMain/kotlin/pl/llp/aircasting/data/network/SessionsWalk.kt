@@ -35,6 +35,8 @@ class SessionsWalk(
   private var lastComplete: Instant? = null
   /** Walks finished so far: a trigger that waited on the lock sees it moved. */
   @Volatile private var finishedWalks = 0
+  /** The token the last walk ran with: it covers a waiting trigger only for that same account. */
+  private var lastWalkToken: String? = null
   private val _walking = MutableStateFlow(false)
 
   override val refreshing: StateFlow<Boolean> = _walking.asStateFlow()
@@ -53,11 +55,14 @@ class SessionsWalk(
 
   private suspend fun walk(force: Boolean) {
     val finishedBefore = finishedWalks
+    val token = auth.state.value.tokenOrNull
     mutex.withLock {
-      // A walk ran while this one waited on the lock: it covers this trigger.
-      if (finishedWalks != finishedBefore) return
+      // A walk for this same account ran while this one waited on the lock: it covers this trigger.
+      // One for the previous account doesn't: a sign in must walk for the new one.
+      if (finishedWalks != finishedBefore && lastWalkToken == token) return
       if (!force && lastComplete?.let { clock.now() - it < minInterval } == true) return
       _walking.value = true
+      lastWalkToken = auth.state.value.tokenOrNull
       try {
         val complete = coroutineScope {
           val fixedDone = async { fixed() }

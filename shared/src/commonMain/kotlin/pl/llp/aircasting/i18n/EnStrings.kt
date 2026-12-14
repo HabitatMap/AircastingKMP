@@ -187,6 +187,14 @@ object EnStrings : Strings {
   override val accountNewPasswordLabel = "New password"
   override val accountConfirmPasswordLabel = "Confirm new password"
   override val accountSignOut = "Sign out"
+  override val signOutRecordingTitle = "Recording in progress"
+  override val signOutRecordingBody = "Stop your mobile session before signing out, so it can be uploaded to your account."
+  override val signOutUnsentTitle = "Some sessions aren't uploaded"
+  override val signOutUnsentBody =
+    "We couldn't reach the server. If you sign out now, sessions that haven't been uploaded " +
+      "will be deleted from this phone."
+  override val signOutAnyway = "Sign out anyway"
+  override val ok = "OK"
   override val accountDeleteAccount = "Delete account"
   override val accountSave = "Save"
   override val accountUpdateFailed = "Couldn't save. Check your connection and try again."

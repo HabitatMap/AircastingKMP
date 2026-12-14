@@ -61,6 +61,7 @@ import pl.llp.aircasting.alerts.ThresholdAlerts
 import pl.llp.aircasting.alerts.ThresholdAlertsViewModel
 import pl.llp.aircasting.data.network.ThresholdSetsApi
 import pl.llp.aircasting.data.network.createAircastingHttpClient
+import pl.llp.aircasting.data.local.AccountDataWiper
 import pl.llp.aircasting.data.network.upload.MobileUploadLoop
 import pl.llp.aircasting.domain.StationStream
 import pl.llp.aircasting.domain.ThresholdDefaultsSync
@@ -89,7 +90,9 @@ import pl.llp.aircasting.recording.RecordingEngine
 import pl.llp.aircasting.recording.standardOffsetHours
 import pl.llp.aircasting.scan.ScanViewModel
 import pl.llp.aircasting.settings.account.AccountRepository
+import pl.llp.aircasting.settings.account.AccountSignOut
 import pl.llp.aircasting.settings.account.AccountViewModel
+import pl.llp.aircasting.settings.account.UploadingSignOut
 import pl.llp.aircasting.settings.account.NetworkAccountRepository
 import pl.llp.aircasting.settings.app.AppSettingsRepository
 import pl.llp.aircasting.battery.BatteryMonitor
@@ -165,6 +168,7 @@ val recordModule = module {
   }
   single { BatteryNotificationPrompt(get()) }
   single {
+    val sync = get<FixedSessionsSync>()
     FixedSessionStarter(
       link = get(),
       zoneOffsetHours = {
@@ -172,6 +176,7 @@ val recordModule = module {
         zone.standardOffsetHours(Clock.System.todayIn(zone).year)
       },
       register = get<FixedSessionRegistrar>()::register,
+      refresh = { uuid -> sync.syncSession(uuid.toString()) },
     )
   }
   viewModelOf(::PastSessionsViewModel)
@@ -245,6 +250,8 @@ val accountModule = module {
   single<AuthRepository> { NetworkAuthRepository(get(), get()) }
   viewModelOf(::AuthViewModel)
   single<AccountRepository> { NetworkAccountRepository(get(), get()) }
+  single { AccountDataWiper(get(), get()) }
+  single<AccountSignOut> { UploadingSignOut(get(), get<MobileUploadLoop>()::drainOnce, get()) }
   viewModelOf(::AccountViewModel)
   viewModelOf(::ForgotPasswordViewModel)
 }
@@ -310,12 +317,8 @@ private fun startUploadLoop(koin: Koin) {
 
 /** Runs for the life of the process; nothing cancels it. */
 private fun clearSessionsOnSignOut(koin: Koin) {
-  val fixed = koin.get<FixedSessionsSync>()
-  val mobile = koin.get<MobileSessionsSync>()
-  CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-    launch { fixed.clearWhenSignedOut() }
-    launch { mobile.clearWhenSignedOut() }
-  }
+  val wiper = koin.get<AccountDataWiper>()
+  CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { wiper.wipeWhenSignedOut() }
 }
 
 /** Runs for the life of the process: the list walk at launch (if signed in) and on every sign-in. */

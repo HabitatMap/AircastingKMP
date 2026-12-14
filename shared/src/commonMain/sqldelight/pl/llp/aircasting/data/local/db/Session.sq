@@ -68,6 +68,10 @@ deleteSession:
 DELETE FROM sessions
 WHERE uuid = :uuid;
 
+-- Sign-out: every session of every type. Streams, measurements, notes and pending uploads cascade.
+deleteAllSessions:
+DELETE FROM sessions;
+
 updateDetails:
 UPDATE sessions
 SET name = :name, tags = :tags

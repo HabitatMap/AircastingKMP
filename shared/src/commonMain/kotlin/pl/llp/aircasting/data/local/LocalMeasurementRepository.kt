@@ -54,6 +54,10 @@ class LocalMeasurementRepository(
   override suspend fun lastTime(streamId: Long): Instant? = withContext(ioDispatcher) {
     queries.selectLastTimeByStream(streamId).executeAsOneOrNull()
   }
+  override suspend fun lastLocation(sessionUuid: String): GeoLocation? = withContext(ioDispatcher) {
+    queries.selectLastLocationBySession(sessionUuid).executeAsOneOrNull()
+      ?.let { row -> GeoLocation(row.latitude!!, row.longitude!!) }
+  }
 }
 
 internal fun Measurements.toDomain() = Measurement(

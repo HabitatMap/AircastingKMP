@@ -25,18 +25,12 @@ class DeviceReportedStateTest {
     val status = byteArrayOf(0x01, 0x36) + savedUuidBytes + byteArrayOf(0x01)
     assertEquals(DeviceReportedState.HasSavedSession(savedUuid, 0), DeviceReportedState.from(status))
   }
+
   // §3: 0x00 Idle -> [0x00, battery_u8]
   @Test
   fun idle_opcode_parses_to_Idle() {
     val status = byteArrayOf(0x00, 0x36) // battery 54%
     assertEquals(DeviceReportedState.Idle, DeviceReportedState.from(status))
-  }
-
-  // §3: 0x01 HasSavedSession -> [0x01, battery, uuid16, has_meas, filesize8]
-  @Test
-  fun has_saved_session_opcode_parses_to_HasSavedSession() {
-    val status = byteArrayOf(0x01, 0x36) + ByteArray(25) // rest is payload we ignore
-    assertEquals(DeviceReportedState.HasSavedSession, DeviceReportedState.from(status))
   }
 
   // §3: 0x02 Running -> [0x02, battery, uuid16]

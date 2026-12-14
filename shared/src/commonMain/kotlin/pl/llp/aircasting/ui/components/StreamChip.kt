@@ -16,7 +16,8 @@ import androidx.compose.ui.unit.dp
 import pl.llp.aircasting.ui.theme.LocalBrandColors
 
 /**
- * Figma stream "Tag": 28dp pill, 1dp border, brand-accent border + tint when selected.
+ * Figma stream "Tag": 32dp pill (labelLarge's 20sp line + 6dp top/bottom), 1dp border,
+ * brand-accent border + tint when selected.
  * Not SelectableChip — that's the 44dp, 10dp-corner option tile.
  */
 @Composable
@@ -29,6 +30,6 @@ fun StreamChip(label: String, selected: Boolean, onClick: () -> Unit) {
     contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
     border = BorderStroke(1.dp, if (selected) colors.primary else colors.outlineVariant),
   ) {
-    Text(label, Modifier.padding(start = 12.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), style = MaterialTheme.typography.labelSmall)
+    Text(label, Modifier.padding(start = 12.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), style = MaterialTheme.typography.labelLarge)
   }
 }

@@ -11,18 +11,17 @@ import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
 import pl.llp.aircasting.data.auth.AuthSession
 import pl.llp.aircasting.data.auth.AuthState
-import pl.llp.aircasting.domain.DataSource
 import pl.llp.aircasting.domain.StationDetails
 import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.i18n.LocalStrings
 
 /**
- * Whether the server can alert on this station. It looks the stream up in its `sessions` table
- * (`StreamsRepository#find_by_session_uuid_and_sensor_name`), so gov stations are out; a finished session
- * gets no new readings; mobile is out as in legacy.
+ * Whether the server can alert on this station: a live AirBeam fixed session or a government station
+ * (`/api/v3/stations/{uuid}/threshold_alerts`, *2026-12-11*). A finished session gets no new readings; mobile
+ * is out as in legacy.
  */
 val StationDetails.acceptsAlerts: Boolean
-  get() = source == DataSource.AirBeam && type == SessionType.FIXED && endTime == null
+  get() = type == SessionType.FIXED && endTime == null
 
 val StationDetails.alertStreams: List<AlertStream> get() = streams.map { AlertStream(it.sensorName, it.unitSymbol) }
 

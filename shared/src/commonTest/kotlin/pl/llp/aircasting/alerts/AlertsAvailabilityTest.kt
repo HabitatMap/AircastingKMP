@@ -30,8 +30,8 @@ class AlertsAvailabilityTest {
   }
 
   @Test
-  fun `a government station does not because the server has no stream for it`() {
-    assertFalse(airBeam.copy(source = DataSource.Government).acceptsAlerts)
+  fun `a government station takes alerts too`() {
+    assertTrue(airBeam.copy(source = DataSource.Government).acceptsAlerts)
   }
 
   @Test

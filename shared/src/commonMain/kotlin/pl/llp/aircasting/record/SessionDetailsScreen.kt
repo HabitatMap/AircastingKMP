@@ -44,6 +44,7 @@ import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.platform.LocalFocusManager
 import pl.llp.aircasting.ui.components.aircastingSegmentedButtonColors
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -273,6 +274,7 @@ internal fun TagsField(
   val strings = LocalStrings.current
   val colors = MaterialTheme.colorScheme
   val fieldState = rememberReportingFieldState(draft, onDraft)
+  val focus = LocalFocusManager.current
   LaunchedEffect(draft) {
     if (fieldState.text.toString() != draft) fieldState.setTextAndPlaceCursorAtEnd(draft)
   }
@@ -309,7 +311,8 @@ internal fun TagsField(
         cursorBrush = SolidColor(colors.primary),
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        onKeyboardAction = { onCommit() },
+        // Done commits the word typed; with nothing typed it closes the keyboard.
+        onKeyboardAction = { if (fieldState.text.isBlank()) focus.clearFocus() else onCommit() },
         decorator = { innerField ->
           Box {
             if (fieldState.text.isEmpty() && chips.isEmpty()) {
@@ -349,6 +352,7 @@ internal fun SessionField(
   keyboardType: KeyboardType = KeyboardType.Text,
 ) {
   val strings = LocalStrings.current
+  val focus = LocalFocusManager.current
   val fieldState = rememberReportingFieldState(value, onValueChange)
   TextField(
     state = fieldState,
@@ -371,6 +375,7 @@ internal fun SessionField(
     supportingText = hint?.let { { Text(it) } },
     isError = isError,
     keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+    onKeyboardAction = { performDefault -> if (imeAction == ImeAction.Done) focus.clearFocus() else performDefault() },
     lineLimits = TextFieldLineLimits.SingleLine,
     colors = sessionFieldColors(),
   )
@@ -388,6 +393,7 @@ private fun PasswordField(
 ) {
   val strings = LocalStrings.current
   var revealed by rememberSaveable { mutableStateOf(false) }
+  val focus = LocalFocusManager.current
   SecureTextField(
     state = rememberReportingFieldState(value, onValueChange),
     modifier = Modifier.fillMaxWidth(),
@@ -405,6 +411,9 @@ private fun PasswordField(
       }
     },
     supportingText = { Text(hint) },
+    // The last field of the Wi-Fi form: Done closes the keyboard.
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+    onKeyboardAction = { focus.clearFocus() },
     colors = sessionFieldColors(),
   )
 }

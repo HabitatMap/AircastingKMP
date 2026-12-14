@@ -10,78 +10,90 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import pl.llp.aircasting.domain.DataSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
- * `/api/fixed/threshold_alerts` as the backend implements it (`Api::Fixed::ThresholdAlertsController`):
- * token as HTTP Basic, create body wrapped in `data`, `frequency` in hours.
+ * `/api/v3/fixed_sessions/{uuid}/threshold_alerts`: bearer auth, one entry per stream with an `above` and a
+ * `below` (null = none), and PUT replaces the caller's whole set on the session. Government stations have
+ * the same API under `/api/v3/stations/{uuid}`.
  */
 class ThresholdAlertsApiTest {
 
   private val requests = mutableListOf<HttpRequestData>()
 
-  private fun api(body: String, status: HttpStatusCode = HttpStatusCode.OK) = ThresholdAlertsApi(
+  private fun api(body: String = AlertList) = ThresholdAlertsApi(
     createAircastingHttpClient(
       MockEngine { request ->
         requests += request
-        respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+        respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
       }
     )
   )
 
   @Test
-  fun `alerts sends the token as basic auth with X as the password`() = runTest {
-    api("[]").alerts("tok-123")
+  fun `alerts gets the session's alerts with bearer auth`() = runTest {
+    api().alerts("tok-123", "uuid-1", DataSource.AirBeam)
 
-    // base64("tok-123:X"): the alerts controller only reads Basic, unlike the v3 endpoints.
-    assertEquals("Basic dG9rLTEyMzpY", requests.single().headers[HttpHeaders.Authorization])
+    val request = requests.single()
+    assertEquals(HttpMethod.Get, request.method)
+    assertEquals("/api/v3/fixed_sessions/uuid-1/threshold_alerts", request.url.encodedPath)
+    assertEquals("Bearer tok-123", request.headers[HttpHeaders.Authorization])
   }
 
   @Test
-  fun `alerts parses the server list`() = runTest {
-    val alerts = api(AlertList).alerts("tok-123")
+  fun `alerts parses both directions and a missing one as null`() = runTest {
+    assertEquals(Parsed, api().alerts("tok-123", "uuid-1", DataSource.AirBeam))
+  }
+
+  @Test
+  fun `replace puts the whole set and returns what the server stored`() = runTest {
+    val stored = api().replace("tok-123", "uuid-1", DataSource.AirBeam, Parsed)
+
+    val request = requests.single()
+    assertEquals(HttpMethod.Put, request.method)
+    assertEquals("/api/v3/fixed_sessions/uuid-1/threshold_alerts", request.url.encodedPath)
+    assertEquals("Bearer tok-123", request.headers[HttpHeaders.Authorization])
+    val alerts = Json.parseToJsonElement((request.body as TextContent).text).jsonObject.getValue("alerts").jsonArray
+    val pm25 = alerts[0].jsonObject
+    assertEquals("AirBeam3-PM2.5", pm25.getValue("sensor_name").jsonPrimitive.content)
+    val above = pm25.getValue("above").jsonObject
+    assertEquals(35.5, above.getValue("threshold_value").jsonPrimitive.content.toDouble())
+    assertEquals(1, above.getValue("frequency").jsonPrimitive.content.toInt())
+    assertEquals(5.0, pm25.getValue("below").jsonObject.getValue("threshold_value").jsonPrimitive.content.toDouble())
+    // No alert that way: the key is left out, which the server reads the same as null.
+    assertFalse("below" in (alerts[1] as JsonObject))
+    assertEquals(Parsed, stored)
+  }
+
+  @Test
+  fun `a government station reads and saves under stations`() = runTest {
+    val api = api()
+    api.alerts("tok-123", "gov-1", DataSource.Government)
+    api.replace("tok-123", "gov-1", DataSource.Government, emptyList())
 
     assertEquals(
-      listOf(ThresholdAlertDto(7, "uuid-1", "AirBeam3-PM2.5", 35.5, frequency = 24, timezoneOffset = -18000)),
-      alerts,
+      listOf("/api/v3/stations/gov-1/threshold_alerts", "/api/v3/stations/gov-1/threshold_alerts"),
+      requests.map { it.url.encodedPath },
     )
-    assertEquals("/api/fixed/threshold_alerts", requests.single().url.encodedPath)
-  }
-
-  @Test
-  fun `createAlert posts the alert wrapped in data and returns its id`() = runTest {
-    val id = api("""{"id":42}""", HttpStatusCode.Created)
-      .createAlert("tok-123", NewThresholdAlertDto("uuid-1", "AirBeam3-PM2.5", 35.5, frequency = 1, timezoneOffset = 3600))
-
-    val request = requests.single()
-    assertEquals(HttpMethod.Post, request.method)
-    assertEquals("Basic dG9rLTEyMzpY", request.headers[HttpHeaders.Authorization])
-    val data = Json.parseToJsonElement((request.body as TextContent).text).jsonObject.getValue("data").jsonObject
-    assertEquals("uuid-1", data.getValue("session_uuid").jsonPrimitive.content)
-    assertEquals("AirBeam3-PM2.5", data.getValue("sensor_name").jsonPrimitive.content)
-    assertEquals(35.5, data.getValue("threshold_value").jsonPrimitive.content.toDouble())
-    assertEquals(1, data.getValue("frequency").jsonPrimitive.content.toInt())
-    assertEquals(3600, data.getValue("timezone_offset").jsonPrimitive.content.toInt())
-    assertEquals(42L, id)
-  }
-
-  @Test
-  fun `deleteAlert deletes by id`() = runTest {
-    api("", HttpStatusCode.NoContent).deleteAlert("tok-123", 7)
-
-    val request = requests.single()
-    assertEquals(HttpMethod.Delete, request.method)
-    assertEquals("/api/fixed/threshold_alerts/7", request.url.encodedPath)
-    assertEquals("Basic dG9rLTEyMzpY", request.headers[HttpHeaders.Authorization])
   }
 
   private companion object {
     val AlertList = """
-      [{"id":7,"session_uuid":"uuid-1","sensor_name":"AirBeam3-PM2.5","threshold_value":35.5,
-        "frequency":24,"timezone_offset":-18000}]
+      [{"sensor_name":"AirBeam3-PM2.5","above":{"threshold_value":35.5,"frequency":1},
+        "below":{"threshold_value":5.0,"frequency":24}},
+       {"sensor_name":"AirBeam3-RH","above":{"threshold_value":80.0,"frequency":24},"below":null}]
     """.trimIndent()
+
+    val Parsed = listOf(
+      StreamAlertsDto("AirBeam3-PM2.5", above = AlertSettingDto(35.5, 1), below = AlertSettingDto(5.0, 24)),
+      StreamAlertsDto("AirBeam3-RH", above = AlertSettingDto(80.0, 24), below = null),
+    )
   }
 }

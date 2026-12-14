@@ -57,8 +57,8 @@ class NewSessionViewModel(
     // so Start usually finds a fix ready. Stops with the wizard.
     viewModelScope.launch { location.track() }
     // Known before Next is tapped, so the wizard routes to the Bluetooth step instead of showing
-    // the next screen and swapping it out. Not watched for the phone mic: on iOS the first
-    // CBCentralManager is what raises the Bluetooth permission prompt.
+    // the next screen and swapping it out. Not watched for the phone mic: no reason to hold a
+    // CBCentralManager or receiver open for it.
     viewModelScope.launch {
       _state.map { it.form.usesAirBeam }.distinctUntilChanged().collectLatest { airBeam ->
         if (airBeam) radio.isOff.collect(::onBluetoothOff)

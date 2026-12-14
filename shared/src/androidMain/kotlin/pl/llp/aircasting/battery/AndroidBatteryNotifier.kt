@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import pl.llp.aircasting.i18n.Strings
+import pl.llp.aircasting.shared.R
 
 /**
  * Legacy `BatteryLevelService`'s notification: one ongoing notification, its own from the session's.
@@ -35,7 +36,7 @@ class AndroidBatteryNotifier(private val context: Context) : BatteryNotifier {
     val notification = builder
       .setContentTitle(strings.batteryNotificationTitle)
       .setContentText(notice.text(strings))
-      .setSmallIcon(android.R.drawable.ic_lock_idle_low_battery)
+      .setSmallIcon(R.drawable.ic_notification_battery)
       .setOngoing(true)
       .build()
     manager.notify(NotificationId, notification)

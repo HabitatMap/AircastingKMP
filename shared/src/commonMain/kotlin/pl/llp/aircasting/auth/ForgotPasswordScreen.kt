@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ fun ForgotPasswordScreen(
         onValueChange = onEmailChange,
         label = strings.forgotPasswordEmailLabel,
         keyboardType = KeyboardType.Email,
+        imeAction = ImeAction.Done,
       )
       StatusMessage(state.status)
       Spacer(Modifier.height(48.dp))

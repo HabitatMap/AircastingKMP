@@ -1,6 +1,7 @@
 package pl.llp.aircasting.settings.account
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.i18n.Strings
@@ -27,6 +30,7 @@ internal fun EditProfileDialog(
 ) {
   val strings = LocalStrings.current
   var value by remember(field) { mutableStateOf(current) }
+  val focus = LocalFocusManager.current
   AlertDialog(
     onDismissRequest = onDismiss,
     title = {
@@ -40,7 +44,9 @@ internal fun EditProfileDialog(
         label = { Text(if (field == ProfileField.Email) strings.authEmailLabel else strings.authUsernameLabel) },
         keyboardOptions = KeyboardOptions(
           keyboardType = if (field == ProfileField.Email) KeyboardType.Email else KeyboardType.Text,
+          imeAction = ImeAction.Done,
         ),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         isError = error != null,
         supportingText = error?.let { { Text(strings.describe(it), color = MaterialTheme.colorScheme.error) } },
         singleLine = true,

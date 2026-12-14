@@ -187,6 +187,9 @@ Paths below are under legacy `app/src/main/java/pl/llp/aircasting/`.
   decided at Next, with no screen shown and then swapped. Turning Bluetooth on moves to power-on;
   turning it off on power-on or the picker goes back to it. The Bluetooth permission screen still
   gates those steps (read synchronously; Android's enable request needs BLUETOOTH_CONNECT).
+  On iOS no `CBCentralManager` exists before that screen's Allow (`BluetoothAuthorization`), so
+  the system prompt shows there, not on the method step; until iOS has asked,
+  `IosBluetoothRadio.isOff` reports on (*decided 2026-12-10*).
 - After the picker's Next, `NewSessionStep.Connect` shows *Connecting* → *AirBeam connected* (Next
   to Details) or *Something went wrong* (Try again = back to the picker), as legacy
   `connect_airbeam/ConnectingAirBeamFragment` / `AirBeamConnectedFragment`. The outcome is
@@ -609,8 +612,11 @@ graph/map.
     newest point at that zoom instead of re-fitting the track. Leaving details forgets it.
     Legacy `MapContainer`: default = centre on the last measurement at the current zoom;
     `locate()` → `MapController.locateRequested` centres on the phone's last fix at zoom 16.
-  - **Finished session** (not built yet): default view frames the whole track; no Centre button
-    (`TrackMap(live = false)`).
+  - **Finished session** (past session from My Data, *confirmed 2026-12-10*): default view frames
+    the whole path and every dot (`fitCamera` over the track, 32 dp padding, capped at zoom 16);
+    no Centre button (`TrackMap(live = false)`). A pan/zoom is kept through screen off/on,
+    backgrounding, the Graph/Notes tabs and full screen; leaving details returns to the default
+    view next time.
   - The user's camera lives in `SessionMapViewModel` (per stream), so it survives the graph tab,
     the full-screen toggle, screen off and backgrounding, and resets when details are left.
     Not persisted across process death.
@@ -758,15 +764,20 @@ share (link or CSV file), follow/unfollow, threshold alerts. Follow/unfollow is
 measurements into the active-session table, adjusts a followed count.
 
 **Threshold alerts** (legacy `CreateThresholdAlertBottomSheetViewModel`, `ThresholdAlertRepository`;
-rewrite `alerts/`, *2026-12-03*). The **server** checks and emails (`ThresholdAlertsWorker`); the app only
-lists, creates and deletes alerts, online, nothing stored locally. Rules kept from legacy:
-- One row per stream; on/off, a value, frequency **Hourly (1) or Daily (24)** — hours on the wire. Any other
-  value from the server reads as Daily (`ThresholdAlertFrequency.build`).
-- Save sends only the diff; an edit is delete + create (no update endpoint). Rewrite sends all deletes first
-  (server allows one alert per user and stream); a failed request doesn't stop the others.
-- `timezone_offset` = the phone's current UTC offset in seconds (`TimezoneHelper`).
-- Offered on fixed sessions only. Legacy also mapped PurpleAir/OpenAQ sensor names to `PM2.5`/`O3` for gov
-  stations; the rewrite offers no alerts on gov (the server can't find their streams), so no mapping.
+rewrite `alerts/`, *2026-12-03*; moved to v3 with *below* alerts *2026-12-11*). The **server** checks and
+emails; the app only reads and replaces the user's alerts, online, nothing stored locally. Rules:
+- One card per stream: on/off, then a **below** and an **above** value (new in v3; legacy had above only),
+  each optional and with its own frequency **Hourly (1) or Daily (24)** — hours on the wire, a cooldown
+  between emails. Any other value from the server reads as Daily (legacy `ThresholdAlertFrequency.build`).
+  On with both blank, a typed non-number, or below ≥ above (the server refuses it) can't be saved.
+- Save is **one PUT of the full set** (`API_V3.md` → Threshold alerts), all or nothing, so a failed save
+  keeps the edits for another try. Alerts the server has on streams the screen doesn't show are sent back
+  unchanged, since anything left out is deleted. An unchanged form sends nothing.
+- No `timezone_offset` any more (legacy sent the phone's UTC offset; v3 dropped it).
+- Offered on live fixed AirBeam sessions and, since 2026-12-11, **government stations**
+  (`/api/v3/stations/{uuid}/threshold_alerts`). Legacy mapped PurpleAir/OpenAQ sensor names to `PM2.5`/`O3`
+  for gov; v3 takes the `Government-<type>` stream names Explore's station details already carry, so no
+  mapping.
 - Legacy converted a °C input to °F for temperature streams. The rewrite doesn't apply the temperature-unit
   setting anywhere yet, so the value is typed in the stream's own unit. Revisit when °C display lands.
 

@@ -1,8 +1,8 @@
 package pl.llp.aircasting.alerts
 
 /**
- * How often the server may email about one stream. Legacy offers only these two
- * (`ThresholdAlertFrequency`); the server stores hours.
+ * How often the server may email about one alert. Legacy offers only these two
+ * (`ThresholdAlertFrequency`); the server stores hours and accepts only 1 or 24.
  */
 enum class AlertFrequency(val hours: Int) {
   Hourly(1),
@@ -14,39 +14,13 @@ enum class AlertFrequency(val hours: Int) {
   }
 }
 
-/** What the user wants for one stream: email when it goes above [threshold]. */
+/** Email when a reading passes [threshold], at most once per [frequency]. */
 data class AlertSetting(val threshold: Double, val frequency: AlertFrequency)
 
-/** An alert the server has, on one of a session's streams. */
-data class ThresholdAlert(
-  val id: Long,
-  val sensorName: String,
-  val threshold: Double,
-  val frequency: AlertFrequency,
-) {
-  val setting: AlertSetting get() = AlertSetting(threshold, frequency)
-}
-
-sealed interface AlertChange {
-  data class Delete(val id: Long) : AlertChange
-  data class Create(val sensorName: String, val setting: AlertSetting) : AlertChange
-}
+enum class AlertDirection { Below, Above }
 
 /**
- * The requests that turn a session's [current] alerts into [wanted] (sensor name → setting, null = off).
- * A sensor not in [wanted] is left alone.
- *
- * The server has no update and allows one alert per user and stream, so an edit is delete + create, and
- * every delete goes first: a create for a stream that still has its old alert would be refused.
+ * The user's alerts on one stream, as the server has them: email when it goes [above] or drops [below] a
+ * value. Null = no alert that way. The server requires below < above when both are set.
  */
-fun alertChanges(current: List<ThresholdAlert>, wanted: Map<String, AlertSetting?>): List<AlertChange> {
-  val deletes = mutableListOf<AlertChange.Delete>()
-  val creates = mutableListOf<AlertChange.Create>()
-  wanted.forEach { (sensor, setting) ->
-    val existing = current.find { it.sensorName == sensor }
-    if (existing?.setting == setting) return@forEach
-    existing?.let { deletes += AlertChange.Delete(it.id) }
-    setting?.let { creates += AlertChange.Create(sensor, it) }
-  }
-  return deletes + creates
-}
+data class StreamAlerts(val sensorName: String, val above: AlertSetting?, val below: AlertSetting?)

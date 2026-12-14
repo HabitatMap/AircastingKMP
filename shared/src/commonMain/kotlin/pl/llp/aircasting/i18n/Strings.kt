@@ -486,10 +486,13 @@ interface Strings {
   val alertsTitle: String
   val alertsIntro: String
   val alertsNotifyAbove: String
+  val alertsNotifyBelow: String
   /** "NOW: 8 µg/m³" badge on a stream card. */
   fun alertsNow(value: String, unit: String): String
-  /** The line under an enabled stream's threshold. */
-  fun alertsSummary(stream: String, value: String, unit: String): String
+  /** The line under an enabled stream's values; [below] / [above] null when that one isn't set (never both). */
+  fun alertsSummary(stream: String, below: String?, above: String?, unit: String): String
+  /** Under a stream whose below value isn't lower than its above value. */
+  val alertsCrossed: String
   val alertsHourly: String
   val alertsDaily: String
   val alertsLoadFailed: String

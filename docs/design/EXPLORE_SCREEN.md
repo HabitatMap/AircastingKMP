@@ -67,8 +67,10 @@ Endpoints: `API_V3.md` → *Explore session details*.
 - Stationary map ← map `latitude`/`longitude`.
 - 48 h of measurements and 3 months of daily averages ← `fixed_streams/{id}` / `station_streams/{id}`.
 - Export ← `export_by_uuid.json` (AirBeam) / `station_streams/export` (gov). Both email a CSV.
-- Threshold alert CRUD ← `/api/fixed/threshold_alerts` (AirBeam; basic auth). **Built 2026-12-03:** the bell
-  (`ThresholdAlertsAction`) shows on live AirBeam fixed stations for a signed-in user and opens the alerts
+- Threshold alerts ← `GET/PUT /api/v3/fixed_sessions/{uuid}/threshold_alerts` (bearer; was the legacy
+  `/api/fixed/threshold_alerts` until 2026-12-11). **Built 2026-12-03:** the bell
+  (`ThresholdAlertsAction`) shows on live AirBeam fixed stations and gov stations (*2026-12-11*,
+  `/api/v3/stations/{uuid}/threshold_alerts`) for a signed-in user and opens the alerts
   screen (see `ACTIVE_SCREEN.md` → Set notification). Always the `notification_add` icon; the
   `notifications_active` state (frame 859:7445) would need the alerts fetched on each open — not built.
 - Default thresholds for "Reset to default" ← `threshold_sets`.
@@ -115,9 +117,9 @@ Endpoints: `API_V3.md` → *Explore session details*.
   address. Today this takes the chains above, one of them through a deprecated endpoint, and gov
   has no full-stream lookup at all.
 - A public share URL for someone else's session (`share_url` exists only on own sessions).
-- Threshold alerts for **government stations**: not possible today — the server looks the stream up in
-  its `sessions` table, which has no gov stations (checked in backend source 2026-12-03). No bell on gov.
-- Threshold alerts on **bearer** auth. They are basic-auth only, while the rest of v3 uses bearer.
+- ~~Threshold alerts for **government stations**~~ — done: `/api/v3/stations/{uuid}/threshold_alerts`
+  (2026-12-11); the bell shows on gov too.
+- ~~Threshold alerts on **bearer** auth~~ — done: v3 alerts endpoints (2026-12-11).
 - Server-side storage of the user's edited thresholds. `threshold_sets` is defaults only.
 
 ---

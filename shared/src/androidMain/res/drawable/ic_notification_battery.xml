@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AirBeam battery notification small icon (Figma node 882:16312, Material "battery_charging_30"). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M3,17C2.71667,17 2.47917,16.9042 2.2875,16.7125C2.09583,16.5208 2,16.2833 2,16V8C2,7.71667 2.09583,7.47917 2.2875,7.2875C2.47917,7.09583 2.71667,7 3,7H16.25L14.65,9H8V15H15L14.65,17H3ZM16.675,17L17.375,13H14L18.8,7H19.325L18.625,11H22L17.2,17H16.675Z" />
+</vector>

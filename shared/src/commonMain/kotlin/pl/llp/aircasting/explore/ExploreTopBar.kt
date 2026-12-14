@@ -22,6 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.jetbrains.compose.resources.painterResource
@@ -88,6 +92,7 @@ fun ExploreTopBar(
 @Composable
 internal fun SearchPill(query: String, placeholder: String, onQueryChange: (String) -> Unit, modifier: Modifier) {
   val colors = MaterialTheme.colorScheme
+  val focus = LocalFocusManager.current
   Row(
     modifier
       .height(56.dp)
@@ -103,6 +108,9 @@ internal fun SearchPill(query: String, placeholder: String, onQueryChange: (Stri
       modifier = Modifier.weight(1f),
       textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
       singleLine = true,
+      // Suggestions follow the typing, so the Search key only closes the keyboard.
+      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+      keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
       cursorBrush = SolidColor(colors.primary),
       decorationBox = { field ->
         if (query.isEmpty()) {

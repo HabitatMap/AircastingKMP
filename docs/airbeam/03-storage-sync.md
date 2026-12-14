@@ -193,9 +193,14 @@ it reads as 0, and the estimate is skipped.
 ## 5. App-side rules
 
 ### 5.1 Mobile (`SDCardMobileSessionsProcessor`, `V2MobileMeasurementsInserter`)
-- Session `DISCONNECTED` → insert readings **newer than the stream's last stored one**.
+Rewrite: `recording/storage/MobileStorageImporter` (P3), one instance per sync.
+- Session `DISCONNECTED` → insert readings **newer than the stream's last stored one**, taken
+  once when the sync first reaches the session. Why the filter and not just `(stream, time)`
+  dedup: the live readings got the phone's clock, the stored ones the AirBeam's, so the same
+  moment can land a second or two apart — without the filter the overlap would be stored twice.
 - Session `RECORDING` / `FINISHED` → skip.
-- Session unknown → see decision 3.
+- Session unknown → see decision 3. *P3 skips it (logged); creating it is still open* — it
+  would also need the server-side create the upload loop does for recorded sessions.
 - Insert with `insertRecorded` so the rows enter the upload outbox.
 - Location: AB3 from the line; Mini V1/V2 → the session's last known location → the phone's →
   `DEFAULT_LOCATION`. (Legacy V2 used the closest tracked location in time; the
@@ -273,4 +278,10 @@ a no-op `true` for V2, which wiped itself at `Ready`. `DeviceReportedState.HasSa
 carries the session UUID and `file_size`. Each connect logs the negotiated MTU (`BleConnection`
 tag) — the iOS check from §3.
 
-*Status (2026-12-08):* P1 committed (with the per-notification follow-up). P2 proposed.
+*Status (2026-12-10):* P1 and P2 committed. P3 mobile half proposed
+(`MobileStorageImporter`, `MeasurementRepository.lastLocation`). P3 fixed half next: a durable
+`fixed_upload_queue` table (session uuid, sensor name, time, value — no FK, the session may not be
+on the phone) that both V1 and V2 fixed records go into before anything is cleared, drained by a
+`FixedStorageUploader` to the binary endpoint. That makes the "V2 fixed pending table" of P4 the
+same table. Fixed data is not written to `measurements`: those rows mirror the server
+(`FixedSession.sq`), and the next fixed sync fetches the uploaded backlog.

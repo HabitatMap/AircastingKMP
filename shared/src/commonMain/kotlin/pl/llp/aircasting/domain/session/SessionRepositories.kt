@@ -1,6 +1,7 @@
 package pl.llp.aircasting.domain.session
 
 import kotlinx.coroutines.flow.Flow
+import pl.llp.aircasting.domain.GeoLocation
 import kotlin.time.Instant
 
 interface SessionRepository {
@@ -54,4 +55,6 @@ interface MeasurementRepository {
   /** Newest-first window. Replaces the old `active_sessions_measurements` table. */
   fun observeRecent(streamId: Long, limit: Int): Flow<List<Measurement>>
   suspend fun lastTime(streamId: Long): Instant?
+  /** Location of the session's newest located reading, any stream. */
+  suspend fun lastLocation(sessionUuid: String): GeoLocation?
 }

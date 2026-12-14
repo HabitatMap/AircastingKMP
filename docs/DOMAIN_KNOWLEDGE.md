@@ -65,6 +65,34 @@ Key facts:
   There is no "nothing found" state. The rewrite's BLE scan has no natural end, so it time-
   boxes each scan (15 s, `ScanViewModel`) to tell "still scanning" from "nothing found".
 
+### Device identity — what id the backend gets (*checked on hardware 2026-12-11*)
+
+The backend's `device.mac_address` must be the **id from the advertised name**, not the BLE
+address the phone sees.
+
+- **The advertised name carries the hardware id:** `AirBeamMini:24587CACA6B4`, `Airbeam2:001896101063`.
+  Legacy `DeviceItem.id` = `name.split(":", "-").last()` → `24587CACA6B4`. That is what legacy sends
+  as `mac_address` (`SessionParams.AirBeamParams`, `FixedSessionUploader.buildV3Body`).
+- **It is a MAC, just not the BLE one.** The Mini is an ESP32: the name holds the base (Wi-Fi) MAC,
+  BLE advertises base + 2. Same Mini: name `…A6B4`, Android BLE address `24:58:7C:AC:A6:B6`.
+- **It is the only id stable across platforms.** CoreBluetooth hides the MAC and gives a per-phone
+  `NSUUID` that also changes on reinstall.
+- **Legacy Mini `sensor_package_name` = the advertised name:** built as `AirBeamMini:$devId`
+  (`AirBeamMiniV2Configurator:1139,1207`, `V2MobileMeasurementsInserter:86`). The older CSV SD-sync
+  path builds `AirBeamMini-<id>` with a hyphen (`CSVMeasurementStream.sensorPackageName`). AB2/AB3 take
+  it from the firmware's data line (`ResponseParser`) — shape not verified against the advertised name.
+- **Legacy hardcodes `model = "AirBeamMini"`** for every fixed session (both places above) and sends
+  `name = session title`, so each new session renamed the device on the backend. Legacy sends the
+  device object only for **fixed** sessions; legacy mobile sessions register no device.
+
+**Rewrite — wrong today (2026-12-11):** `BleAirBeamConnector.scan` builds `DeviceId` from Kable's
+`advertisement.identifier`, and `RecordingEngine` / `FixedSessionRegistrar` send that as
+`mac_address`. Seen in the OnePlus DB: `24:58:7C:AC:A6:B6` (Android) and
+`EF79B2C6-5E08-9FB0-C1E8-31E00BBB4942` (iOS, synced down) — two ids, neither matching legacy, for one
+Mini. Fix: send the id parsed from the advertised name; keep Kable's `identifier` only for
+reconnecting over BLE. Phone-mic sessions also send a device (`Builtin`/`BUILTIN`).
+Backend side of this (rename, device list, migration): [`API_V3.md` → Devices](./API_V3.md).
+
 ### V1 protocol (AB2/AB3/Mini V1) — `HexMessagesBuilder`, `ResponseParser`
 - Frame: `0xFE <configCode> <payload> 0xFF`. Config codes: BT-stream `0x01`, WiFi `0x02`,
   cellular `0x03`, UUID `0x04`, auth-token `0x05`, lat/lng `0x06`, time `0x08`, sync `0x09`,
@@ -981,7 +1009,9 @@ first offline launch). Server floats are rounded to the integer columns.
   **Rewrite** (`data/auth/AuthSession.kt`, *decided 2026-10-28*): `StoredAuthSession` keeps
   the token and the `AccountProfile` under the same three legacy key names, as one
   `AuthState.SignedIn(token, profile)`. Sign-out removes only those three keys, so app
-  preferences survive it (a deliberate change from legacy). `profile` is null only for a token
+  preferences survive it (a deliberate change from legacy). Sign-out does clear the DB, like legacy:
+  every session and the threshold overrides, after uploading pending work (*decided 2026-12-11*; see
+  `docs/SYNC.md` §3). `profile` is null only for a token
   written by an earlier rewrite build; Account fetches it then. Account shows the stored
   profile at once and revalidates with `GET /api/user.json` on every resume; a failed refresh
   keeps the stored profile. A profile response is stored only if the session still holds the

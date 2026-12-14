@@ -97,7 +97,6 @@ private class FakeAccountRepository : AccountRepository {
     if (fail) throw RuntimeException("network down")
   }
   override suspend fun profile() = AccountProfile(name = "ada", email = "ada@example.com")
-  override suspend fun signOut() = Unit
   override suspend fun requestAccountDeletion() = Unit
   override suspend fun confirmAccountDeletion(code: String) = Unit
   override suspend fun updateProfile(name: String?, email: String?): AccountProfile = TODO()

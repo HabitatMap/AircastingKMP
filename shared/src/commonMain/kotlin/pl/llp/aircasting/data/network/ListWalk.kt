@@ -4,6 +4,9 @@ import co.touchlab.kermit.Logger
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import pl.llp.aircasting.data.local.db.AppDatabase
 import pl.llp.aircasting.data.auth.AuthSession
 import pl.llp.aircasting.data.auth.tokenOrNull
 import kotlinx.coroutines.async
@@ -13,11 +16,44 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
+/**
+ * The signed-in account a sync runs for: its [token], and [write], the only way the sync stores what the
+ * server answered. A sign out (or another sign in) while a request is in flight would otherwise let the
+ * answer land after `AccountDataWiper` emptied the DB, under the next account.
+ */
+internal class SignedIn(
+  val token: String,
+  private val auth: AuthSession,
+  private val db: AppDatabase,
+  private val ioDispatcher: CoroutineDispatcher,
+) {
+  /**
+   * Runs [block] in a transaction, unless [token] is no longer the signed-in one: then nothing is written.
+   * Checked inside the transaction: the wipe's own transaction runs either before (this sees the new
+   * state) or after (it deletes what this wrote).
+   */
+  suspend fun write(block: AppDatabase.() -> Unit) = withContext(ioDispatcher) {
+    db.transaction {
+      if (auth.state.value.tokenOrNull == token) db.block() else log.i { "account changed: answer dropped" }
+    }
+  }
+
+  private companion object {
+    val log = Logger.withTag("SignedIn")
+  }
+}
+
 /** False when signed out (nothing is asked) or [block] failed (logged); otherwise [block]'s answer. */
-internal suspend fun AuthSession.attempt(log: Logger, what: String, block: suspend (token: String) -> Boolean): Boolean {
+internal suspend fun AuthSession.attempt(
+  db: AppDatabase,
+  ioDispatcher: CoroutineDispatcher,
+  log: Logger,
+  what: String,
+  block: suspend SignedIn.() -> Boolean,
+): Boolean {
   val token = state.value.tokenOrNull ?: return false
   return try {
-    block(token)
+    SignedIn(token, this, db, ioDispatcher).block()
   } catch (e: CancellationException) {
     throw e
   } catch (e: Exception) {

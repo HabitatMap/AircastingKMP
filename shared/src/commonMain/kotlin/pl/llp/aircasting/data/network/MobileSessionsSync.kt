@@ -4,15 +4,11 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import pl.llp.aircasting.data.auth.AuthSession
-import pl.llp.aircasting.data.auth.tokenOrNull
 import pl.llp.aircasting.data.local.db.AppDatabase
 import kotlin.time.Instant
 
@@ -32,7 +28,7 @@ class MobileSessionsSync(
    * a row this phone is still uploading. After a complete walk, a stored session the server owns but the
    * walk never saw is deleted once its own GET answers 404. Returns whether the walk completed.
    */
-  suspend fun syncAll(): Boolean = auth.attempt(log, "mobile_sessions walk") { token ->
+  suspend fun syncAll(): Boolean = auth.attempt(db, ioDispatcher, log, "mobile_sessions walk") {
     val seen = walkList(
       fetchPage = { page -> api.listSessions(token, page).let { it.meta to it.sessions } },
       uuidOf = MobileSessionSummaryDto::uuid,
@@ -50,7 +46,7 @@ class MobileSessionsSync(
    * session never changes. A session recorded here already has its readings, and one still uploading
    * (not the server's yet) is skipped. A failed download leaves nothing marked, so the next open retries.
    */
-  suspend fun syncMeasurements(uuid: String): Boolean = auth.attempt(log, "$uuid: measurements") { token ->
+  suspend fun syncMeasurements(uuid: String): Boolean = auth.attempt(db, ioDispatcher, log, "$uuid: measurements") {
     val (session, streams) = withContext(ioDispatcher) {
       val session = db.sessionQueries.selectSessionByUuid(uuid).executeAsOneOrNull()
       val streams = db.measurementStreamQueries.selectStreamsBySession(uuid).executeAsList().filter {
@@ -82,7 +78,7 @@ class MobileSessionsSync(
    * gone from the list removed. This phone's own unsent changes win, and a note being created right now
    * (no server id yet) skips the whole session: its server copy would land here as a duplicate.
    */
-  suspend fun syncNotes(uuid: String): Boolean = auth.attempt(log, "$uuid: notes") { token ->
+  suspend fun syncNotes(uuid: String): Boolean = auth.attempt(db, ioDispatcher, log, "$uuid: notes") {
     val (session, knownBefore) = withContext(ioDispatcher) {
       db.sessionQueries.selectSessionByUuid(uuid).executeAsOneOrNull() to
         db.noteQueries.selectWithRemoteId(uuid).executeAsList().mapNotNull { it.remote_id }.toSet()
@@ -114,16 +110,6 @@ class MobileSessionsSync(
     true
   }
 
-  /**
-   * Never returns: whenever no one is signed in (also at launch), deletes the mobile sessions the server
-   * has, so the next account never sees them. One still uploading stays: nothing recorded is lost.
-   */
-  suspend fun clearWhenSignedOut() {
-    auth.state.map { it.tokenOrNull == null }.distinctUntilChanged().filter { it }.collect {
-      write { mobileSessionQueries.deleteAllOnServer() }
-    }
-  }
-
   private fun AppDatabase.store(dto: MobileSessionSummaryDto) {
     // Still recording or uploading somewhere: that phone's copy is ahead of this one. A later walk sees it finished.
     val finishedAt = dto.finishedAt ?: return
@@ -152,9 +138,6 @@ class MobileSessionsSync(
     runCatching { LocalDateTime.parse(date.take(19)).toInstant(zone) }
       .onFailure { log.w { "note $id: unreadable date $date; not stored" } }
       .getOrNull()
-
-  private suspend fun write(block: AppDatabase.() -> Unit) =
-    withContext(ioDispatcher) { db.transaction { db.block() } }
 
   private companion object {
     val log = Logger.withTag("MobileSessionsSync")

@@ -44,6 +44,8 @@ fun SettingsAccountScreen(
   onBack: () -> Unit,
   onAction: (AccountAction) -> Unit,
   onSignOut: () -> Unit,
+  onSignOutDiscard: () -> Unit,
+  onSignOutDismissed: () -> Unit,
   onDeleteAccount: () -> Unit,
   onDeletionConfirmed: () -> Unit,
   onDeletionCodeSubmit: (String) -> Unit,
@@ -80,7 +82,7 @@ fun SettingsAccountScreen(
         }
       }
       Spacer(Modifier.height(32.dp))
-      SignOutButton(onSignOut)
+      SignOutButton(onSignOut, enabled = content?.signingOut != SigningOut.Uploading)
       Spacer(Modifier.height(16.dp))
       DeleteAccountButton(onDeleteAccount)
     }
@@ -98,6 +100,11 @@ fun SettingsAccountScreen(
       onDismiss = onDeletionDismissed,
     )
     Deletion.None, null -> Unit
+  }
+  when (content?.signingOut) {
+    SigningOut.BlockedByRecording -> SignOutBlockedDialog(onDismiss = onSignOutDismissed)
+    SigningOut.ConfirmDiscard -> SignOutDiscardDialog(onConfirm = onSignOutDiscard, onDismiss = onSignOutDismissed)
+    SigningOut.None, SigningOut.Uploading, null -> Unit
   }
 
   val edit = content?.edit
@@ -185,11 +192,12 @@ private fun ActionRow(action: AccountAction, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SignOutButton(onClick: () -> Unit) {
+private fun SignOutButton(onClick: () -> Unit, enabled: Boolean) {
   OutlinedActionButton(
     LocalStrings.current.accountSignOut,
     onClick,
     Modifier.fillMaxWidth(),
+    enabled = enabled,
   )
 }
 

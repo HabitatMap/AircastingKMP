@@ -9,6 +9,7 @@ sealed interface AccountScreenState {
     val deletion: Deletion = Deletion.None,
     val edit: ProfileEdit = ProfileEdit.None,
     val password: PasswordChange = PasswordChange.None,
+    val signingOut: SigningOut = SigningOut.None,
   ) : AccountScreenState
   data object Error : AccountScreenState
 }
@@ -17,6 +18,13 @@ sealed interface Deletion {
   data object None : Deletion
   data object Confirming : Deletion
   data class AwaitingCode(val isRejected: Boolean = false) : Deletion
+}
+
+sealed interface SigningOut {
+  data object None : SigningOut
+  data object Uploading : SigningOut
+  data object BlockedByRecording : SigningOut
+  data object ConfirmDiscard : SigningOut
 }
 
 enum class ProfileField { Email, Username }

@@ -52,6 +52,8 @@ class FixedSessionsSyncTest {
   private var failingPage: Int? = null
   /** Uuids whose own GET answers 404: deleted on the server. */
   private var goneOnServer = emptySet<String>()
+  /** Runs while a request is in flight, before it answers: e.g. a sign out racing a sync. */
+  private var onRequest: () -> Unit = {}
 
   @Test
   fun lists_one_full_page_of_own_sessions_with_the_user_token_and_a_20s_timeout() = runTest {
@@ -368,29 +370,6 @@ class FixedSessionsSyncTest {
   }
 
   @Test
-  fun signing_out_deletes_the_fixed_sessions_with_their_readings_but_not_mobile_ones() = runTest {
-    auth.start("user-token", PROFILE)
-    sync().syncList()
-    db.sessionQueries.insertSession(
-      uuid = "m1", type = SessionType.MOBILE, status = SessionStatus.FINISHED, name = "Commute",
-      tags = emptyList(), device_id = null, device_model = null, start_time = NEWEST, end_time = NEWEST,
-      latitude = null, longitude = null, is_indoor = false, is_contributing_to_crowd_map = true,
-      time_zone = "UTC", measurement_interval_millis = 1_000, session_token = null,
-    )
-    val sync = sync()
-    backgroundScope.launch { sync.clearWhenSignedOut() } // never returns; cancelled with the test
-    runCurrent()
-    assertEquals(1, db.fixedSessionQueries.selectActiveFixed().executeAsList().size) // signed in: kept
-
-    auth.end()
-    runCurrent()
-
-    assertEquals(null, db.sessionQueries.selectSessionByUuid("f1").executeAsOneOrNull())
-    assertEquals(null, db.measurementStreamQueries.selectStream("f1", PM25).executeAsOneOrNull())
-    assertEquals("Commute", db.sessionQueries.selectSessionByUuid("m1").executeAsOne().name)
-  }
-
-  @Test
   fun a_synced_session_keeps_its_share_url() = runTest {
     auth.start("user-token", PROFILE)
 
@@ -501,6 +480,26 @@ class FixedSessionsSyncTest {
     assertEquals(emptyList(), requests)
   }
 
+  @Test
+  fun a_list_that_answers_after_sign_out_is_not_stored() = runTest {
+    auth.start("user-token", PROFILE)
+    onRequest = { auth.end() }
+
+    sync().syncList()
+
+    assertEquals(emptyList(), db.fixedSessionQueries.selectActiveFixed().executeAsList())
+  }
+
+  @Test
+  fun a_session_that_answers_after_another_account_signed_in_is_not_stored() = runTest {
+    auth.start("user-token", PROFILE)
+    onRequest = { auth.start("other-token", PROFILE) }
+
+    sync().syncSession("f1")
+
+    assertEquals(emptyList(), db.fixedSessionQueries.selectActiveFixed().executeAsList())
+  }
+
   private fun listPage(page: Int, totalPages: Int, total: Int, vararg uuids: String) =
     """{"meta":{"total":$total,"page":$page,"per_page":500,"total_pages":$totalPages},"sessions":[""" +
       uuids.joinToString(",") { SESSION_JSON.replace(""""uuid":"f1"""", """"uuid":"$it"""") } + "]}"
@@ -518,6 +517,7 @@ class FixedSessionsSyncTest {
         dispatcher = UnconfinedTestDispatcher(testScheduler)
         addHandler { request ->
           requests += request
+          onRequest()
           val path = request.url.encodedPath
           val page = request.url.parameters["page"]?.toInt()
           val body = when {

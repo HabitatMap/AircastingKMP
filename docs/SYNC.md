@@ -114,7 +114,9 @@ per session, a few hundred KB gzipped for 1000 sessions, 2–3 requests per type
   the return to the foreground there), and pull-to-refresh on Active, My Data and the full Past list.
 - **Throttle:** an automatic trigger within 10 min of the last *successful* walk does nothing.
   Pull-to-refresh always walks.
-- **One at a time:** a trigger while a walk runs waits for it rather than starting another.
+- **One at a time:** a trigger while a walk runs waits for it rather than starting another. The finished
+  walk counts as this trigger's walk only if it ran for the same account. A sign-in that waited on the
+  previous account's walk (say, its pull-to-refresh) still walks for the new account (*2026-12-14*).
 - **Fixed and mobile walk in parallel**, each its own failure: one failing doesn't stop the other.
 - **Active keeps its own 60 s `syncList`** (one page, for each stream's latest value). Pull-to-refresh
   on Active runs both.
@@ -139,8 +141,23 @@ per session, a few hundred KB gzipped for 1000 sessions, 2–3 requests per type
   Offset paging can skip one when a session is deleted mid-walk (the rest shift up by one), so each
   candidate is confirmed with `GET /{type}_sessions/{uuid}`: deleted locally only on `404`. Deletions
   are rare, so that's a few extra calls.
-- **Signed out → no request; signing out deletes** the fixed sessions and the mobile ones the server
-  has (`is_finished_on_server = 1`). A mobile session still uploading stays.
+- **Signed out → no request; signing out deletes everything** (*decided 2026-12-11*): `AccountDataWiper`
+  deletes every session, fixed and mobile, uploaded or not, plus the user's threshold overrides, whenever
+  no one is signed in (at launch too). Like legacy `LogoutService.clearDatabase` (`clearAllTables`), so
+  the next account never sees the previous one's sessions. The server's threshold defaults stay.
+  **Before that, Sign out uploads** (`UploadingSignOut`, legacy `LogoutService.logout` → `sync()`): it is
+  refused while a mobile session is RECORDING/DISCONNECTED (stop it first), then drains the upload loop
+  (`MobileUploadLoop.drainOnce`) while the token is still set (the uploaders skip without one), then
+  ends the session. If the drain fails, the user is asked before anything is discarded; Cancel keeps them
+  signed in and the loop retries. Legacy instead skips a recording session and wipes even after a failed
+  sync, losing data. Account deletion and a 401 end the session directly, without the upload.
+  **A sync answer that arrives after the account changed is dropped** (*2026-12-14*): the wipe runs once,
+  on sign out, but a request already in flight (the Active tab's 60 s poll, a details poll, a walk page)
+  used to store its answer afterwards, so the old account's sessions showed up under the next one. Every
+  sync gets its token from `AuthSession.attempt`, which hands out a `SignedIn`; its `write` is the only
+  way to store an answer and checks, inside the transaction, that the token is still the signed-in one.
+  Legacy narrows the same race with a `delay(1000)` before `clearAllTables` and a disabled login button
+  while logout runs; a slower request still lands, so we don't copy it.
 
 ### Mobile measurements — on details open
 A downloaded mobile session has no readings. When its details open, each stream with none stored and no

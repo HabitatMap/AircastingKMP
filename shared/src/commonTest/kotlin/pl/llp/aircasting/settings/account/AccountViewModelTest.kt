@@ -1,6 +1,7 @@
 package pl.llp.aircasting.settings.account
 
 import app.cash.turbine.test
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -24,7 +25,7 @@ class AccountViewModelTest {
 
   @Test
   fun a_missing_session_is_an_Error_because_it_cannot_legally_happen() = runTest {
-    val vm = AccountViewModel(FakeAccountRepository(failWith = IllegalStateException("no session")))
+    val vm = AccountViewModel(FakeAccountRepository(failWith = IllegalStateException("no session")), FakeAccountSignOut())
     vm.refresh(); testScheduler.advanceUntilIdle()
 
     assertEquals(AccountScreenState.Error, vm.state.value)
@@ -32,18 +33,63 @@ class AccountViewModelTest {
 
   @Test
   fun sign_out_ends_the_session_rather_than_rendering_a_state() = runTest {
-    val repo = FakeAccountRepository(profile = ADAM)
-    val vm = AccountViewModel(repo)
-    vm.refresh(); testScheduler.advanceUntilIdle()
+    val signOut = FakeAccountSignOut()
+    val vm = signedIn(FakeAccountRepository(profile = ADAM), signOut)
 
     vm.sessionEnded.test {
       vm.signOut()
       testScheduler.advanceUntilIdle()
       awaitItem()
-      assertEquals(1, repo.signOuts)
+      assertEquals(listOf(false), signOut.calls)
       assertIs<AccountScreenState.Content>(vm.state.value)
       cancelAndIgnoreRemainingEvents()
     }
+  }
+
+  @Test
+  fun the_button_is_busy_while_pending_sessions_upload() = runTest {
+    val signOut = FakeAccountSignOut(hold = CompletableDeferred())
+    val vm = signedIn(FakeAccountRepository(profile = ADAM), signOut)
+
+    vm.signOut(); testScheduler.advanceUntilIdle()
+
+    assertEquals(SigningOut.Uploading, (vm.state.value as AccountScreenState.Content).signingOut)
+  }
+
+  @Test
+  fun a_recording_session_shows_why_and_stays_signed_in() = runTest {
+    val vm = signedIn(FakeAccountRepository(profile = ADAM), FakeAccountSignOut(SignOutResult.Recording))
+
+    vm.sessionEnded.test {
+      vm.signOut(); testScheduler.advanceUntilIdle()
+      assertEquals(SigningOut.BlockedByRecording, (vm.state.value as AccountScreenState.Content).signingOut)
+      expectNoEvents()
+    }
+  }
+
+  @Test
+  fun a_failed_upload_asks_and_confirming_discards_and_signs_out() = runTest {
+    val signOut = FakeAccountSignOut(SignOutResult.NotUploaded)
+    val vm = signedIn(FakeAccountRepository(profile = ADAM), signOut)
+    vm.signOut(); testScheduler.advanceUntilIdle()
+    assertEquals(SigningOut.ConfirmDiscard, (vm.state.value as AccountScreenState.Content).signingOut)
+
+    signOut.result = SignOutResult.Done
+    vm.sessionEnded.test {
+      vm.discardUnsentAndSignOut(); testScheduler.advanceUntilIdle()
+      awaitItem()
+    }
+    assertEquals(listOf(false, true), signOut.calls)
+  }
+
+  @Test
+  fun dismissing_a_sign_out_dialog_returns_to_None() = runTest {
+    val vm = signedIn(FakeAccountRepository(profile = ADAM), FakeAccountSignOut(SignOutResult.NotUploaded))
+    vm.signOut(); testScheduler.advanceUntilIdle()
+
+    vm.dismissSignOut()
+
+    assertEquals(SigningOut.None, (vm.state.value as AccountScreenState.Content).signingOut)
   }
 
 
@@ -328,21 +374,21 @@ class AccountViewModelTest {
 
   @Test
   fun a_stored_profile_shows_before_any_request() = runTest {
-    val vm = AccountViewModel(FakeAccountRepository(storedProfile = ADAM))
+    val vm = AccountViewModel(FakeAccountRepository(storedProfile = ADAM), FakeAccountSignOut())
 
     assertEquals(AccountScreenState.Content(ADAM), vm.state.value)
   }
 
   @Test
   fun without_a_stored_profile_it_starts_Loading() = runTest {
-    val vm = AccountViewModel(FakeAccountRepository(profile = ADAM))
+    val vm = AccountViewModel(FakeAccountRepository(profile = ADAM), FakeAccountSignOut())
 
     assertEquals(AccountScreenState.Loading, vm.state.value)
   }
 
   @Test
   fun a_refresh_replaces_the_stored_profile_with_the_fetched_one() = runTest {
-    val vm = AccountViewModel(FakeAccountRepository(profile = ADAM, storedProfile = STALE))
+    val vm = AccountViewModel(FakeAccountRepository(profile = ADAM, storedProfile = STALE), FakeAccountSignOut())
 
     vm.refresh(); testScheduler.advanceUntilIdle()
 
@@ -352,7 +398,7 @@ class AccountViewModelTest {
   @Test
   fun a_failed_refresh_keeps_showing_the_stored_profile() = runTest {
     val repo = FakeAccountRepository(failWith = RuntimeException("offline"), storedProfile = ADAM)
-    val vm = AccountViewModel(repo)
+    val vm = AccountViewModel(repo, FakeAccountSignOut())
 
     vm.refresh(); testScheduler.advanceUntilIdle()
 
@@ -372,7 +418,7 @@ class AccountViewModelTest {
 
   @Test
   fun an_expired_session_on_refresh_ends_the_session() = runTest {
-    val vm = AccountViewModel(FakeAccountRepository(failWith = SessionExpired(), storedProfile = ADAM))
+    val vm = AccountViewModel(FakeAccountRepository(failWith = SessionExpired(), storedProfile = ADAM), FakeAccountSignOut())
 
     vm.sessionEnded.test {
       vm.refresh(); testScheduler.advanceUntilIdle()
@@ -380,8 +426,8 @@ class AccountViewModelTest {
     }
   }
 
-  private fun TestScope.signedIn(repo: FakeAccountRepository) =
-    AccountViewModel(repo).also { it.refresh(); testScheduler.advanceUntilIdle() }
+  private fun TestScope.signedIn(repo: FakeAccountRepository, signOut: AccountSignOut = FakeAccountSignOut()) =
+    AccountViewModel(repo, signOut).also { it.refresh(); testScheduler.advanceUntilIdle() }
 
   private fun content(deletion: Deletion) = AccountScreenState.Content(ADAM, deletion)
 
@@ -389,6 +435,19 @@ class AccountViewModelTest {
   private companion object {
     val ADAM = AccountProfile("adam.smith", "adam.smith.1989@mail.com")
     val STALE = AccountProfile("adam", "adam@old-mail.com")
+  }
+}
+
+private class FakeAccountSignOut(
+  var result: SignOutResult = SignOutResult.Done,
+  private val hold: CompletableDeferred<Unit>? = null,
+) : AccountSignOut {
+  /** Each call's discardUnsent. */
+  val calls = mutableListOf<Boolean>()
+  override suspend fun invoke(discardUnsent: Boolean): SignOutResult {
+    calls += discardUnsent
+    hold?.await()
+    return result
   }
 }
 
@@ -400,7 +459,6 @@ private class FakeAccountRepository(
   private val updateFailure: Throwable? = null,
   override val storedProfile: AccountProfile? = null,
 ) : AccountRepository {
-  var signOuts = 0
   var confirmedCode: String? = null
   var deletionRequests = 0
   /** Each updateProfile call as (name, email). */
@@ -409,7 +467,6 @@ private class FakeAccountRepository(
   val passwordChanges = mutableListOf<Pair<String, String>>()
 
   override suspend fun profile(): AccountProfile = failWith?.let { throw it } ?: checkNotNull(profile)
-  override suspend fun signOut() { signOuts++ }
   override suspend fun requestPasswordReset(login: String) = Unit
   override suspend fun requestAccountDeletion() {
     if (failDeletionRequest) error("network down")

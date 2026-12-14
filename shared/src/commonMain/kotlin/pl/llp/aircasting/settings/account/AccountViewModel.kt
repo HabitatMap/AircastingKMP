@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class AccountViewModel(private val repository: AccountRepository) : ViewModel() {
+class AccountViewModel(
+  private val repository: AccountRepository,
+  private val accountSignOut: AccountSignOut,
+) : ViewModel() {
 
   private val log = Logger.withTag("Account")
 
@@ -43,9 +46,20 @@ class AccountViewModel(private val repository: AccountRepository) : ViewModel() 
       }
   }
 
-  fun signOut() = viewModelScope.launch {
-    repository.signOut()
-    _sessionEnded.emit(Unit)
+  fun signOut() = runSignOut(discardUnsent = false)
+
+  fun discardUnsentAndSignOut() = runSignOut(discardUnsent = true)
+
+  fun dismissSignOut() = updateContent { it.copy(signingOut = SigningOut.None) }
+
+  private fun runSignOut(discardUnsent: Boolean) = viewModelScope.launch {
+    updateContent { it.copy(signingOut = SigningOut.Uploading) }
+    val next = when (accountSignOut(discardUnsent)) {
+      SignOutResult.Done -> return@launch _sessionEnded.emit(Unit)
+      SignOutResult.Recording -> SigningOut.BlockedByRecording
+      SignOutResult.NotUploaded -> SigningOut.ConfirmDiscard
+    }
+    updateContent { it.copy(signingOut = next) }
   }
 
   fun startPasswordChange() = updateContent { it.copy(password = PasswordChange.Open()) }

@@ -4,12 +4,8 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import pl.llp.aircasting.data.auth.AuthSession
-import pl.llp.aircasting.data.auth.tokenOrNull
 import pl.llp.aircasting.data.local.db.AppDatabase
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -30,7 +26,7 @@ class FixedSessionsSync(
    * `GET /fixed_sessions`: stores each session; one the backend reports finished (e.g. on the web) is
    * stored as finished, so its card leaves Active and it shows in Past Sessions through the DB flow.
    */
-  suspend fun syncList() = withToken("fixed_sessions sync") { token ->
+  suspend fun syncList() = withToken("fixed_sessions sync") {
     // One page of the server's maximum (500), newest first. Pending `status=active` (docs/SYNC.md §5.2).
     val sessions = api.listSessions(token).sessions
     write { sessions.forEach { sync(it) } }
@@ -41,7 +37,7 @@ class FixedSessionsSync(
    * complete walk, a stored session the walk never saw is deleted once its own GET answers 404. Rows
    * deleted on the phone are left to the upload loop. Returns whether the walk completed.
    */
-  suspend fun syncAll(): Boolean = auth.attempt(log, "fixed_sessions walk") { token ->
+  suspend fun syncAll(): Boolean = auth.attempt(db, ioDispatcher, log, "fixed_sessions walk") {
     val seen = walkList(
       fetchPage = { page -> api.listSessions(token, page).let { it.meta to it.sessions } },
       uuidOf = FixedSessionDto::uuid,
@@ -54,7 +50,7 @@ class FixedSessionsSync(
   }
 
   /** `GET /fixed_sessions/{uuid}`: refreshes one session (details opened); finished there → finished here. */
-  suspend fun syncSession(uuid: String) = withToken("$uuid: sync") { token ->
+  suspend fun syncSession(uuid: String) = withToken("$uuid: sync") {
     val session = api.getSession(token, uuid)
     write { sync(session) }
   }
@@ -66,7 +62,7 @@ class FixedSessionsSync(
    * last sync, capped at 24 h) + `RemoveOldMeasurementsService` (keep 24 h). Uses its own cursor
    * (`synced_until`), not the newest reading: list syncs store the newest reading alone, past a gap.
    */
-  suspend fun syncMeasurements(uuid: String, sensorName: String) = withToken("$uuid $sensorName: measurements") { token ->
+  suspend fun syncMeasurements(uuid: String, sensorName: String) = withToken("$uuid $sensorName: measurements") {
     val (stream, newest) = withContext(ioDispatcher) {
       val stream = db.measurementStreamQueries.selectStream(uuid, sensorName).executeAsOneOrNull()
       stream to stream?.let { db.measurementQueries.selectLastTimeByStream(it.id).executeAsOneOrNull() }
@@ -90,28 +86,14 @@ class FixedSessionsSync(
    * The user's Finish button: decommissions the session on the server. The answer's finished_at is the
    * only thing that finishes the row here (the backend is the source of truth for it).
    */
-  suspend fun finish(uuid: String) = withToken("$uuid: finish") { token ->
+  suspend fun finish(uuid: String) = withToken("$uuid: finish") {
     val finishedAt = api.finishSession(token, uuid).finishedAt ?: return@withToken
     write { fixedSessionQueries.finishFixed(Instant.fromEpochMilliseconds(finishedAt), uuid) }
   }
 
-  /**
-   * Never returns: deletes every stored fixed session whenever no one is signed in (also at launch), so
-   * the next account never sees the previous one's. Legacy `LogoutService` clears the whole DB on logout;
-   * mobile sessions are left alone here.
-   */
-  suspend fun clearWhenSignedOut() {
-    auth.state.map { it.tokenOrNull == null }.distinctUntilChanged().filter { it }.collect {
-      write { fixedSessionQueries.deleteAllFixed() }
-    }
+  private suspend fun withToken(what: String, block: suspend SignedIn.() -> Unit) {
+    auth.attempt(db, ioDispatcher, log, what) { block(); true }
   }
-
-  private suspend fun withToken(what: String, block: suspend (token: String) -> Unit) {
-    auth.attempt(log, what) { token -> block(token).let { true } }
-  }
-
-  private suspend fun write(block: AppDatabase.() -> Unit) =
-    withContext(ioDispatcher) { db.transaction { db.block() } }
 
   /**
    * The session row, its streams and each stream's newest reading, if any (what the Active card shows;

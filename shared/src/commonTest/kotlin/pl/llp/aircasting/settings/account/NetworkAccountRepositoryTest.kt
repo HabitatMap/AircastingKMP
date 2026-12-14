@@ -37,16 +37,6 @@ class NetworkAccountRepositoryTest {
   }
 
   @Test
-  fun sign_out_clears_the_token() = runTest {
-    val session = signedIn()
-    val repo = repository(USER_JSON, session = session)
-
-    repo.signOut()
-
-    assertEquals(AuthState.SignedOut, session.state.value)
-  }
-
-  @Test
   fun password_reset_posts_the_login_wrapped_in_user() = runTest {
     var body: String? = null
     var path: String? = null

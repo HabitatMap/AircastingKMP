@@ -204,7 +204,7 @@ class RecordingEngine(
   **Exception (*decided 2026-11-25*): our own fixed sessions' rows**, which are a mirror of the backend
   (the only source of truth), not readings the phone recorded. `FixedSessionsSync.syncMeasurements` keeps
   only the 24 h before each stream's newest reading, like legacy `RemoveOldMeasurementsService`; nothing
-  is lost, the backend still has it. Sign-out deletes them entirely (`clearWhenSignedOut`).
+  is lost, the backend still has it. Sign-out deletes them entirely (`AccountDataWiper`).
 - Port the Room schema (v38) to `.sq` files — as a redesign, not a copy. Preserve the
   measurements dedup key, now `PRIMARY KEY (stream_id, time)` on `measurements` (the legacy
   `session_id` in that index was redundant — a stream belongs to one session — and v3 dedups

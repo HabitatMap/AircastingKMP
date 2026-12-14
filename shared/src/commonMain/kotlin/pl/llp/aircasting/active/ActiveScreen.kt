@@ -276,7 +276,7 @@ private fun SessionCard(
 @Composable
 private fun CardHeader(card: ActiveSessionCard, now: Instant, tag: String, onOpenActions: () -> Unit) {
   val strings = LocalStrings.current
-  Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically

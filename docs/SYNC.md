@@ -29,6 +29,10 @@ The rewrite doesn't need that, because the list payload carries each stream's ne
 - **Own active, card:** the list sync (`FixedSessionsSync.syncList`) re-runs every 60 s while the Active
   tab is subscribed (`LocalActiveFixedSessionsRepository`). One request for all sessions, not one per
   session.
+- **Own active, just started:** the wizard's success pulls the new session at once
+  (`FixedSessionStarter.refresh` → `FixedSessionsSync.syncSession`, *decided 2026-12-14*), so its card
+  is on Active when the wizard closes instead of after the next 60 s `syncList`. A failed GET is only
+  logged; the next list sync catches up.
 - **Own session, graph:** fetched only when its details open (`FixedSessionsSync.syncMeasurements`; the
   24 h cursor rules are in [`DOMAIN_KNOWLEDGE.md` §4 item 5](./DOMAIN_KNOWLEDGE.md#4-sync-mechanisms)).
   While the graph of an **active** session stays open, it re-syncs every 60 s (*decided 2026-12-01*,

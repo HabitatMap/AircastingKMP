@@ -80,10 +80,10 @@ class RecordingViewModelTest {
       mapOf("AirBeam-PM1" to 1, "AirBeam-PM2.5" to 2),
       userToken = "user-token",
     )
-  private val fixedStarter = FixedSessionStarter(link, zoneOffsetHours = { 0 }) { session ->
+  private val fixedStarter = FixedSessionStarter(link, zoneOffsetHours = { 0 }, register = { session ->
     registered += session
     registration
-  }
+  })
   private val miniV2 = DiscoveredAirBeam(DeviceId("AA:BB:CC:DD:EE:FF"), "AirBeamMini-1234", AirBeamDevice.Mini.V2)
   private val otherMini = DiscoveredAirBeam(DeviceId("11:22:33:44:55:66"), "AirBeamMini-9999", AirBeamDevice.Mini.V2)
   private val form = NewSessionForm(

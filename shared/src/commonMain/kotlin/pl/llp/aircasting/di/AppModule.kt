@@ -165,6 +165,7 @@ val recordModule = module {
   }
   single { BatteryNotificationPrompt(get()) }
   single {
+    val sync = get<FixedSessionsSync>()
     FixedSessionStarter(
       link = get(),
       zoneOffsetHours = {
@@ -172,6 +173,7 @@ val recordModule = module {
         zone.standardOffsetHours(Clock.System.todayIn(zone).year)
       },
       register = get<FixedSessionRegistrar>()::register,
+      refresh = { uuid -> sync.syncSession(uuid.toString()) },
     )
   }
   viewModelOf(::PastSessionsViewModel)

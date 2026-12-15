@@ -39,6 +39,7 @@ fun TabContent(
   onOpenPastSessions: () -> Unit = {},
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit = { _, _ -> },
   onOpenAlerts: (uuid: String) -> Unit = {},
+  onRecoverData: () -> Unit = {},
 ) {
   // The `when` below disposes a tab when another is picked, and its rememberSaveable state with it.
   // The holder keeps each tab's state while it is away: scroll positions, Explore's search text.
@@ -48,7 +49,7 @@ fun TabContent(
       AppTab.Home -> HomeRoute(onRequestLocation, onOpenSettings)
       AppTab.Record -> RecordStartScreen(
         onStartNewSession = { onStartNewSession(null) },
-        onRecoverData = { /* TODO: recover & sync flow */ },
+        onRecoverData = onRecoverData,
       )
       AppTab.Explore -> ExploreRoute(onOpenStation)
       AppTab.Active -> ActiveRoute(onStartNewSession, onOpenSession, onOpenFixedSession, onOpenAlerts)

@@ -4,6 +4,7 @@ import org.koin.dsl.module
 import pl.llp.aircasting.active.ActiveSessionsRepository
 import pl.llp.aircasting.active.SessionDetailsRepository
 import pl.llp.aircasting.data.local.LocalActiveSessionsRepository
+import pl.llp.aircasting.data.local.LocalFixedUploadQueue
 import pl.llp.aircasting.data.local.LocalMeasurementRepository
 import pl.llp.aircasting.data.local.LocalNoteOutbox
 import pl.llp.aircasting.data.local.LocalNoteRepository
@@ -16,6 +17,7 @@ import pl.llp.aircasting.data.local.createDatabase
 import pl.llp.aircasting.data.local.db.AppDatabase
 import pl.llp.aircasting.domain.LocalThresholdsRepository
 import pl.llp.aircasting.domain.ThresholdsRepository
+import pl.llp.aircasting.domain.session.FixedUploadQueue
 import pl.llp.aircasting.domain.session.MeasurementRepository
 import pl.llp.aircasting.domain.session.MeasurementStreamRepository
 import pl.llp.aircasting.domain.session.NoteOutbox
@@ -33,6 +35,7 @@ val databaseModule = module {
   single { get<AppDatabase>().measurementQueries }
   single { get<AppDatabase>().fixedSessionQueries }
   single { get<AppDatabase>().noteQueries }
+  single { get<AppDatabase>().fixedUploadQueueQueries }
 
   single<ThresholdsRepository> { LocalThresholdsRepository(get()) }
   single<SessionRepository> { LocalSessionRepository(get()) }
@@ -40,6 +43,7 @@ val databaseModule = module {
   single<MeasurementStreamRepository> { LocalMeasurementStreamRepository(get()) }
   single<MeasurementRepository> { LocalMeasurementRepository(get(), get()) }
   single<UploadOutbox> { LocalUploadOutbox(get()) }
+  single<FixedUploadQueue> { LocalFixedUploadQueue(get()) }
   single<ActiveSessionsRepository> { LocalActiveSessionsRepository(get()) }
   single<SessionDetailsRepository> { LocalSessionDetailsRepository(get()) }
   single<PastSessionsRepository> { LocalPastSessionsRepository(get()) }

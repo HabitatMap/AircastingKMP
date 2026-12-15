@@ -525,4 +525,34 @@ interface Strings {
   val batteryNotificationPromptBody: String
   val batteryNotificationPromptAllow: String
   val batteryNotificationPromptDontAllow: String
+
+  // Storage sync wizard ("Recover & sync data", docs/airbeam/03-storage-sync.md §6).
+  val storageSyncBusyTitle: String
+  val storageSyncBusyBody: String
+  val storageSyncConfirmTitle: String
+  fun storageSyncConfirmBody(minutes: Int): String
+  val storageSyncStart: String
+  val storageSyncingTitle: String
+  val storageSyncingBody: String
+  val storageSyncStepMobile: String
+  val storageSyncStepFixedWifi: String
+  val storageSyncStepFixedCellular: String
+  fun storageSyncLines(lines: Int, reported: Int): String
+  fun storageSyncPercent(percent: Int, minutesLeft: Int): String
+  val storageSyncUploadingBody: String
+  val storageSyncDoneTitle: String
+  val storageSyncCleared: String
+  val storageSyncKeptCorrupted: String
+  val storageSyncUploadPending: String
+  val storageSyncNotCleared: String
+  val storageSyncUnplug: String
+  val storageSyncFailedTitle: String
+  val storageSyncNotConnected: String
+  val storageSyncTimeout: String
+  val storageSyncLinkLost: String
+  val storageSyncRejected: String
+  val storageSyncUnsupported: String
+  val storageSyncNothingCleared: String
+  val settingsSyncStorageTitle: String
+  val settingsSyncStorageSubtitle: String
 }

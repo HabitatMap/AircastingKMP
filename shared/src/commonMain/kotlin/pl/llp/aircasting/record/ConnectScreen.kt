@@ -45,10 +45,11 @@ fun ConnectScreen(
   onCancel: () -> Unit,
   onNext: () -> Unit,
   onRetry: () -> Unit,
+  progress: Float = NewSessionStep.Connect.progress,
 ) {
   val strings = LocalStrings.current
   WizardScaffold(
-    progress = NewSessionStep.Connect.progress,
+    progress = progress,
     onBack = onBack,
     onCancel = onCancel,
     footer = {

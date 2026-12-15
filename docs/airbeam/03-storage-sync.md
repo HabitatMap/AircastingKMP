@@ -175,8 +175,8 @@ Full byte layouts: [`ble_mobile_app_guide.md` §C-BLE](../ble_mobile_app_guide.m
 **Mobile vs fixed** is the local session's type (no step on V2). Session unknown locally →
 legacy dropped the records.
 
-**Fixed V2 data must be persisted locally before `Ready`** (planned: a small pending-upload
-table), because the device wipes itself at `Ready` and a failed upload would otherwise lose it.
+**Fixed V2 data must be persisted locally before `Ready`** (the `fixed_upload_queue` table,
+§5.2), because the device wipes itself at `Ready` and a failed upload would otherwise lose it.
 Legacy buffered in memory and lost it on failure.
 
 Legacy risks not to copy: `sendStartBleSyncAndAwaitDone` had no timeout, and a mid-sync drop
@@ -207,19 +207,33 @@ Rewrite: `recording/storage/MobileStorageImporter` (P3), one instance per sync.
   `tracked_locations` buffer isn't built yet.)
 
 ### 5.2 Fixed
+Rewrite (P3): `recording/storage/FixedStorageImporter` queues every fixed reading, V1 and V2, in
+`fixed_upload_queue` (`FixedUploadQueue.sq`: session uuid, sensor name, time, value; PK on the first
+three, no FK). `data/network/upload/FixedStorageUploader.uploadAll()` drains it and returns one
+`FixedUploadResult` per session. Fixed data is never written to `measurements`: those rows mirror
+the server (`FixedSession.sq`), and the next fixed sync fetches the uploaded backlog. Because the
+queue is durable, nothing is lost when the upload fails after the AirBeam's storage is gone (V2
+wipes itself at `Ready`); the next sync's `uploadAll()` retries it.
+- V1 wall clock → the session's zone if the session is on this phone, else the phone's
+  (decision 2). Every session is queued, known here or not: the server decides. (Legacy stored
+  locally only sessions it had.)
 - Upload to the binary endpoint (decision 1): `AB BA`, `u16 BE` count, per frame `ts u32 BE` +
   `sensor_type_id u8` + `value f32 BE`, XOR byte. **≤ 6000 frames / 54 005 bytes** per request;
-  `503` → resend after `Retry-After`; resends are free.
-- `sensor_type_id` per stream: the local `measurement_streams.sensor_type_id`, else
-  `GET /api/v3/fixed_sessions/{uuid}` → `streams[].sensor_type_id`.
+  `503` → resend after `Retry-After`; resends are free. *P3:* any failed request throws and
+  leaves the rest queued; honouring `Retry-After` is P4's.
+- `sensor_type_id` per stream: always `GET /api/v3/fixed_sessions/{uuid}` →
+  `streams[].sensor_type_id`. The local `measurement_streams.sensor_type_id` is always null for
+  fixed sessions (`FixedSessionsSync` writes none), so it isn't consulted. Readings of a stream
+  without one stay queued → `Unsendable`.
 - ⚠️ **Open (backend):** the spec says `sensor_type_id` "is `null` on a session created before
   this API group existed" — AB3 fixed sessions created by the legacy app can't be addressed.
   Built-in ids are "1–99 and globally stable", but whether the server accepts them for an old
   stream is unconfirmed. Until settled: report the sessions that couldn't upload, don't clear.
-- `404 session_not_found` → skip that session with a warning.
+- `404 session_not_found` on the lookup → the session's queued readings are **dropped** with a
+  warning (legacy dropped them too) → `NotOnServer`. Trade-off: signed in to the wrong account,
+  that data is gone from the queue — though a V1 AirBeam still has it unless P4 clears.
 - Silently dropped by the server (still `200`): frames after `finished_at`, frames before
   2020-01-01, frames > 24 h ahead.
-- Store locally only if the session already exists here (legacy).
 
 ### 5.3 Mini V2 estimate (`AirbeamSyncingController.calculateEstimatedSyncTimeSeconds`)
 ```
@@ -257,7 +271,7 @@ failure (no reconnect: no mobile session is configured), never a hang — V1 get
 | **P1** | Pure logic, test-first: `V1StorageParser`, `CorruptionGate`, `FixedMeasurementPayload`, `V2SyncEstimate` | `commonMain` `bluetooth/storage/`, `data/network/upload/` |
 | **P2** | `AirBeamConnection.downloadStorage()` / `clearStorage()`; V1 notify on `ffde`+`ffdf`, one ordered stream, idle timeout; V2 `0x16`, Sync chunks routed away from `readings`, timeouts; expose V2 saved-session UUID + file size | `bluetooth/transport/ble/` |
 | P3 | Importer: mobile rules §5.1, fixed upload §5.2 | `commonMain` + SQLDelight + Ktor |
-| P4 | `StorageSyncer` orchestrator: connect → download+import → gate → upload → clear → disconnect; `StateFlow<SyncState>`; V2 fixed pending table | `commonMain` |
+| P4 | `StorageSyncer` orchestrator: connect → download+import → gate → upload → clear → disconnect; `StateFlow<SyncState>`; clear only when every `FixedUploadResult` allows it | `commonMain` |
 | P5 | Wizard, Record card + Settings entry, `KeepAwake` (expect/actual), foreground host | `record/`, `settings/`, `androidMain`/`iosMain` |
 | P6 | Keep this doc current | `docs/` |
 
@@ -278,10 +292,5 @@ a no-op `true` for V2, which wiped itself at `Ready`. `DeviceReportedState.HasSa
 carries the session UUID and `file_size`. Each connect logs the negotiated MTU (`BleConnection`
 tag) — the iOS check from §3.
 
-*Status (2026-12-10):* P1 and P2 committed. P3 mobile half proposed
-(`MobileStorageImporter`, `MeasurementRepository.lastLocation`). P3 fixed half next: a durable
-`fixed_upload_queue` table (session uuid, sensor name, time, value — no FK, the session may not be
-on the phone) that both V1 and V2 fixed records go into before anything is cleared, drained by a
-`FixedStorageUploader` to the binary endpoint. That makes the "V2 fixed pending table" of P4 the
-same table. Fixed data is not written to `measurements`: those rows mirror the server
-(`FixedSession.sq`), and the next fixed sync fetches the uploaded backlog.
+*Status (2026-12-14):* P1, P2 and P3's mobile half committed. P3 fixed half proposed
+(`fixed_upload_queue`, `FixedStorageImporter`, `FixedStorageUploader`, §5.2). Next: P4.

@@ -2,6 +2,7 @@ package pl.llp.aircasting.data.local
 
 import app.cash.sqldelight.EnumColumnAdapter
 import pl.llp.aircasting.data.local.db.AppDatabase
+import pl.llp.aircasting.data.local.db.Fixed_upload_queue
 import pl.llp.aircasting.data.local.db.Measurement_streams
 import pl.llp.aircasting.data.local.db.Measurements
 import pl.llp.aircasting.data.local.db.Notes
@@ -29,6 +30,9 @@ fun createDatabase(driverFactory: DatabaseDriverFactory) = AppDatabase(
     timeAdapter = instantAdapter,
   ),
   notesAdapter = Notes.Adapter(
+    timeAdapter = instantAdapter,
+  ),
+  fixed_upload_queueAdapter = Fixed_upload_queue.Adapter(
     timeAdapter = instantAdapter,
   ),
 )

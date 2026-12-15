@@ -186,6 +186,8 @@ data class FixedSessionStreamDto(
   @SerialName("unit_symbol") val unitSymbol: String,
   /** Null: the stream never reported. */
   @SerialName("last_measurement") val lastMeasurement: FixedLastMeasurementDto? = null,
+  /** What binary uploads tag this stream's frames with. Null on sessions created before `/api/v3`. */
+  @SerialName("sensor_type_id") val sensorTypeId: Int? = null,
 )
 
 /** Unlike Explore's rounded value, the fixed endpoints send the raw reading (e.g. 12.5). */

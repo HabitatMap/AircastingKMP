@@ -44,6 +44,15 @@ class FixedSessionsApi(private val client: HttpClient) {
     parameter("end_time", end.toEpochMilliseconds())
   }.body()
 
+  /** `FixedMeasurementPayload` frames, with the user token. `200` even for frames the server drops (after `finished_at`, pre-2020). */
+  suspend fun uploadMeasurementsBinary(userToken: String, uuid: String, binaryData: ByteArray) {
+    client.post(ApiEndpoints.v3FixedSessionMeasurements(uuid)) {
+      aircastingBearerAuth(userToken)
+      contentType(ContentType.Application.OctetStream)
+      setBody(binaryData)
+    }
+  }
+
   /** Decommissions the monitor: the server stamps `finished_at` and drops later uploads. */
   suspend fun finishSession(userToken: String, uuid: String): FinishedFixedSessionDto =
     client.post(ApiEndpoints.v3FixedSessionFinish(uuid)) { aircastingBearerAuth(userToken) }.body()

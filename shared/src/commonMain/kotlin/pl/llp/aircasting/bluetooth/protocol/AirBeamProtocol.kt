@@ -215,7 +215,7 @@ sealed class AirBeamProtocol {
               Idle(battery)
             }
             0x01.toByte() -> {
-              if (bytes.size < 27) return null
+              if (bytes.size < 19) return null
               val battery = bytes[1]
               val uuid = bytes.copyOfRange(2, 18)
               val hasMeasurements = bytes[18] != 0.toByte()

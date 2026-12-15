@@ -25,8 +25,10 @@ import pl.llp.aircasting.data.network.upload.UploadBackstop
 import pl.llp.aircasting.data.network.upload.WorkManagerUploadBackstop
 import pl.llp.aircasting.explore.AndroidPlaceSearch
 import pl.llp.aircasting.explore.PlaceSearch
+import pl.llp.aircasting.recording.KeepAwake
 import pl.llp.aircasting.recording.PhoneLocation
 import pl.llp.aircasting.recording.TrackedPhoneLocation
+import pl.llp.aircasting.recording.WakeLockKeepAwake
 import pl.llp.aircasting.recording.androidLocationFixes
 import pl.llp.aircasting.settings.mic.AndroidMicrophoneLevelSource
 import pl.llp.aircasting.settings.mic.MicrophoneLevelSource
@@ -49,6 +51,7 @@ actual fun platformModule() = module {
   single<LocationProvider> { AndroidLocationProvider(get()) }
   single<DatabaseDriverFactory> { AndroidDatabaseDriverFactory(get()) }
   single<UploadBackstop> { WorkManagerUploadBackstop(get()) }
+  single<KeepAwake> { WakeLockKeepAwake(get()) }
   single {
     val ctx = get<Context>()
     @Suppress("DEPRECATION") // PackageInfoFlags overload needs API 33; minSdk here is 28

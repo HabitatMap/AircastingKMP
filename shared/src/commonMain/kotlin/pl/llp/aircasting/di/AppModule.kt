@@ -82,11 +82,13 @@ import pl.llp.aircasting.onboarding.StoredOnboardingRepository
 import pl.llp.aircasting.record.NewSessionViewModel
 import pl.llp.aircasting.record.PinPickerViewModel
 import pl.llp.aircasting.record.RecordingViewModel
+import pl.llp.aircasting.record.StorageSyncViewModel
 import pl.llp.aircasting.recording.FixedSessionRegistrar
 import pl.llp.aircasting.recording.FixedSessionStarter
 import pl.llp.aircasting.recording.MicrophoneRecorder
 import pl.llp.aircasting.recording.RecordingEngine
 import pl.llp.aircasting.recording.standardOffsetHours
+import pl.llp.aircasting.recording.storage.StorageSyncer
 import pl.llp.aircasting.scan.ScanViewModel
 import pl.llp.aircasting.settings.account.AccountRepository
 import pl.llp.aircasting.settings.account.AccountViewModel
@@ -172,6 +174,9 @@ val recordModule = module {
   viewModelOf(::NewSessionViewModel)
   viewModelOf(::PinPickerViewModel)
   viewModel { RecordingViewModel(get(), get(), get(), get(), get()) }
+  // A new syncer per wizard: its state starts Idle, and its importers are one-per-sync.
+  factory { StorageSyncer(get(), get<RecordingEngine>().recording, get(), get(), get(), get(), get(), get(), get(), get()) }
+  viewModel { StorageSyncViewModel(get(), get(), get<RecordingEngine>().recording) }
 }
 
 val onboardingModule = module {

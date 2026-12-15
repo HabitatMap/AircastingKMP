@@ -16,11 +16,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import pl.llp.aircasting.bluetooth.storage.DownloadFailure
+import pl.llp.aircasting.bluetooth.storage.StorageEvent
+import pl.llp.aircasting.bluetooth.v2_firmware_specific.DeviceReportedState
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -56,6 +60,15 @@ interface AirBeamLink {
 
   /** Ends the link and any reconnecting. Stop and standalone mode both land here. */
   suspend fun disconnect()
+
+  /** What the connected device last reported about itself (Mini V2); null without one. */
+  val deviceState: DeviceReportedState?
+
+  /** [AirBeamConnection.downloadStorage] of the connected device; `Failed(LinkLost)` without one. */
+  fun downloadStorage(): Flow<StorageEvent>
+
+  /** [AirBeamConnection.clearStorage] of the connected device; false without one. */
+  suspend fun clearStorage(): Boolean
 }
 
 class DefaultAirBeamLink(
@@ -96,16 +109,25 @@ class DefaultAirBeamLink(
   }
 
   override suspend fun configure(config: SessionConfig): ConfigResult {
-    val connection = current.value?.takeIf { _state.value is LinkState.Connected }
-      ?: return ConfigResult.NotConnected
+    val connection = ready() ?: return ConfigResult.NotConnected
     val result = connection.configure(config)
     if (result == ConfigResult.Success) mobileSession.value = config as? SessionConfig.Mobile
     return result
   }
 
   override suspend fun endSession() {
-    current.value?.takeIf { _state.value is LinkState.Connected }?.endSession()
+    ready()?.endSession()
   }
+
+  override val deviceState: DeviceReportedState? get() = ready()?.deviceState?.value
+
+  override fun downloadStorage(): Flow<StorageEvent> =
+    ready()?.downloadStorage() ?: flowOf(StorageEvent.Failed(DownloadFailure.LinkLost))
+
+  override suspend fun clearStorage(): Boolean = ready()?.clearStorage() ?: false
+
+  /** The connection, only while it is usable. */
+  private fun ready(): AirBeamConnection? = current.value?.takeIf { _state.value is LinkState.Connected }
 
   override suspend fun disconnect() = commands.withLock {
     stop()

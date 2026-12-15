@@ -23,6 +23,8 @@ import pl.llp.aircasting.data.network.upload.UploadBackstop
 import pl.llp.aircasting.explore.IosPlaceSearch
 import pl.llp.aircasting.explore.PlaceSearch
 import pl.llp.aircasting.recording.BackgroundSessionHost
+import pl.llp.aircasting.recording.IdleTimerKeepAwake
+import pl.llp.aircasting.recording.KeepAwake
 import pl.llp.aircasting.recording.PhoneLocation
 import pl.llp.aircasting.recording.TrackedPhoneLocation
 import pl.llp.aircasting.recording.iosLocationFixes
@@ -48,6 +50,7 @@ actual fun platformModule() = module {
     }
   }
   single<UploadBackstop> { IosUploadBackstop(get()) }
+  single<KeepAwake> { IdleTimerKeepAwake() }
   single {
     AppVersion(
       NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "",

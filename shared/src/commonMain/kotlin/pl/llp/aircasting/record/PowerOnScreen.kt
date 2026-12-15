@@ -32,10 +32,11 @@ fun PowerOnScreen(
   onBack: () -> Unit,
   onCancel: () -> Unit,
   onNext: () -> Unit,
+  progress: Float = NewSessionStep.PowerOn.progress,
 ) {
   val strings = LocalStrings.current
   WizardScaffold(
-    progress = NewSessionStep.PowerOn.progress,
+    progress = progress,
     onBack = onBack,
     onCancel = onCancel,
     footer = { WizardButton(strings.next, onNext) },

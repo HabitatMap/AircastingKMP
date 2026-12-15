@@ -24,8 +24,9 @@ all of that succeeded — the device's storage is cleared.
 **Entry points (rewrite, decided 2026-12-03/04):**
 - **Record tab → "Recover & sync data"** card on `RecordStartScreen` (Figma *Air-Casting app
   re-design*, node `20:6090`: "Import stored sessions from your AirBeam 3 or AirBeam Mini
-  device"). Already on screen; `onRecoverData` in `TabContent` is a TODO until this lands.
-- **Settings → "Sync AirBeam storage"** row, opening the same wizard.
+  device"). Navigates to `StorageSyncRoute`.
+- **Settings → AirBeam management → "Sync AirBeam storage"** (`SettingsAirBeamsScreen`, which
+  replaced that section's placeholder), opening the same wizard.
 
 Legacy had two others, *not* carried over: the Let's Begin "Sync storage" tile (replaced by the
 Record card) and "Finish recording & sync" on a disconnected card (decision 3 below: sync never
@@ -262,6 +263,14 @@ that endpoint ([`SYNC.md` §2](../SYNC.md)).
 Sync is refused while a session is recording over the link; a link drop during sync is a
 failure (no reconnect: no mobile session is configured), never a hang — V1 gets an idle timeout.
 
+**Rewrite (P5):** `navigation/StorageSyncRoute` + `record/StorageSyncViewModel` (steps `SyncStep`:
+Busy, PowerOn, Device, Connect, Confirm, Syncing) + `record/StorageSyncScreens`. The power-on,
+picker and connect screens are the new-session wizard's, with a `progress` parameter. The
+recording check runs on entry **and** again right before connecting: `AirBeamLink.connect`
+replaces the app's one link, which would end a running session. Leaving the wizard cancels a
+running sync; the syncer still releases the wake lock and disconnects, and clears nothing. The
+Bluetooth-off step of the new-session wizard is not repeated here (the scan just finds nothing).
+
 ---
 
 ## 7. Implementation phases
@@ -270,10 +279,10 @@ failure (no reconnect: no mobile session is configured), never a hang — V1 get
 |---|---|---|
 | **P1** | Pure logic, test-first: `V1StorageParser`, `CorruptionGate`, `FixedMeasurementPayload`, `V2SyncEstimate` | `commonMain` `bluetooth/storage/`, `data/network/upload/` |
 | **P2** | `AirBeamConnection.downloadStorage()` / `clearStorage()`; V1 notify on `ffde`+`ffdf`, one ordered stream, idle timeout; V2 `0x16`, Sync chunks routed away from `readings`, timeouts; expose V2 saved-session UUID + file size | `bluetooth/transport/ble/` |
-| P3 | Importer: mobile rules §5.1, fixed upload §5.2 | `commonMain` + SQLDelight + Ktor |
-| P4 | `StorageSyncer` orchestrator: connect → download+import → gate → upload → clear → disconnect; `StateFlow<SyncState>`; clear only when every `FixedUploadResult` allows it | `commonMain` |
-| P5 | Wizard, Record card + Settings entry, `KeepAwake` (expect/actual), foreground host | `record/`, `settings/`, `androidMain`/`iosMain` |
-| P6 | Keep this doc current | `docs/` |
+| **P3** | Importer: mobile rules §5.1, fixed upload §5.2 | `commonMain` + SQLDelight + Ktor |
+| **P4** | `StorageSyncer` orchestrator: connect → download+import → gate → upload → clear → disconnect; `StateFlow<SyncState>`; clear only when every `FixedUploadResult` allows it | `commonMain` |
+| **P5** | Wizard, Record card + Settings entry, `KeepAwake` (expect/actual), foreground host | `record/`, `settings/`, `androidMain`/`iosMain` |
+| **P6** | Keep this doc current | `docs/` |
 
 ### Download contract (P2)
 
@@ -292,5 +301,33 @@ a no-op `true` for V2, which wiped itself at `Ready`. `DeviceReportedState.HasSa
 carries the session UUID and `file_size`. Each connect logs the negotiated MTU (`BleConnection`
 tag) — the iOS check from §3.
 
-*Status (2026-12-14):* P1, P2 and P3's mobile half committed. P3 fixed half proposed
-(`fixed_upload_queue`, `FixedStorageImporter`, `FixedStorageUploader`, §5.2). Next: P4.
+### Orchestrator (P4)
+
+`recording/storage/StorageSyncer.sync()`, one instance per wizard (Koin `factory`), state in
+`StateFlow<SyncState>`:
+1. Refuse when the link isn't `Connected` (`NotConnected`) or a session records
+   (`SessionRecording`).
+2. `KeepAwake.acquire()` + `BackgroundSessionHost.start()` (Android: the AirBeam foreground
+   service, which mirrors the link and stops when it goes idle).
+3. Collect `AirBeamLink.downloadStorage()`: V1 records go to `MobileStorageImporter` or
+   `FixedStorageImporter` by `StorageStep.isFixed`; V2 readings by the **local** type of the
+   `HasSavedSession` uuid. A V2 session not on this phone can't be told mobile from fixed, so its
+   readings are dropped (legacy). Progress: V1 step + lines n/N; V2 % + remaining estimate.
+4. `Failed` download → `SyncState.Failed`, nothing cleared.
+5. `FixedStorageUploader.uploadAll()`. Outcome, first match wins: corrupt step → `KeptCorrupted`
+   (fixed data is still uploaded); upload threw, or any session `Unsendable` / `SignedOut` →
+   `UploadPending`; `clearStorage()` false → `NotCleared`; else `Cleared`. `NotOnServer` doesn't
+   hold the clear back: its readings were already dropped, so keeping storage would only make
+   every later sync download them again.
+6. Always: release the wake lock, `link.disconnect()`, `host.stop()`. `Done.unplug` is true for
+   AirBeam3 and Mini V1 (legacy's last step).
+
+`AirBeamLink` gained `deviceState`, `downloadStorage()` and `clearStorage()`, delegating to the
+connection only while the link is `Connected`, so the link still hands out no platform handles.
+`KeepAwake` (`recording/KeepAwake.kt`): Android `WakeLockKeepAwake`, a partial wake lock with a
+20 min safety timeout (manifest `WAKE_LOCK`); iOS `IdleTimerKeepAwake`, `idleTimerDisabled`.
+
+*Status (2026-12-15):* P1–P6 implemented. Not yet checked on hardware: the iOS MTU, the 250 ms
+marker lag, the 30 s idle timeout, and the wizard end to end. Still open: creating unknown mobile
+sessions (decision 3), `sensor_type_id` for pre-v3 fixed sessions (§5.2), honouring
+`Retry-After`, and retrying queued fixed uploads outside a sync.

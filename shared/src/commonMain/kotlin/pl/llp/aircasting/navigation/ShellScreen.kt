@@ -17,6 +17,7 @@ fun ShellScreen(
   onRequestLocation: () -> Unit,
   onOpenSettings: () -> Unit,
   onStartNewSession: () -> Unit,
+  onRecoverData: () -> Unit,
   onOpenStation: (uuid: String) -> Unit,
   onOpenSession: (uuid: String, sensorName: String?) -> Unit,
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit,
@@ -33,7 +34,7 @@ fun ShellScreen(
     Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
       TabContent(
         selected, onRequestLocation, onOpenSettings, onStartNewSession, onOpenStation, onOpenSession,
-        onOpenPastSessions, onOpenFixedSession, onOpenAlerts,
+        onOpenPastSessions, onOpenFixedSession, onOpenAlerts, onRecoverData,
       )
     }
   }

@@ -4,7 +4,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import pl.llp.aircasting.bluetooth.storage.StorageEvent
+import pl.llp.aircasting.bluetooth.v2_firmware_specific.DeviceReportedState
 
 /** The link as the recording side sees it: tests set its answers and push its state. */
 class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) : AirBeamLink {
@@ -53,5 +56,25 @@ class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) 
   override suspend fun disconnect() {
     disconnects++
     state.value = LinkState.Idle
+  }
+
+  override var deviceState: DeviceReportedState? = null
+
+  /** What the next [downloadStorage] emits. */
+  var storage: List<StorageEvent> = listOf(StorageEvent.Finished)
+  var downloads = 0
+    private set
+
+  override fun downloadStorage(): Flow<StorageEvent> = flow {
+    downloads++
+    storage.forEach { emit(it) }
+  }
+
+  var clears = 0
+    private set
+
+  override suspend fun clearStorage(): Boolean {
+    clears++
+    return true
   }
 }

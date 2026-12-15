@@ -37,12 +37,13 @@ fun TabContent(
   onOpenPastSessions: () -> Unit = {},
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit = { _, _ -> },
   onOpenAlerts: (uuid: String) -> Unit = {},
+  onRecoverData: () -> Unit = {},
 ) {
   when (tab) {
     AppTab.Home -> HomeRoute(onRequestLocation, onOpenSettings)
     AppTab.Record -> RecordStartScreen(
       onStartNewSession = onStartNewSession,
-      onRecoverData = { /* TODO: recover & sync flow */ },
+      onRecoverData = onRecoverData,
     )
     AppTab.Explore -> ExploreRoute(onOpenStation)
     AppTab.Active -> ActiveRoute(onStartNewSession, onOpenSession, onOpenFixedSession, onOpenAlerts)

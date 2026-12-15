@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.koin.core.Koin
 import org.koin.dsl.module
+import pl.llp.aircasting.data.network.upload.FixedStorageUploader
 import pl.llp.aircasting.data.network.upload.MobileMeasurementUploader
 import pl.llp.aircasting.data.network.upload.MobileNoteUploader
 import pl.llp.aircasting.data.network.upload.MobileSessionUpload
@@ -19,6 +20,7 @@ import pl.llp.aircasting.domain.session.UploadOutbox
 
 val uploadModule = module {
   single { MobileMeasurementUploader(get(), get(), get(), get()) }
+  single { FixedStorageUploader(get(), get(), get()) }
   single { MobileNoteUploader(get(), get(), get()) }
   single { MobileSessionUpload(get(), get(), get(), get(), get(), get()) }
   single<SessionUploader> { SessionUpload(get(), get(), get(), get<MobileSessionUpload>(), get()) }

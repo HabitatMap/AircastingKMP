@@ -782,6 +782,9 @@ Rewrite rules:
   `MEASUREMENTS_IN_HOUR * 24`). Here: anchor = the stream's `last_measurement.time`; two 12 h windows
   (endpoint max) back from it. A station that went quiet still shows its last 24 h; a stream that
   never reported (`last_measurement: null`) shows an empty graph with no request.
+  It **opens on the full 24 h** (*decided 2026-12-16*), so nobody has to zoom out to see the day.
+  Own fixed sessions do too (`FIXED_INITIAL_VISIBLE_SECONDS`); own mobile ones open on the last 8 h
+  (`INITIAL_VISIBLE_SECONDS`).
 - Local-as-UTC is ambiguous at DST changes (an hour repeats in autumn, one is skipped in spring);
   the BE accepts this (`Utils.from_local_as_utc` comment). Expect a duplicate/missing hour on the axis.
 

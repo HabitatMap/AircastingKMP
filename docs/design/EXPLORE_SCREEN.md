@@ -84,8 +84,8 @@ Endpoints: `API_V3.md` → *Explore session details*.
 - *Graph:* sort the points and plot them **raw, not hourly**. The chart frame (`693:1565`) draws a
   dense, jagged line, so it shows every reading (AirBeam: 1-minute data, ~1 440 points per 24 h; gov:
   hourly). Axis labels come from local-as-UTC times, so format them as UTC and don't convert again.
-  **Open (design):** the frame's x-axis spans only ~8 h (19:00–03:00). Is it a pannable 24 h, or
-  does it show only the last ~8 h?
+  **Decided 2026-12-16:** opens on the full 24 h, zoomable and pannable from there (the frame's
+  x-axis spans only ~8 h, 19:00–03:00).
   *Live follow:* while the view sits at the newest point, each new reading scrolls it along
   (`FollowNewestPoint`, as legacy); panned back into history, it stays put until scrolled to the end again.
   *Zoom:* pinch zooms in to at most 2 min (an active **mobile** session: 30 s, its readings are 1 Hz),

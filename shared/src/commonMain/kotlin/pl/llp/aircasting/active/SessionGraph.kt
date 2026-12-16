@@ -13,6 +13,8 @@ import pl.llp.aircasting.domain.StationStream
 import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.explore.GraphContent
 import pl.llp.aircasting.ui.chart.ChartPoint
+import pl.llp.aircasting.ui.chart.FIXED_INITIAL_VISIBLE_SECONDS
+import pl.llp.aircasting.ui.chart.INITIAL_VISIBLE_SECONDS
 import pl.llp.aircasting.ui.chart.MIN_VISIBLE_SECONDS
 import pl.llp.aircasting.ui.chart.MOBILE_MIN_VISIBLE_SECONDS
 import pl.llp.aircasting.ui.chart.WindowStats
@@ -34,6 +36,11 @@ fun SessionGraph(
   }
   val state by vm.state.collectAsStateWithLifecycle()
   // A mobile session reads every second, so it zooms in further than a fixed station's 1-min data.
-  val minVisibleSeconds = if (session.type == SessionType.MOBILE) MOBILE_MIN_VISIBLE_SECONDS else MIN_VISIBLE_SECONDS
-  GraphContent(state, onRetry = vm::load, stream, threshold, modifier, minVisibleSeconds, notes, onVisibleStats)
+  val mobile = session.type == SessionType.MOBILE
+  val minVisibleSeconds = if (mobile) MOBILE_MIN_VISIBLE_SECONDS else MIN_VISIBLE_SECONDS
+  val initialVisibleSeconds = if (mobile) INITIAL_VISIBLE_SECONDS else FIXED_INITIAL_VISIBLE_SECONDS
+  GraphContent(
+    state, onRetry = vm::load, stream, threshold, modifier,
+    minVisibleSeconds, notes, onVisibleStats, initialVisibleSeconds,
+  )
 }

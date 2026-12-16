@@ -12,9 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -32,12 +33,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import kotlin.time.Clock
 import org.koin.compose.koinInject
 import pl.llp.aircasting.domain.DataSource
@@ -183,9 +183,13 @@ fun StationDetailsScreen(
               }
             }
             selected?.let { stream ->
-              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+              Row(Modifier.fillMaxWidth()) {
                 details.stats(stream, strings, window).forEach {
-                  Stat(it.label, it.value, stream.unitSymbol, state.levelOf(it.value))
+                  Stat(
+                    it.label, it.value, stream.unitSymbol, state.levelOf(it.value),
+                    hasLevels = state.threshold != null,
+                    Modifier.weight(1f),
+                  )
                 }
               }
               // Picker hugs the graph/map it switches: 8 dp, not the column's 16.
@@ -270,21 +274,17 @@ internal fun StationDetails.tag(strings: Strings): String = when (source) {
   }
 }
 
+/**
+ * [value] null (no reading) → a dash. The caller sets the width (equal columns), so no value, however
+ * many digits, can move the other stats. [hasLevels] keeps the dot's slot when [level] is null, so the
+ * number doesn't shift either.
+ */
 @Composable
-/** [value] null (no reading) → a dash. */
-private fun Stat(label: String, value: Int?, unit: String, level: MeasurementLevel?) {
-  val valueStyle = MaterialTheme.typography.headlineSmallEmphasized
+private fun Stat(
+  label: String, value: Int?, unit: String, level: MeasurementLevel?, hasLevels: Boolean, modifier: Modifier = Modifier,
+) {
   val unitStyle = MaterialTheme.typography.labelMedium
-  // As wide as two digits and the unit, so a value going 9 → 10 or to "–" as the window moves
-  // doesn't resize the column (the row is SpaceBetween: every column would jump). The unit stays
-  // next to the value; the spare width trails after it.
-  val measurer = rememberTextMeasurer()
-  val minWidth = with(LocalDensity.current) {
-    remember(measurer, valueStyle, unitStyle, unit) {
-      measurer.measure("00", valueStyle).size.width + measurer.measure(unit, unitStyle).size.width
-    }.toDp()
-  } + ValueUnitGap
-  Column {
+  Column(modifier) {
     Text(
       label,
       style = MaterialTheme.typography.titleSmall,
@@ -294,19 +294,25 @@ private fun Stat(label: String, value: Int?, unit: String, level: MeasurementLev
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
-      level?.let { LevelDot(it) }
-      Row(Modifier.widthIn(min = minWidth), horizontalArrangement = Arrangement.spacedBy(ValueUnitGap)) {
+      if (hasLevels) Box(Modifier.size(10.dp)) { level?.let { LevelDot(it) } }
+      Row(horizontalArrangement = Arrangement.spacedBy(ValueUnitGap)) {
         Text(
           value?.toString() ?: "–",
           Modifier.alignByBaseline(),
-          style = valueStyle,
+          style = MaterialTheme.typography.headlineSmallEmphasized,
           color = MaterialTheme.colorScheme.onBackground,
+          maxLines = 1,
+          softWrap = false,
         )
+        // Three digits and "µg/m³" don't fit a quarter of a phone: the unit shrinks instead of wrapping.
         Text(
           unit,
           Modifier.alignByBaseline(),
           style = unitStyle,
-          color = MaterialTheme.colorScheme.outline
+          color = MaterialTheme.colorScheme.outline,
+          autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = unitStyle.fontSize),
+          maxLines = 1,
+          softWrap = false,
         )
       }
     }

@@ -36,8 +36,8 @@ import pl.llp.aircasting.ui.theme.LocalBrandColors
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 
-/** Production's opening zoom for the pin (legacy ChooseLocationViewMvcImpl.DEFAULT_ZOOM). */
-private const val PIN_ZOOM = 13f
+/** Opening zoom for the pin on both platforms: legacy iOS's (_MapView), close enough to place it precisely. */
+private const val PIN_ZOOM = 16f
 
 /** "Where's your AirBeam?": pan the map under a fixed pin; the pin is wherever the map settles. */
 @Composable

@@ -225,14 +225,16 @@ Paths below are under legacy `app/src/main/java/pl/llp/aircasting/`.
 - Indoor is the default placement.
 - Indoor sends the placeholder `(200, 200)` plus `time_zone`.
 - Outdoor uses the map's camera target. The map starts at the current location, or New York
-  `(40.7128, -74.0060)` when there is none, at zoom 13, with Places autocomplete.
+  `(40.7128, -74.0060)` when there is none, at zoom 13 (legacy iOS: 16), with Places autocomplete.
   (`SessionBuilder`, `Session.Location`, `ChooseLocationViewMvcImpl`)
 - In the rewrite (2026-10-29), choosing Outdoor drops the pin on the phone's latest fix, or on
   New York without one (`NewSessionViewModel.setIndoor`). A pin already moved is kept.
 - The pin is drawn at the map's centre. Each time the camera settles, the pin becomes the
   camera target the map SDK reports (`MapViewport.centre`), which is what legacy read on Continue.
-- The map opens at zoom 13, as in production (`DEFAULT_ZOOM`). It is the shared `ExploreMap`,
-  given `startZoom = 13` (`AirBeamLocationScreen.PIN_ZOOM`).
+- The map opens at zoom **16 on both platforms** (*decided 2026-12-16*), as legacy iOS
+  (`HabitatMap/AirCastingiOS`: `_MapView.getStartingPoint`, used by `ChooseCustomLocationView`). Legacy
+  Android opened at 13 (`ChooseLocationViewMvcImpl.DEFAULT_ZOOM`). It is the shared `ExploreMap`, given
+  `startZoom = 16` (`AirBeamLocationScreen.PIN_ZOOM`).
 - Picking a search suggestion, or tapping "my location", only re-centres the map and keeps the
   user's zoom. Legacy `updateMapCamera` without a zoom reuses `cameraPosition.zoom`. In the rewrite
   this is `flyToZoom = null`. Explore keeps zooming to 10 on a fly-to.

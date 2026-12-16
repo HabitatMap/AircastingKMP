@@ -111,6 +111,8 @@ fun WizardButton(
       MaterialTheme.colorScheme.primary
     ),
     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+      // Figma "Button - outline": filled, not see-through (white in light).
+      containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
       contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ),
     contentPadding = androidx.compose.foundation.layout.PaddingValues(

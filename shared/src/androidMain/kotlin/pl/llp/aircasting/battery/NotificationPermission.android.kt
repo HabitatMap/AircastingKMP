@@ -1,15 +1,19 @@
 package pl.llp.aircasting.battery
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
@@ -24,11 +28,23 @@ actual fun rememberNotificationPermission(): NotificationPermission {
     granted.value = check()
     onPauseOrDispose {}
   }
+  fun openSettings() = context.startActivity(
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+  )
+  val launchedAt = remember { mutableLongStateOf(0L) }
   val pendingAnswer = remember { mutableStateOf<(() -> Unit)?>(null) }
   val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
     granted.value = ok
-    pendingAnswer.value?.invoke()
+    val onAnswered = pendingAnswer.value
     pendingAnswer.value = null
+    // As in rememberLocationPermission: a refusal back within moments, with no rationale due, means
+    // no prompt was shown, so the settings page is the only way left.
+    val blocked = !ok &&
+      SystemClock.elapsedRealtime() - launchedAt.longValue < PromptNotShownWithinMs &&
+      (context as? Activity)?.let {
+        ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.POST_NOTIFICATIONS)
+      } == false
+    if (blocked) openSettings() else onAnswered?.invoke()
   }
   return remember(launcher) {
     object : NotificationPermission {
@@ -36,13 +52,14 @@ actual fun rememberNotificationPermission(): NotificationPermission {
       override fun request(onAnswered: () -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
           pendingAnswer.value = onAnswered
+          launchedAt.longValue = SystemClock.elapsedRealtime()
           launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-          context.startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-          )
+          openSettings()
         }
       }
     }
   }
 }
+
+private const val PromptNotShownWithinMs = 500

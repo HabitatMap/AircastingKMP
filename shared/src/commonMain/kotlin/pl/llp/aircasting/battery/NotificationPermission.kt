@@ -14,8 +14,9 @@ interface NotificationPermission {
   val granted: Boolean
 
   /**
-   * Shows the system prompt and calls [onAnswered] once the user has answered it. Android 12 and
-   * older have no prompt: there it opens the app's notification settings (legacy) and never calls back.
+   * Shows the system prompt and calls [onAnswered] once the user has answered it. Where Android has
+   * no prompt to show (12 and older, or refused for good) it opens the app's notification settings
+   * and never calls back.
    */
   fun request(onAnswered: () -> Unit)
 }

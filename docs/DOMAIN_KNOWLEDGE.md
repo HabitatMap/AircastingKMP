@@ -506,7 +506,8 @@ Legacy `BatteryLevelService` + `NewSessionController`; rewrite `battery/` packag
     Every Status but ReadyToSync (0x03), which has no battery byte (`AirBeamMiniV2Configurator.parseStatus`).
     Firmware re-notifies `Running{battery}` after **every measurement**
     (`RustAirbeamMiniFirmware/src/ble.rs`), so the level refreshes once per interval with no
-    polling. The rewrite also reads Status once on connect for an immediate value.
+    polling. The rewrite also reads Status once on connect for an immediate value; if that
+    read fails, the updates still count.
 - **Rules** (`BatteryNoticePolicy`):
   - Redraw only when the level leaves the band from 3 below to 2 above the last shown one.
   - 15 % or less: text "Battery low: N%. Charge your AirBeam." The first such level alerts
@@ -518,8 +519,12 @@ Legacy `BatteryLevelService` + `NewSessionController`; rewrite `battery/` packag
   `SensorDisconnectedUnexpectedlyEvent`). After a reconnect the rules start afresh, so a still-low
   battery alerts again; legacy restarted its service from `AirBeamMiniConfigurator.reconnectMobileSession`.
 - **Android:** a notification of its own (id 102), separate from the session's foreground
-  notification. Channels use legacy's ids `BatteryLevel` (low importance) and `BatteryAlert`
-  (high). Legacy also ran it as a second foreground service; the rewrite doesn't need one,
+  notification. **Differs from legacy (decided 2026-12-16):** the first level of a session pops up
+  once, without sound or vibration, so the user learns the notification is there; later updates and
+  reconnects stay quiet. Legacy never popped up a normal level, only the low alert. Android pops up
+  only high-importance channels and an app can't raise an existing one, so the level channel is a
+  new one, `BatteryLevelPopup` (high, soundless), and legacy's `BatteryLevel` (low) is deleted.
+  The alert keeps legacy's `BatteryAlert` (high, sound and vibration). Legacy also ran it as a second foreground service; the rewrite doesn't need one,
   because `AirBeamForegroundService` already keeps the process alive.
 - **iOS** — legacy iOS (`MeasurementsRecordingServices`, `NotificationsManager`; Mini V1 only,
   no V2 support): no ongoing notifications exist, so every level is posted as a banner and only
@@ -532,7 +537,8 @@ Legacy `BatteryLevelService` + `NewSessionController`; rewrite `battery/` packag
 - **Permission prompt** (`BatteryNotificationPrompt`): Start on a Mini mobile session with
   notifications off first shows "Enable notifications for AirCasting". *OK* shows the system
   prompt (Android 13+ `POST_NOTIFICATIONS`, iOS authorization) and starts once it is answered.
-  On Android 12 and older it opens the app's notification settings, as legacy did.
+  On Android 12 and older it opens the app's notification settings, as legacy did. So it does on
+  13+ once Android no longer shows its prompt (refused twice); the user then taps Start again.
   *Don't allow* starts the session and never asks again (legacy `notif_dialog_dismissed`).
 - **Not tied to the app's push-notifications setting** (decided 2026-12-09). Legacy had no such link.
 

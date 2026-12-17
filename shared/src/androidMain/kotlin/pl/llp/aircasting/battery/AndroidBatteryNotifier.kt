@@ -14,8 +14,9 @@ import pl.llp.aircasting.shared.R
 
 /**
  * Legacy `BatteryLevelService`'s notification: one ongoing notification, its own from the session's.
- * Quiet updates go to a low-importance channel; the low-battery alert reposts it on a high-importance
- * one, with sound and vibration. The next quiet update moves it back.
+ * The level channel is high-importance but soundless: Android pops up only high-importance channels,
+ * and sound is a separate setting. Only an announced notice pops up; later ones update it quietly.
+ * The low-battery alert reposts it on the alert channel, with sound and vibration.
  */
 class AndroidBatteryNotifier(private val context: Context) : BatteryNotifier {
   private val manager = NotificationManagerCompat.from(context)
@@ -30,8 +31,9 @@ class AndroidBatteryNotifier(private val context: Context) : BatteryNotifier {
         .setPriority(NotificationCompat.PRIORITY_HIGH)
     } else {
       NotificationCompat.Builder(context, LevelChannelId)
-        .setSilent(true)
-        .setPriority(NotificationCompat.PRIORITY_LOW)
+        // Silent also holds back the pop-up.
+        .setSilent(!notice.announce)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
     }
     val notification = builder
       .setContentTitle(strings.batteryNotificationTitle)
@@ -49,10 +51,15 @@ class AndroidBatteryNotifier(private val context: Context) : BatteryNotifier {
 
   /** Created on each show: re-creating updates the names, so they follow the app's language. */
   private fun createChannels(strings: Strings) {
+    manager.deleteNotificationChannel(LegacyLevelChannelId)
     context.getSystemService(NotificationManager::class.java).createNotificationChannels(
       listOf(
-        NotificationChannel(LevelChannelId, strings.batteryChannelName, NotificationManager.IMPORTANCE_LOW)
-          .apply { description = strings.batteryChannelDescription },
+        NotificationChannel(LevelChannelId, strings.batteryChannelName, NotificationManager.IMPORTANCE_HIGH)
+          .apply {
+            description = strings.batteryChannelDescription
+            setSound(null, null)
+            enableVibration(false)
+          },
         NotificationChannel(AlertChannelId, strings.batteryAlertChannelName, NotificationManager.IMPORTANCE_HIGH)
           .apply { description = strings.batteryAlertChannelDescription },
       ),
@@ -60,8 +67,11 @@ class AndroidBatteryNotifier(private val context: Context) : BatteryNotifier {
   }
 
   private companion object {
+    // An app can't raise an existing channel's importance, so the pop-up needed a new id.
+    const val LevelChannelId = "BatteryLevelPopup"
+    const val LegacyLevelChannelId = "BatteryLevel"
+
     // Legacy BatteryLevelService's ids.
-    const val LevelChannelId = "BatteryLevel"
     const val AlertChannelId = "BatteryAlert"
     const val NotificationId = 102
   }

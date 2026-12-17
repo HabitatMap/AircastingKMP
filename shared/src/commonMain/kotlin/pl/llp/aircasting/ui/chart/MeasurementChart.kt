@@ -80,8 +80,11 @@ import pl.llp.aircasting.ui.theme.AqColors
 import pl.llp.aircasting.ui.theme.LocalAqColors
 import kotlin.math.roundToInt
 
-/** Seconds visible at first: the design frame spans ~8 h (19:00–03:00). Open with design: see EXPLORE_SCREEN.md. */
-private const val INITIAL_VISIBLE_SECONDS = 8 * 3_600.0
+/** Seconds visible at first by default: the design frame spans ~8 h (19:00–03:00). */
+internal const val INITIAL_VISIBLE_SECONDS = 8 * 3_600.0
+
+/** Fixed stations, Explore's and our own, open on the whole 24 h they keep: no zooming out to see the day. */
+internal const val FIXED_INITIAL_VISIBLE_SECONDS = 24 * 3_600.0
 
 /** Fully zoomed out: how far sideways the tooltip scrubs before the chart's drag owns the gesture. Zoomed in the chart uses the system slop (8 dp). */
 private val PanSlop = 48.dp
@@ -95,8 +98,10 @@ private class ChartViewConfiguration(system: ViewConfiguration, override val tou
  * @param points sorted by x (epoch seconds, local-as-UTC); not empty.
  * @param threshold null = no bands, as the uncoloured header.
  * @param minVisibleSeconds the furthest pinch zoom-in, in seconds visible.
+ * @param initialVisibleSeconds how much the chart opens on, ending at the newest point; a shorter series fills the width.
  * @param notes note markers, in the same x/y as [points] (Figma "Timeline note indicator").
  * @param onVisibleStats the avg/min/max of the readings on screen, each time they change (windowStats).
+ * @param showSeconds seconds in the axis and tooltip times: only for sessions read every second (mobile, mic).
  */
 @Composable
 fun MeasurementChart(
@@ -105,8 +110,10 @@ fun MeasurementChart(
   unit: String,
   modifier: Modifier = Modifier,
   minVisibleSeconds: Double = MIN_VISIBLE_SECONDS,
+  initialVisibleSeconds: Double = INITIAL_VISIBLE_SECONDS,
   notes: List<ChartPoint> = emptyList(),
   onVisibleStats: ((WindowStats?) -> Unit)? = null,
+  showSeconds: Boolean = false,
 ) {
   val modelProducer = remember { CartesianChartModelProducer() }
   val visibleRange = remember { VisibleRangeProbe() }
@@ -114,7 +121,7 @@ fun MeasurementChart(
   LaunchedEffect(points) {
     // Before the first frame there is no model, so nothing is drawn and the probe can't report:
     // seed with the range the chart opens on (scrolled to the end).
-    visibleRange.value.value = (points.last().x - INITIAL_VISIBLE_SECONDS)..points.last().x
+    visibleRange.value.value = (points.last().x - initialVisibleSeconds)..points.last().x
     var loaded: ClosedFloatingPointRange<Double>? = null
     // conflate: while one reload computes, keep only the newest range, so a fling never queues work.
     visibleRange.value.filterNotNull().conflate().collect { visible ->
@@ -157,7 +164,7 @@ fun MeasurementChart(
   }
   val firstX = points.first().x
   val dates = LocalDateFormatter.current
-  val timeLabels = remember(dates) { TimeAxisLabels(dates) }
+  val timeLabels = remember(dates, showSeconds) { TimeAxisLabels(dates, showSeconds) }
   val labelColor = colors.onSurfaceVariant
   val system = LocalViewConfiguration.current
   val panSlop = with(LocalDensity.current) { PanSlop.toPx() }
@@ -173,7 +180,7 @@ fun MeasurementChart(
     ScrubUntilPanController(panSlop, system.touchSlop, canPan = { scrollState.maxValue >= 1f })
   }
   val zoomState = rememberVicoZoomState(
-    initialZoom = remember { Zoom.max(Zoom.x(INITIAL_VISIBLE_SECONDS), Zoom.Content) },
+    initialZoom = remember { Zoom.max(Zoom.x(initialVisibleSeconds), Zoom.Content) },
     minZoom = Zoom.Content,
     // A series shorter than minVisibleSeconds already fits at Content; Zoom.x alone would then sit
     // below minZoom, which Vico rejects (IllegalArgumentException). max() keeps maxZoom ≥ minZoom.
@@ -225,9 +232,10 @@ fun MeasurementChart(
               )
             },
           ),
-          valueFormatter = remember(unit, threshold, aq, typography, colors, dates) {
+          valueFormatter = remember(unit, threshold, aq, typography, colors, dates, showSeconds) {
             MarkerFormatter(
               dates,
+              showSeconds,
               unit,
               threshold,
               aq,
@@ -320,7 +328,10 @@ private class UnderLayers(private val delegate: Decoration) : Decoration {
  *
  * Reserves no layer padding (unlike Vico's aligned placer), so the line runs edge to edge.
  */
-private class TimeAxisLabels(private val dates: DateFormatter) : HorizontalAxis.ItemPlacer, CartesianValueFormatter {
+private class TimeAxisLabels(
+  private val dates: DateFormatter,
+  private val showSeconds: Boolean,
+) : HorizontalAxis.ItemPlacer, CartesianValueFormatter {
   /** From the latest [getLabelValues], which Vico calls just before formatting what it returns. */
   private var shownTimes = emptyMap<Double, Double>()
 
@@ -336,7 +347,7 @@ private class TimeAxisLabels(private val dates: DateFormatter) : HorizontalAxis.
   }
 
   override fun format(context: CartesianMeasuringContext, value: Double, verticalAxisPosition: Axis.Position.Vertical?) =
-    dates.chartTime(shownTimes[value] ?: value)
+    dates.chartTime(shownTimes[value] ?: value, showSeconds)
 
   /**
    * One label per hour of the day (`00:00:00`, `01:01:01` … `23:03:03`, or `12:00:00 AM` …
@@ -381,6 +392,7 @@ val ElevationLight1 = listOf(
 
 private class MarkerFormatter(
   private val dates: DateFormatter,
+  private val showSeconds: Boolean,
   private val unit: String,
   private val threshold: SensorThreshold?,
   private val aq: AqColors,
@@ -389,7 +401,7 @@ private class MarkerFormatter(
   override fun format(context: CartesianDrawingContext, targets: List<CartesianMarker.Target>): CharSequence {
     val entry = (targets.first() as LineCartesianLayerMarkerTarget).points.first().entry
     return buildAnnotatedString {
-      append(dates.chartTime(entry.x))
+      append(dates.chartTime(entry.x, showSeconds))
       append('\n')
       threshold?.let { withStyle(SpanStyle(color = aq.forLevel(it.levelFor(entry.y)))) { append("● ") } }
       withStyle(valueStyle) { append("${entry.y.roundToInt()}") }

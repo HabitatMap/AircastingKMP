@@ -1,7 +1,10 @@
 package pl.llp.aircasting.battery
 
-/** What the battery notification should say. [alert]: this time loudly, on the alert channel. */
-data class BatteryNotice(val percent: Int, val isLow: Boolean, val alert: Boolean)
+/**
+ * What the battery notification should say. [alert]: this time loudly, on the alert channel.
+ * [announce]: this time popping up without sound, so the user learns the notification is there.
+ */
+data class BatteryNotice(val percent: Int, val isLow: Boolean, val alert: Boolean, val announce: Boolean = false)
 
 /**
  * Legacy `BatteryLevelService`'s rules, as a pure function of the levels seen so far:

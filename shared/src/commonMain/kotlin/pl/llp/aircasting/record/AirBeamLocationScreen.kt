@@ -1,19 +1,20 @@
 package pl.llp.aircasting.record
 
 import aircasting.shared.generated.resources.Res
-import aircasting.shared.generated.resources.ic_location_on
 import aircasting.shared.generated.resources.ic_my_location
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,10 +37,10 @@ import pl.llp.aircasting.ui.theme.LocalBrandColors
 import pl.llp.aircasting.ui.wizard.WizardButton
 import pl.llp.aircasting.ui.wizard.WizardScaffold
 
-/** Production's opening zoom for the pin (legacy ChooseLocationViewMvcImpl.DEFAULT_ZOOM). */
-private const val PIN_ZOOM = 13f
+/** Opening zoom for the pin on both platforms: legacy iOS's (_MapView), close enough to place it precisely. */
+private const val PIN_ZOOM = 16f
 
-/** "Where's your AirBeam?": pan the map under a fixed pin; the pin is wherever the map settles. */
+/** "Where's your AirBeam?" (Figma 328:15997): pan the map under a fixed pin; the pin is wherever the map settles. */
 @Composable
 fun AirBeamLocationScreen(
   state: NewSessionState,
@@ -64,14 +65,23 @@ fun AirBeamLocationScreen(
     onCancel = onCancel,
     footer = { WizardButton(strings.confirmLocation, onConfirm, enabled = state.canContinue, showChevron = false) },
   ) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // 8 on top of the scaffold's 24: Figma has 32 under the Back row here.
+    Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
       Text(
         strings.locationTitle,
         style = MaterialTheme.typography.headlineMediumEmphasized,
         color = MaterialTheme.colorScheme.onBackground,
       )
+      Spacer(Modifier.height(16.dp))
+      Text(
+        strings.locationBody,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onBackground,
+      )
+      Spacer(Modifier.height(48.dp))
       SearchPill(query, strings.locationSearchHint, onQueryChange = { query = it; onSearch(it) }, Modifier.fillMaxWidth())
-      Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 16.dp)) {
+      Spacer(Modifier.height(16.dp))
+      Box(Modifier.weight(1f).fillMaxWidth().padding(bottom = 40.dp)) {
         ExploreMap(
           markers = emptyList(),
           colourType = null,
@@ -85,17 +95,14 @@ fun AirBeamLocationScreen(
           startZoom = PIN_ZOOM,
           flyToZoom = null, // a picked place moves the pin, never the zoom (legacy updateMapCamera)
         )
-        Icon(
-          painterResource(Res.drawable.ic_location_on),
-          contentDescription = null,
-          // The glyph's tip is 2/24 above its bottom edge: lift it 20dp so the tip, not the middle, marks the spot.
-          modifier = Modifier.align(Alignment.Center).offset(y = (-20).dp).size(48.dp),
-          tint = LocalBrandColors.current.accent,
-        )
-        SmallFloatingActionButton(
+        // The pin: the dot's centre is the spot, which is the camera target onPinMoved reports.
+        Box(Modifier.align(Alignment.Center).size(16.dp).background(LocalBrandColors.current.accent, CircleShape))
+        FloatingActionButton(
           onClick = onLocateMe,
-          modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+          modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+          shape = CircleShape,
           containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+          contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
           Icon(painterResource(Res.drawable.ic_my_location), contentDescription = strings.myLocation)
         }

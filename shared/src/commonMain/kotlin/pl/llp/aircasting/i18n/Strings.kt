@@ -401,6 +401,7 @@ interface Strings {
   val thresholdHigh: String
   val thresholdMax: String
   val locationTitle: String
+  val locationBody: String
   val locationSearchHint: String
   val confirmLocation: String
   val myLocation: String
@@ -511,7 +512,6 @@ interface Strings {
   val wifiLocationOffHint: String
   val wifiTurnOnLocation: String
   val wifiRetryHint: String
-  val powerOnAirBeam2Hint: String
 
   // AirBeam Mini battery notification (legacy BatteryLevelService)
   val batteryNotificationTitle: String

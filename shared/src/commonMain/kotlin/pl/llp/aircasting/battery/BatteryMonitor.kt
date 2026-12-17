@@ -3,8 +3,8 @@ package pl.llp.aircasting.battery
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import pl.llp.aircasting.bluetooth.AirBeamDevice
 import pl.llp.aircasting.bluetooth.AirBeamLink
 import pl.llp.aircasting.bluetooth.DiscoveredAirBeam
@@ -29,6 +29,7 @@ fun BatteryNotice.text(strings: Strings): String =
  * - only while a mobile session records on an AirBeam Mini (the only AirBeam legacy did it for);
  * - gone when the session stops, and while the link reconnects;
  * - after a reconnect, the [BatteryNoticePolicy] starts afresh, as legacy's restarted service did.
+ * - the first level of a session is announced, once; a reconnect doesn't announce it again (not in legacy).
  *
  * Not tied to the app's push-notifications setting: legacy didn't either.
  */
@@ -43,14 +44,23 @@ class BatteryMonitor(
   /** Never returns; launched once for the life of the process. */
   @OptIn(ExperimentalCoroutinesApi::class)
   suspend fun run() {
-    combine(recording, link.state) { recording, state -> if (recording) watched(state) else null }
-      .distinctUntilChanged()
-      .collectLatest { mini ->
+    recording.distinctUntilChanged().collectLatest { recording ->
+      notifier.clear()
+      if (!recording) return@collectLatest
+      // Out here, not in the policy: it has to outlive the session's reconnects.
+      var announced = false
+      link.state.map(::watched).distinctUntilChanged().collectLatest { mini ->
         notifier.clear()
         if (mini == null) return@collectLatest
         val policy = BatteryNoticePolicy()
-        link.battery.collect { percent -> policy.next(percent)?.let { notifier.show(it, strings()) } }
+        link.battery.collect { percent ->
+          val notice = policy.next(percent) ?: return@collect
+          // An alert pops up by itself.
+          notifier.show(notice.copy(announce = !announced && !notice.alert), strings())
+          announced = true
+        }
       }
+    }
   }
 
   /** The Mini whose battery to show: connected, so not while connecting or reconnecting. */

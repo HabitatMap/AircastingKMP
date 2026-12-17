@@ -43,6 +43,8 @@ class BatteryMonitorTest {
     runCurrent()
   }
 
+  private fun announced() = notifier.events.filterIsInstance<Shown>().map { it.notice.announce }
+
   @Test
   fun `shows the battery while a session records on a mini`() = runTest {
     monitor()
@@ -50,7 +52,48 @@ class BatteryMonitorTest {
 
     battery(80)
 
-    assertEquals(listOf(Shown(BatteryNotice(80, isLow = false, alert = false))), notifier.events.filterIsInstance<Shown>())
+    assertEquals(listOf(Shown(BatteryNotice(80, isLow = false, alert = false, announce = true))), notifier.events.filterIsInstance<Shown>())
+  }
+
+  @Test
+  fun `announces only the first level of a session even after a reconnect`() = runTest {
+    monitor()
+    record(on = mini)
+    battery(80)
+    battery(70)
+
+    link.state.value = LinkState.Reconnecting(mini, attempt = 1)
+    runCurrent()
+    link.state.value = LinkState.Connected(mini)
+    runCurrent()
+    battery(69)
+
+    assertEquals(listOf(true, false, false), announced())
+  }
+
+  @Test
+  fun `announces again in the next session`() = runTest {
+    monitor()
+    record(on = mini)
+    battery(80)
+
+    recording.value = false
+    runCurrent()
+    record(on = mini)
+    battery(80)
+
+    assertEquals(listOf(true, true), announced())
+  }
+
+  @Test
+  fun `a low first level alerts and is not announced later`() = runTest {
+    monitor()
+    record(on = mini)
+    battery(15)
+    battery(11)
+
+    assertEquals(listOf(true, false), notifier.events.filterIsInstance<Shown>().map { it.notice.alert })
+    assertEquals(listOf(false, false), announced())
   }
 
   @Test

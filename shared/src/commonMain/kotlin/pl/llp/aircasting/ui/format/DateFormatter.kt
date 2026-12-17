@@ -25,18 +25,23 @@ import kotlin.time.Instant
  */
 class DateFormatter(regionalFormat: RegionalFormat) {
 
+  private val timeFormat = clock(regionalFormat.use24HourClock, withSeconds = false)
+  private val timeWithSecondsFormat = clock(regionalFormat.use24HourClock, withSeconds = true)
+
   private val format = LocalDateTime.Format {
     date(shortDate(regionalFormat.dateOrder, regionalFormat.dateSeparator))
     chars(", ")
-    time(clock(regionalFormat.use24HourClock, withSeconds = false))
+    time(timeFormat)
   }
-
-  private val timeWithSecondsFormat = clock(regionalFormat.use24HourClock, withSeconds = true)
 
   /** e.g. `23/11/26, 13:34` or `11/23/26, 1:34 PM`, on [zone]'s wall clock. */
   fun dateTime(instant: Instant, zone: TimeZone): String = format.format(instant.toLocalDateTime(zone))
 
-  /** e.g. `13:34:07` or `1:34:07 PM` — graph and map tooltips, where 1 s readings need the seconds. */
+  /** e.g. `13:34` or `1:34 PM`: graphs of fixed sessions and stations. */
+  fun time(instant: Instant, zone: TimeZone): String =
+    timeFormat.format(instant.toLocalDateTime(zone).time)
+
+  /** e.g. `13:34:07` or `1:34:07 PM`: mobile session graphs and map tooltips, where 1 s readings need the seconds. */
   fun timeWithSeconds(instant: Instant, zone: TimeZone): String =
     timeWithSecondsFormat.format(instant.toLocalDateTime(zone).time)
 

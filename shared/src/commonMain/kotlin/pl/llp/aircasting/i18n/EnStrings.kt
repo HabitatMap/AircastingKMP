@@ -392,7 +392,8 @@ object EnStrings : Strings {
   override val wifiPasswordHint = "Enter the password for this Wi-Fi network."
   override val wifiShowNearby = "Show nearby networks"
   override val locationTitle = "Where\u2019s your AirBeam?"
-  override val locationSearchHint = "Search for an address"
+  override val locationBody = "Search for an address or drop a pin on the map"
+  override val locationSearchHint = "Search address or place"
   override val confirmLocation = "Confirm location"
   override val myLocation = "My location"
   override val summaryPlacementLabel = "PLACEMENT"
@@ -500,8 +501,6 @@ object EnStrings : Strings {
   override val wifiLocationOffHint = "Turn on location services to list the Wi-Fi networks around you."
   override val wifiTurnOnLocation = "Turn on location"
   override val wifiRetryHint = "This session already exists on AirCasting, so only its Wi-Fi details can change. Check the password and try again."
-  override val powerOnAirBeam2Hint =
-    "If using AirBeam2, wait for the connection indicator to change from red to green before continuing."
   override val batteryNotificationTitle = "AirBeam battery level"
   override fun batteryLevel(percent: Int): String = "$percent%"
   override fun batteryLow(percent: Int): String = "Battery low: $percent%. Charge your AirBeam."

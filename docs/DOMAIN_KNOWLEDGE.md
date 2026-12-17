@@ -225,14 +225,16 @@ Paths below are under legacy `app/src/main/java/pl/llp/aircasting/`.
 - Indoor is the default placement.
 - Indoor sends the placeholder `(200, 200)` plus `time_zone`.
 - Outdoor uses the map's camera target. The map starts at the current location, or New York
-  `(40.7128, -74.0060)` when there is none, at zoom 13, with Places autocomplete.
+  `(40.7128, -74.0060)` when there is none, at zoom 13 (legacy iOS: 16), with Places autocomplete.
   (`SessionBuilder`, `Session.Location`, `ChooseLocationViewMvcImpl`)
 - In the rewrite (2026-10-29), choosing Outdoor drops the pin on the phone's latest fix, or on
   New York without one (`NewSessionViewModel.setIndoor`). A pin already moved is kept.
 - The pin is drawn at the map's centre. Each time the camera settles, the pin becomes the
   camera target the map SDK reports (`MapViewport.centre`), which is what legacy read on Continue.
-- The map opens at zoom 13, as in production (`DEFAULT_ZOOM`). It is the shared `ExploreMap`,
-  given `startZoom = 13` (`AirBeamLocationScreen.PIN_ZOOM`).
+- The map opens at zoom **16 on both platforms** (*decided 2026-12-16*), as legacy iOS
+  (`HabitatMap/AirCastingiOS`: `_MapView.getStartingPoint`, used by `ChooseCustomLocationView`). Legacy
+  Android opened at 13 (`ChooseLocationViewMvcImpl.DEFAULT_ZOOM`). It is the shared `ExploreMap`, given
+  `startZoom = 16` (`AirBeamLocationScreen.PIN_ZOOM`).
 - Picking a search suggestion, or tapping "my location", only re-centres the map and keeps the
   user's zoom. Legacy `updateMapCamera` without a zoom reuses `cameraPosition.zoom`. In the rewrite
   this is `flyToZoom = null`. Explore keeps zooming to 10 on a fly-to.
@@ -504,7 +506,8 @@ Legacy `BatteryLevelService` + `NewSessionController`; rewrite `battery/` packag
     Every Status but ReadyToSync (0x03), which has no battery byte (`AirBeamMiniV2Configurator.parseStatus`).
     Firmware re-notifies `Running{battery}` after **every measurement**
     (`RustAirbeamMiniFirmware/src/ble.rs`), so the level refreshes once per interval with no
-    polling. The rewrite also reads Status once on connect for an immediate value.
+    polling. The rewrite also reads Status once on connect for an immediate value; if that
+    read fails, the updates still count.
 - **Rules** (`BatteryNoticePolicy`):
   - Redraw only when the level leaves the band from 3 below to 2 above the last shown one.
   - 15 % or less: text "Battery low: N%. Charge your AirBeam." The first such level alerts
@@ -516,8 +519,12 @@ Legacy `BatteryLevelService` + `NewSessionController`; rewrite `battery/` packag
   `SensorDisconnectedUnexpectedlyEvent`). After a reconnect the rules start afresh, so a still-low
   battery alerts again; legacy restarted its service from `AirBeamMiniConfigurator.reconnectMobileSession`.
 - **Android:** a notification of its own (id 102), separate from the session's foreground
-  notification. Channels use legacy's ids `BatteryLevel` (low importance) and `BatteryAlert`
-  (high). Legacy also ran it as a second foreground service; the rewrite doesn't need one,
+  notification. **Differs from legacy (decided 2026-12-16):** the first level of a session pops up
+  once, without sound or vibration, so the user learns the notification is there; later updates and
+  reconnects stay quiet. Legacy never popped up a normal level, only the low alert. Android pops up
+  only high-importance channels and an app can't raise an existing one, so the level channel is a
+  new one, `BatteryLevelPopup` (high, soundless), and legacy's `BatteryLevel` (low) is deleted.
+  The alert keeps legacy's `BatteryAlert` (high, sound and vibration). Legacy also ran it as a second foreground service; the rewrite doesn't need one,
   because `AirBeamForegroundService` already keeps the process alive.
 - **iOS** — legacy iOS (`MeasurementsRecordingServices`, `NotificationsManager`; Mini V1 only,
   no V2 support): no ongoing notifications exist, so every level is posted as a banner and only
@@ -530,7 +537,8 @@ Legacy `BatteryLevelService` + `NewSessionController`; rewrite `battery/` packag
 - **Permission prompt** (`BatteryNotificationPrompt`): Start on a Mini mobile session with
   notifications off first shows "Enable notifications for AirCasting". *OK* shows the system
   prompt (Android 13+ `POST_NOTIFICATIONS`, iOS authorization) and starts once it is answered.
-  On Android 12 and older it opens the app's notification settings, as legacy did.
+  On Android 12 and older it opens the app's notification settings, as legacy did. So it does on
+  13+ once Android no longer shows its prompt (refused twice); the user then taps Start again.
   *Don't allow* starts the session and never asks again (legacy `notif_dialog_dismissed`).
 - **Not tied to the app's push-notifications setting** (decided 2026-12-09). Legacy had no such link.
 
@@ -782,6 +790,9 @@ Rewrite rules:
   `MEASUREMENTS_IN_HOUR * 24`). Here: anchor = the stream's `last_measurement.time`; two 12 h windows
   (endpoint max) back from it. A station that went quiet still shows its last 24 h; a stream that
   never reported (`last_measurement: null`) shows an empty graph with no request.
+  It **opens on the full 24 h** (*decided 2026-12-16*), so nobody has to zoom out to see the day.
+  Own fixed sessions do too (`FIXED_INITIAL_VISIBLE_SECONDS`); own mobile ones open on the last 8 h
+  (`INITIAL_VISIBLE_SECONDS`).
 - Local-as-UTC is ambiguous at DST changes (an hour repeats in autumn, one is skipped in spring);
   the BE accepts this (`Utils.from_local_as_utc` comment). Expect a duplicate/missing hour on the axis.
 

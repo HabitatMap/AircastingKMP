@@ -17,12 +17,14 @@ internal fun midnightsBetween(fromX: Double, toX: Double): List<Double> {
 }
 
 /**
- * The time of an epoch-seconds x (`13:34:07` / `1:34:07 PM`, per Regional format), for the axis
+ * The time of an epoch-seconds x (`13:34:07` / `1:34:07 PM`, per Regional format; `13:34` without [showSeconds]), for the axis
  * labels and the marker tooltip. UTC on purpose: x is already the wall clock (local-as-UTC, see
  * DOMAIN_KNOWLEDGE.md and [wallClockPoint]).
  */
-internal fun DateFormatter.chartTime(x: Double): String =
-  timeWithSeconds(Instant.fromEpochSeconds(x.toLong()), TimeZone.UTC)
+internal fun DateFormatter.chartTime(x: Double, showSeconds: Boolean = true): String {
+  val instant = Instant.fromEpochSeconds(x.toLong())
+  return if (showSeconds) timeWithSeconds(instant, TimeZone.UTC) else time(instant, TimeZone.UTC)
+}
 
 /**
  * The x-axis labels for [visible], as label-centre x → the time that label shows. [labelWidth] is

@@ -127,11 +127,7 @@ class BleAirBeamConnector() : AirBeamConnector {
   private suspend fun settleV2(peripheral: Peripheral, linkScope: CoroutineScope): StateFlow<DeviceReportedState>? {
     // Kept subscribed for the life of the link, so a command's reply is never missed.
     peripheral.observe(AirBeamGatt.MiniV2.response).logFailures().launchIn(linkScope)
-    // The firmware notifies Status ~300 ms after connect, usually before we've subscribed.
-    // It keeps the value, so a read always returns it (legacy AirBeamMiniV2Configurator.initialize).
-    val current = flow { emit(peripheral.read(AirBeamGatt.MiniV2.status)) }.logFailures()
-    val states = merge(current, peripheral.observe(AirBeamGatt.MiniV2.status))
-      .mapNotNull { DeviceReportedState.from(it) }
+    val states = peripheral.statusFrames().mapNotNull { DeviceReportedState.from(it) }
     // stateIn (suspend overload) subscribes, then suspends until the first frame — that IS the settle.
     val deviceState = withTimeoutOrNull(STATUS_SETTLE_TIMEOUT) { states.stateIn(linkScope) }
     if (deviceState == null && peripheral.state.value !is State.Connected) error("V2 dropped while settling")
@@ -160,12 +156,22 @@ private fun Peripheral.readings(device: AirBeamDevice, linkScope: CoroutineScope
   return received.receiveAsFlow()
 }
 
+/**
+ * V2's Status: its current value, then every update. The firmware notifies it ~300 ms after connect,
+ * usually before we've subscribed. It keeps the value, so a read always returns it (legacy
+ * `AirBeamMiniV2Configurator.initialize`). A failed read doesn't end the updates.
+ */
+private fun Peripheral.statusFrames(): Flow<ByteArray> = merge(
+  flow { emit(read(AirBeamGatt.MiniV2.status)) }.logFailures(),
+  observe(AirBeamGatt.MiniV2.status),
+)
+
 /** Legacy: Mini V1 on its own characteristic (`AirBeamMiniConfigurator`), V2 in every Status. */
 private fun Peripheral.batteryLevels(device: AirBeamDevice): Flow<Int> = when (device) {
   AirBeamDevice.Mini.V1 -> observe(AirBeamGatt.Standard.battery)
     .mapNotNull { AirBeamProtocol.Standard.parseBatteryLevel(it.decodeToString()) }
   // The read gives the level at once; the firmware then re-notifies Status after every measurement.
-  AirBeamDevice.Mini.V2 -> merge(flow { emit(read(AirBeamGatt.MiniV2.status)) }, observe(AirBeamGatt.MiniV2.status))
+  AirBeamDevice.Mini.V2 -> statusFrames()
     .mapNotNull { AirBeamProtocol.MiniV2.parseBatteryLevel(it) }
   AirBeamDevice.AirBeam3, AirBeamDevice.AirBeam2 -> emptyFlow()
 }.logFailures()

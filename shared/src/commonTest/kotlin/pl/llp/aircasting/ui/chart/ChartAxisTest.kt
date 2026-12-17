@@ -27,6 +27,13 @@ class ChartAxisTest {
   }
 
   @Test
+  fun without_seconds_times_stop_at_the_minute() {
+    val x = oneAm + 5 * 60 + 59
+    assertEquals("01:05", uk.chartTime(x, showSeconds = false)) // dropped, not rounded up to 01:06
+    assertEquals("1:05 AM", DateFormatter(RegionalFormat.US).chartTime(x, showSeconds = false))
+  }
+
+  @Test
   fun edge_labels_sit_flush_inside_the_view_and_show_the_edge_times() {
     val visible = (oneAm + 90)..(oneAm + 8 * 3_600 + 90) // 01:01:30–09:01:30
     val labels = timeAxisLabels(visible, labelWidth = 1_800.0)

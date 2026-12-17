@@ -41,6 +41,6 @@ fun SessionGraph(
   val initialVisibleSeconds = if (mobile) INITIAL_VISIBLE_SECONDS else FIXED_INITIAL_VISIBLE_SECONDS
   GraphContent(
     state, onRetry = vm::load, stream, threshold, modifier,
-    minVisibleSeconds, notes, onVisibleStats, initialVisibleSeconds,
+    minVisibleSeconds, notes, onVisibleStats, initialVisibleSeconds, showSeconds = mobile,
   )
 }

@@ -47,6 +47,7 @@ internal fun GraphContent(
   notes: List<ChartPoint> = emptyList(),
   onVisibleStats: ((WindowStats?) -> Unit)? = null,
   initialVisibleSeconds: Double = INITIAL_VISIBLE_SECONDS,
+  showSeconds: Boolean = false,
 ) {
   // Fills the caller's slot (the details screen sizes it), so loading, error and chart are the same size.
   Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -58,7 +59,7 @@ internal fun GraphContent(
         // Size on the host itself: CartesianChartHost caps itself at 200 dp otherwise.
         MeasurementChart(
           state.points, threshold, stream.unitSymbol, Modifier.fillMaxSize(),
-          minVisibleSeconds, initialVisibleSeconds, notes, onVisibleStats,
+          minVisibleSeconds, initialVisibleSeconds, notes, onVisibleStats, showSeconds,
         )
       }
     }

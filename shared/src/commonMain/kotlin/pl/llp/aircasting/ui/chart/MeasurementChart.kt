@@ -101,6 +101,7 @@ private class ChartViewConfiguration(system: ViewConfiguration, override val tou
  * @param initialVisibleSeconds how much the chart opens on, ending at the newest point; a shorter series fills the width.
  * @param notes note markers, in the same x/y as [points] (Figma "Timeline note indicator").
  * @param onVisibleStats the avg/min/max of the readings on screen, each time they change (windowStats).
+ * @param showSeconds seconds in the axis and tooltip times: only for sessions read every second (mobile, mic).
  */
 @Composable
 fun MeasurementChart(
@@ -112,6 +113,7 @@ fun MeasurementChart(
   initialVisibleSeconds: Double = INITIAL_VISIBLE_SECONDS,
   notes: List<ChartPoint> = emptyList(),
   onVisibleStats: ((WindowStats?) -> Unit)? = null,
+  showSeconds: Boolean = false,
 ) {
   val modelProducer = remember { CartesianChartModelProducer() }
   val visibleRange = remember { VisibleRangeProbe() }
@@ -162,7 +164,7 @@ fun MeasurementChart(
   }
   val firstX = points.first().x
   val dates = LocalDateFormatter.current
-  val timeLabels = remember(dates) { TimeAxisLabels(dates) }
+  val timeLabels = remember(dates, showSeconds) { TimeAxisLabels(dates, showSeconds) }
   val labelColor = colors.onSurfaceVariant
   val system = LocalViewConfiguration.current
   val panSlop = with(LocalDensity.current) { PanSlop.toPx() }
@@ -230,9 +232,10 @@ fun MeasurementChart(
               )
             },
           ),
-          valueFormatter = remember(unit, threshold, aq, typography, colors, dates) {
+          valueFormatter = remember(unit, threshold, aq, typography, colors, dates, showSeconds) {
             MarkerFormatter(
               dates,
+              showSeconds,
               unit,
               threshold,
               aq,
@@ -325,7 +328,10 @@ private class UnderLayers(private val delegate: Decoration) : Decoration {
  *
  * Reserves no layer padding (unlike Vico's aligned placer), so the line runs edge to edge.
  */
-private class TimeAxisLabels(private val dates: DateFormatter) : HorizontalAxis.ItemPlacer, CartesianValueFormatter {
+private class TimeAxisLabels(
+  private val dates: DateFormatter,
+  private val showSeconds: Boolean,
+) : HorizontalAxis.ItemPlacer, CartesianValueFormatter {
   /** From the latest [getLabelValues], which Vico calls just before formatting what it returns. */
   private var shownTimes = emptyMap<Double, Double>()
 
@@ -341,7 +347,7 @@ private class TimeAxisLabels(private val dates: DateFormatter) : HorizontalAxis.
   }
 
   override fun format(context: CartesianMeasuringContext, value: Double, verticalAxisPosition: Axis.Position.Vertical?) =
-    dates.chartTime(shownTimes[value] ?: value)
+    dates.chartTime(shownTimes[value] ?: value, showSeconds)
 
   /**
    * One label per hour of the day (`00:00:00`, `01:01:01` … `23:03:03`, or `12:00:00 AM` …
@@ -386,6 +392,7 @@ val ElevationLight1 = listOf(
 
 private class MarkerFormatter(
   private val dates: DateFormatter,
+  private val showSeconds: Boolean,
   private val unit: String,
   private val threshold: SensorThreshold?,
   private val aq: AqColors,
@@ -394,7 +401,7 @@ private class MarkerFormatter(
   override fun format(context: CartesianDrawingContext, targets: List<CartesianMarker.Target>): CharSequence {
     val entry = (targets.first() as LineCartesianLayerMarkerTarget).points.first().entry
     return buildAnnotatedString {
-      append(dates.chartTime(entry.x))
+      append(dates.chartTime(entry.x, showSeconds))
       append('\n')
       threshold?.let { withStyle(SpanStyle(color = aq.forLevel(it.levelFor(entry.y)))) { append("● ") } }
       withStyle(valueStyle) { append("${entry.y.roundToInt()}") }

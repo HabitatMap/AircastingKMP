@@ -501,8 +501,6 @@ object EnStrings : Strings {
   override val wifiLocationOffHint = "Turn on location services to list the Wi-Fi networks around you."
   override val wifiTurnOnLocation = "Turn on location"
   override val wifiRetryHint = "This session already exists on AirCasting, so only its Wi-Fi details can change. Check the password and try again."
-  override val powerOnAirBeam2Hint =
-    "If using AirBeam2, wait for the connection indicator to change from red to green before continuing."
   override val batteryNotificationTitle = "AirBeam battery level"
   override fun batteryLevel(percent: Int): String = "$percent%"
   override fun batteryLow(percent: Int): String = "Battery low: $percent%. Charge your AirBeam."

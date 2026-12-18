@@ -25,9 +25,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -139,7 +141,11 @@ class BleAirBeamConnector() : AirBeamConnector {
   private suspend fun settleV2(peripheral: Peripheral, linkScope: CoroutineScope): StateFlow<DeviceReportedState>? {
     // Kept subscribed for the life of the link, so a command's reply is never missed.
     peripheral.observe(AirBeamGatt.MiniV2.response).logFailures().launchIn(linkScope)
-    val states = peripheral.observe(AirBeamGatt.MiniV2.status).mapNotNull { DeviceReportedState.from(it) }
+    // The firmware notifies its state ~300 ms after connecting, usually before discovery and our
+    // subscription are done. It keeps the value, so a read returns it (legacy reads it too).
+    val read = flow { emit(peripheral.read(AirBeamGatt.MiniV2.status)) }.logFailures()
+    val states = merge(read, peripheral.observe(AirBeamGatt.MiniV2.status))
+      .mapNotNull { DeviceReportedState.from(it) }
     // stateIn (suspend overload) subscribes, then suspends until the first frame — that IS the settle.
     val deviceState = withTimeoutOrNull(STATUS_SETTLE_TIMEOUT) { states.stateIn(linkScope) }
     if (deviceState == null && peripheral.state.value !is State.Connected) error("V2 dropped while settling")
@@ -286,18 +292,18 @@ private class BleConnection(
   /** `Ready` waits [MARKER_LAG] too, so the last Sync chunks land before it (legacy does the same). */
   private fun v2StoragePackets() = storagePackets(
     sources = listOf(
-      { onSubscribed ->
-        peripheral.observe(AirBeamGatt.MiniV2.status, onSubscribed).mapNotNull {
-          (AirBeamProtocol.MiniV2.StatusNotification.parse(it) as? AirBeamProtocol.MiniV2.StatusNotification.ReadyToSync)?.let { ready -> StoragePacket.V2Size(ready.fileSize) }
+      { ready ->
+        peripheral.observe(AirBeamGatt.MiniV2.status).onStart { ready() }.mapNotNull {
+          (AirBeamProtocol.MiniV2.StatusNotification.parse(it) as? AirBeamProtocol.MiniV2.StatusNotification.ReadyToSync)?.let { r -> StoragePacket.V2Size(r.fileSize) }
         }
       },
-      { onSubscribed ->
-        peripheral.observe(AirBeamGatt.MiniV2.response, onSubscribed)
+      { ready ->
+        peripheral.observe(AirBeamGatt.MiniV2.response).onStart { ready() }
           .mapNotNull { CommandResponse.parse(it) }
           .onEach { if (it == CommandResponse.Ready) delay(MARKER_LAG) }
           .map { StoragePacket.V2Response(it) }
       },
-      { onSubscribed -> peripheral.observe(AirBeamGatt.MiniV2.sync, onSubscribed).map { StoragePacket.V2Chunk(it) } },
+      { ready -> peripheral.observe(AirBeamGatt.MiniV2.sync).onStart { ready() }.map { StoragePacket.V2Chunk(it) } },
     ),
     trigger = { sendV2Command(AirBeamProtocol.MiniV2.startBleSyncCommand()) },
   )
@@ -313,7 +319,9 @@ private class BleConnection(
     trigger: suspend () -> Unit,
   ): Flow<StoragePacket> = channelFlow {
     val subscribed = sources.map { source ->
-      CompletableDeferred<Unit>().also { live -> launch { source { live.complete(Unit) }.collect { send(it) } } }
+      CompletableDeferred<Unit>().also { live ->
+        launch(start = CoroutineStart.UNDISPATCHED) { source { live.complete(Unit) }.collect { send(it) } }
+      }
     }
     subscribed.awaitAll()
     trigger()

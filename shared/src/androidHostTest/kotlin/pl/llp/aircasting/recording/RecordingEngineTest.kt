@@ -234,9 +234,9 @@ class RecordingEngineTest {
   /** Standalone means the AirBeam carries on by itself, so its session must stay alive. */
   @Test
   fun going_standalone_leaves_the_session_running_on_the_device() = runTest {
-    recording()
+    val uuid = recording()
 
-    engine.goStandalone()
+    engine.goStandalone(uuid)
 
     assertEquals(emptyList(), link.sessionsEndedWhile)
   }
@@ -246,7 +246,7 @@ class RecordingEngineTest {
   fun finishing_a_standalone_session_leaves_the_one_recording_alone() = runTest {
     engine.start(miniV2, details)
     val standalone = link.configured.single().uuid.toString()
-    engine.goStandalone()
+    engine.goStandalone(standalone)
     engine.start(miniV2, details)
     val recording = link.configured.last().uuid.toString()
     time += 5.minutes
@@ -261,13 +261,25 @@ class RecordingEngineTest {
     assertTrue(engine.recording.first())
   }
 
+  /** Active "Finish & sync now" from a stale card must not cut the session recording now. */
+  @Test
+  fun going_standalone_for_another_session_leaves_the_recording_one_alone() = runTest {
+    val uuid = recording()
+
+    engine.goStandalone("another-session")
+
+    assertEquals(SessionStatus.RECORDING, sessions.find(uuid)!!.status)
+    assertEquals(0, link.disconnects)
+    assertTrue(engine.recording.first())
+  }
+
   /** The AirBeam keeps recording on its own; the session stays open for a later sync. */
   @Test
   fun standalone_disconnects_but_keeps_the_session_open() = runTest {
     engine.start(miniV2, details)
     val uuid = link.configured.single().uuid.toString()
 
-    engine.goStandalone()
+    engine.goStandalone(uuid)
 
     val standalone = sessions.find(uuid)!!
     assertEquals(SessionStatus.DISCONNECTED, standalone.status)
@@ -340,9 +352,9 @@ class RecordingEngineTest {
   /** Standalone: the AirBeam records alone; its backlog is placed later, not with live fixes. */
   @Test
   fun standalone_stops_tracking_the_phone_location() = runTest {
-    recording()
+    val uuid = recording()
 
-    engine.goStandalone()
+    engine.goStandalone(uuid)
     runCurrent()
 
     assertFalse(location.tracking)

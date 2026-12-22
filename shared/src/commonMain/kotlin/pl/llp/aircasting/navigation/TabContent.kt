@@ -3,12 +3,14 @@ package pl.llp.aircasting.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.llp.aircasting.home.HomeScreen
 import pl.llp.aircasting.home.HomeViewModel
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import pl.llp.aircasting.notes.NoteEditorSheet
@@ -40,6 +42,7 @@ fun TabContent(
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit = { _, _ -> },
   onOpenAlerts: (uuid: String) -> Unit = {},
   onRecoverData: () -> Unit = {},
+  onFinishAndSync: (uuid: String) -> Unit = {},
 ) {
   // The `when` below disposes a tab when another is picked, and its rememberSaveable state with it.
   // The holder keeps each tab's state while it is away: scroll positions, Explore's search text.
@@ -52,7 +55,9 @@ fun TabContent(
         onRecoverData = onRecoverData,
       )
       AppTab.Explore -> ExploreRoute(onOpenStation)
-      AppTab.Active -> ActiveRoute(onStartNewSession, onOpenSession, onOpenFixedSession, onOpenAlerts)
+      AppTab.Active -> ActiveRoute(
+        onStartNewSession, onOpenSession, onOpenFixedSession, onOpenAlerts, onFinishAndSync,
+      )
       AppTab.MyData -> MyDataRoute(onOpenPastSessions, onOpenSession, onOpenFixedSession)
     }
   }
@@ -88,8 +93,10 @@ private fun ActiveRoute(
   onOpenSession: (String, String?) -> Unit,
   onOpenFixedSession: (String, String?) -> Unit,
   onOpenAlerts: (String) -> Unit,
+  onFinishAndSync: (String) -> Unit,
 ) {
   val vm = koinViewModel<ActiveViewModel>()
+  val scope = rememberCoroutineScope()
   val export = koinViewModel<SessionExportViewModel>()
   val state by vm.state.collectAsStateWithLifecycle()
   ActiveScreen(
@@ -97,6 +104,12 @@ private fun ActiveRoute(
     onSelectStream = vm::selectStream,
     onToggleSection = vm::toggleSection,
     onFinish = vm::requestFinish,
+    onFinishAndSync = { uuid ->
+      scope.launch {
+        vm.releaseForSync(uuid) // first: the wizard opens on Busy while the engine holds the session
+        onFinishAndSync(uuid)
+      }
+    },
     onConfirmFinish = vm::confirmFinish,
     onDismissFinish = vm::dismissFinish,
     onStartMobileSession = { onStartNewSession(RecordingMethod.AirBeamMobile) },

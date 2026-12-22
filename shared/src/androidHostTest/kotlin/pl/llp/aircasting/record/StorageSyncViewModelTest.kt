@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import pl.llp.aircasting.bluetooth.AirBeamDevice
+import pl.llp.aircasting.bluetooth.BluetoothRadio
 import pl.llp.aircasting.bluetooth.DeviceId
 import pl.llp.aircasting.bluetooth.DiscoveredAirBeam
 import pl.llp.aircasting.bluetooth.FakeAirBeamLink
@@ -41,6 +42,7 @@ import kotlin.uuid.Uuid
 class StorageSyncViewModelTest {
   private val link = FakeAirBeamLink()
   private val recording = MutableStateFlow(false)
+  private val radio = SwitchableRadio()
   private val mini = DiscoveredAirBeam(DeviceId("id-mini"), "AirBeamMini-1234", AirBeamDevice.Mini.V2)
 
   @BeforeTest
@@ -59,7 +61,7 @@ class StorageSyncViewModelTest {
       FixedStorageUploader(FixedSessionsApi(createAircastingHttpClient(MockEngine { error("no network") })), queue, StoredAuthSession(MapSettings())),
       NoKeepAwake, NoSyncHost,
     )
-    return StorageSyncViewModel(link, syncer, recording)
+    return StorageSyncViewModel(link, syncer, recording, radio)
   }
 
   private fun StorageSyncViewModel.connectTo(device: DiscoveredAirBeam) {
@@ -104,6 +106,67 @@ class StorageSyncViewModelTest {
     assertEquals(SyncStep.Syncing, vm.state.value.step)
     assertEquals(1, link.downloads)
   }
+
+  @Test
+  fun bluetooth_off_opens_on_the_bluetooth_step_and_turning_it_on_moves_on() = runTest {
+    radio.isOff.value = true
+    val vm = viewModel()
+    assertEquals(SyncStep.Bluetooth, vm.state.value.step)
+
+    radio.isOff.value = false
+
+    assertEquals(SyncStep.PowerOn, vm.state.value.step)
+  }
+
+  @Test
+  fun bluetooth_turned_off_on_the_device_step_goes_back_to_the_bluetooth_step() = runTest {
+    val vm = viewModel()
+    vm.next()
+    assertEquals(SyncStep.Device, vm.state.value.step)
+
+    radio.isOff.value = true
+
+    assertEquals(SyncStep.Bluetooth, vm.state.value.step)
+  }
+
+  /** The link is gone with the radio: the user connects again from the start. */
+  @Test
+  fun bluetooth_turned_off_after_connecting_resets_the_connect_step() = runTest {
+    val vm = viewModel()
+    vm.connectTo(mini)
+    assertEquals(ConnectState.Connected, vm.state.value.connect)
+
+    radio.isOff.value = true
+
+    assertEquals(SyncStep.Bluetooth, vm.state.value.step)
+    assertEquals(ConnectState.Idle, vm.state.value.connect)
+  }
+
+  /** The syncer reports a dropped link itself; leaving its screen would hide that. */
+  @Test
+  fun bluetooth_turned_off_while_syncing_stays_on_the_sync_screen() = runTest {
+    val vm = viewModel()
+    vm.connectTo(mini)
+    vm.next()
+    vm.state.first { it.step == SyncStep.Syncing }
+
+    radio.isOff.value = true
+
+    assertEquals(SyncStep.Syncing, vm.state.value.step)
+  }
+
+  @Test
+  fun a_recording_session_shows_busy_even_with_bluetooth_off() = runTest {
+    recording.value = true
+    radio.isOff.value = true
+
+    assertEquals(SyncStep.Busy, viewModel().state.value.step)
+  }
+}
+
+private class SwitchableRadio : BluetoothRadio {
+  override val isOff = MutableStateFlow(false)
+  override fun requestEnable() = Unit
 }
 
 private object NoKeepAwake : KeepAwake {

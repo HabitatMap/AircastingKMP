@@ -26,10 +26,12 @@ import pl.llp.aircasting.domain.session.MeasurementRepository
 import pl.llp.aircasting.domain.session.MeasurementStreamRepository
 import pl.llp.aircasting.domain.session.Session
 import pl.llp.aircasting.domain.session.SessionRepository
+import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.recording.BackgroundSessionHost
 import pl.llp.aircasting.recording.KeepAwake
 import pl.llp.aircasting.recording.PhoneLocation
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -74,7 +76,7 @@ sealed interface SyncFailure {
 /**
  * One storage sync over the connected AirBeam: download and import, corruption gate, fixed upload,
  * clear, disconnect (`docs/airbeam/03-storage-sync.md`). Legacy `SDCardSyncService`,
- * `V2BleSyncOrchestrator`. Never changes a session's status (decision 3).
+ * `V2BleSyncOrchestrator`. Changes no session's status unless asked to finish one (decisions 3, 3a).
  */
 class StorageSyncer(
   private val link: AirBeamLink,
@@ -87,6 +89,8 @@ class StorageSyncer(
   private val fixedUploader: FixedStorageUploader,
   private val keepAwake: KeepAwake,
   private val host: BackgroundSessionHost,
+  /** Only for [finish]'s fallback: a session with no readings at all ends now (legacy). */
+  private val clock: Clock = Clock.System,
 ) {
   private val log = Logger.withTag("StorageSync")
 
@@ -99,8 +103,12 @@ class StorageSyncer(
     return V2SyncEstimate.duration(saved.fileSizeBytes, compactStorage(sessions.find(saved.sessionUuid.toString())))
   }
 
-  /** Runs the whole sync; [state] tells how it went. Always disconnects at the end. */
-  suspend fun sync() {
+  /**
+   * Runs the whole sync; [state] tells how it went. Always disconnects at the end.
+   * [finishing]: the card of Active's "Finish & sync now", finished once its data is in. The
+   * Record and Settings entries pass null and change no status (decision 3).
+   */
+  suspend fun sync(finishing: String? = null) {
     val device = (link.state.value as? LinkState.Connected)?.target?.device
       ?: return fail(SyncFailure.NotConnected)
     if (recording.first()) return fail(SyncFailure.SessionRecording)
@@ -109,6 +117,7 @@ class StorageSyncer(
     host.start()
     try {
       val outcome = downloadAndImport(device) ?: return
+      if (finishing != null && outcome != SyncOutcome.KeptCorrupted) finish(finishing)
       _state.value = SyncState.Done(outcome, unplug = device !is AirBeamDevice.Mini.V2)
     } finally {
       keepAwake.release()
@@ -117,6 +126,14 @@ class StorageSyncer(
         host.stop()
       }
     }
+  }
+
+  /** Legacy `SessionFinisher`: ends at the session's last reading, or now when it has none. */
+  private suspend fun finish(uuid: String) {
+    val session = sessions.find(uuid)
+    if (session == null || session.status == SessionStatus.FINISHED) return log.w { "$uuid: missing or already finished" }
+    val last = streams.findBySession(uuid).mapNotNull { measurements.lastTime(it.id) }.maxOrNull()
+    sessions.finish(uuid, last ?: clock.now())
   }
 
   /** Null when the download failed ([state] says why). */

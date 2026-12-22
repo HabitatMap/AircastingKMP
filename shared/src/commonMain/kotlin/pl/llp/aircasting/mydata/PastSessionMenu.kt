@@ -82,7 +82,7 @@ private fun ActionsSheet(card: PastSessionCard, actions: PastSessionMenuActions)
   SettingsSheet(strings.pastSessionActions, onDismiss = actions.onClose, onConfirm = actions.onClose) {
     ActionGroup {
       ActionRow(Res.drawable.ic_edit, strings.pastSessionEdit, colors.onSurface, actions.onEdit, chevron = true)
-      // Stub: favourites aren't built. Shown and inert, like Active's "Finish & sync now".
+      // Stub: favourites aren't built. Shown and inert.
       ActionRow(Res.drawable.ic_favorite, strings.sessionAddToFavorites, colors.onSurface, onClick = {})
       // Legacy shows "upload pending" after the tap; a disabled row with the reason says it up front.
       ActionRow(

@@ -145,7 +145,11 @@ val recordModule = module {
   viewModel {
     val mic = get<MicrophoneRecorder>()
     val engine = get<RecordingEngine>()
-    ActiveViewModel(get(), get(), get(), get(), get(), get(), finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) })
+    ActiveViewModel(
+      get(), get(), get(), get(), get(), get(),
+      finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) },
+      release = { uuid -> engine.goStandalone(uuid) },
+    )
   }
   viewModel(SessionDetailsQualifier) { (uuid: String, sensorName: String?) ->
     val details = MobileSessionDetailsRepository(get<SessionDetailsRepository>(), get())
@@ -189,7 +193,7 @@ val recordModule = module {
   viewModel { RecordingViewModel(get(), get(), get(), get(), get()) }
   // A new syncer per wizard: its state starts Idle, and its importers are one-per-sync.
   factory { StorageSyncer(get(), get<RecordingEngine>().recording, get(), get(), get(), get(), get(), get(), get(), get()) }
-  viewModel { StorageSyncViewModel(get(), get(), get<RecordingEngine>().recording) }
+  viewModel { (finishing: String?) -> StorageSyncViewModel(get(), get(), get<RecordingEngine>().recording, get(), finishing) }
 }
 
 val onboardingModule = module {

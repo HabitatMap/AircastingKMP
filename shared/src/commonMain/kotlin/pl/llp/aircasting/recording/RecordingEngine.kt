@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -138,9 +137,10 @@ class RecordingEngine(
     sessions.finish(uuid, clock.now())
   }
 
-  /** Drops the link but not the session: the AirBeam keeps recording on its own. */
-  suspend fun goStandalone() = writes.withLock {
-    val session = active.getAndUpdate { null } ?: return@withLock
+  /** Drops the link but not [uuid]'s session: the AirBeam keeps recording on its own. No-op for any other session. */
+  suspend fun goStandalone(uuid: String) = writes.withLock {
+    val session = active.value?.takeIf { it.uuid == uuid } ?: return@withLock
+    active.value = null
     link.disconnect()
     sessions.updateStatus(session.uuid, SessionStatus.DISCONNECTED)
     host.stop()

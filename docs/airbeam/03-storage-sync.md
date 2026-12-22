@@ -28,9 +28,13 @@ all of that succeeded — the device's storage is cleared.
 - **Settings → AirBeam management → "Sync AirBeam storage"** (`SettingsAirBeamsScreen`, which
   replaced that section's placeholder), opening the same wizard.
 
-Legacy had two others, *not* carried over: the Let's Begin "Sync storage" tile (replaced by the
-Record card) and "Finish recording & sync" on a disconnected card (decision 3 below: sync never
-changes a session's status, so there is nothing for that entry to do differently).
+- **Active tab → "Finish & sync now"** on a card that lost its AirBeam (`CardState.ConnectionLost`).
+  `RecordingEngine.goStandalone(uuid)` first takes that session off the link (without it the wizard
+  stops at `Busy`: the engine still counts a reconnecting session as recording), then the same
+  wizard opens as `StorageSyncRoute(finishing = uuid)`. A successful sync finishes that session
+  (decision 3a).
+
+Legacy's Let's Begin "Sync storage" tile is *not* carried over (the Record card replaces it).
 
 ---
 
@@ -48,6 +52,13 @@ changes a session's status, so there is nothing for that entry to do differently
    did that). Mobile data still lands only in `DISCONNECTED` sessions (legacy rule).
    *Open:* an unknown mobile UUID — legacy creates "Imported from AirBeam storage"
    (`DISCONNECTED`); creating is not changing a status, so the plan keeps it unless told otherwise.
+
+   **3a (2026-12-21).** Decision 3 covers the Record and Settings entries. "Finish & sync now" on an
+   Active card finishes *that* session once the sync is done: `FINISHED`, end time = its last
+   measurement, or now if it has none (legacy `SessionFinisher`, called by `SDCardSyncService`). Not
+   on a failed download, and not on `KeptCorrupted`: storage is kept for a retry, which can only
+   import into a `DISCONNECTED` session. Legacy V2 finished *every* synced mobile session; we finish
+   only the card's.
 4. **No averaging on import** (load-bearing rule #4). Legacy averaged AB3 SD imports into 5 s /
    60 s windows (`SDCardSessionFileHandlerMobile`, ≤2 h → 1 s, ≤9 h → 5 s, else 60 s).
 5. **No temp CSV files.** Legacy wrote `sync/{mobile,fixed}/<uuid>.csv` and checked them
@@ -264,12 +275,13 @@ Sync is refused while a session is recording over the link; a link drop during s
 failure (no reconnect: no mobile session is configured), never a hang — V1 gets an idle timeout.
 
 **Rewrite (P5):** `navigation/StorageSyncRoute` + `record/StorageSyncViewModel` (steps `SyncStep`:
-Busy, PowerOn, Device, Connect, Confirm, Syncing) + `record/StorageSyncScreens`. The power-on,
+Busy, Bluetooth, PowerOn, Device, Connect, Confirm, Syncing) + `record/StorageSyncScreens`. The power-on,
 picker and connect screens are the new-session wizard's, with a `progress` parameter. The
 recording check runs on entry **and** again right before connecting: `AirBeamLink.connect`
 replaces the app's one link, which would end a running session. Leaving the wizard cancels a
-running sync; the syncer still releases the wake lock and disconnects, and clears nothing. The
-Bluetooth-off step of the new-session wizard is not repeated here (the scan just finds nothing).
+running sync; the syncer still releases the wake lock and disconnects, and clears nothing.
+With the phone's Bluetooth off the wizard shows the new-session wizard's Bluetooth step first, and
+returns to it if Bluetooth goes off before the sync starts (*2026-12-22*).
 
 ---
 
@@ -303,7 +315,7 @@ tag) — the iOS check from §3.
 
 ### Orchestrator (P4)
 
-`recording/storage/StorageSyncer.sync()`, one instance per wizard (Koin `factory`), state in
+`recording/storage/StorageSyncer.sync(finishing)`, one instance per wizard (Koin `factory`), state in
 `StateFlow<SyncState>`:
 1. Refuse when the link isn't `Connected` (`NotConnected`) or a session records
    (`SessionRecording`).

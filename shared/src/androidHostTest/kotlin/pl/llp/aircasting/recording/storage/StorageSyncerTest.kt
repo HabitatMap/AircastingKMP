@@ -118,6 +118,7 @@ class StorageSyncerTest {
 
     assertEquals(SyncState.Done(SyncOutcome.Cleared, unplug = true), syncer.state.value)
     assertEquals(1, storedMobile().size)
+    assertEquals(SessionStatus.DISCONNECTED, sessions.find(mobileUuid)!!.status)
     assertEquals(listOf("/api/v3/fixed_sessions/$fixedUuid/measurements"), posts)
     assertEquals(1, link.clears)
     assertEquals(1, link.disconnects)
@@ -205,6 +206,40 @@ class StorageSyncerTest {
     link.deviceState = DeviceReportedState.HasSavedSession(Uuid.parse(mobileUuid), fileSizeBytes = 120_000)
 
     assertEquals(V2SyncEstimate.duration(120_000, mobileUnderOneMinute = true), syncer().estimate())
+  }
+
+  /** Active "Finish & sync now" (legacy SessionFinisher): ends at the last reading, not at sync time. */
+  @Test
+  fun finish_and_sync_finishes_that_session_at_its_last_imported_reading() = runTest {
+    seed(mobileUuid, SessionType.MOBILE, SessionStatus.DISCONNECTED)
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(
+      StorageEvent.StepStarted(StorageStep.Mobile, 1),
+      StorageEvent.Record(StorageStep.Mobile, record(mobileUuid)),
+      StorageEvent.Finished,
+    )
+
+    syncer().sync(finishing = mobileUuid)
+
+    val session = sessions.find(mobileUuid)!!
+    assertEquals(SessionStatus.FINISHED, session.status)
+    assertEquals(Instant.parse("2023-01-06T10:19:37Z"), session.endTime) // wallClock read in Warsaw, UTC+1
+  }
+
+  /** Storage is kept for a retry, and a retry imports only into DISCONNECTED sessions. */
+  @Test
+  fun corrupt_storage_does_not_finish_the_session() = runTest {
+    seed(mobileUuid, SessionType.MOBILE, SessionStatus.DISCONNECTED)
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(
+      StorageEvent.StepStarted(StorageStep.Mobile, 1),
+      StorageEvent.Corrupt(StorageStep.Mobile, "garbage"),
+      StorageEvent.Finished,
+    )
+
+    syncer().sync(finishing = mobileUuid)
+
+    assertEquals(SessionStatus.DISCONNECTED, sessions.find(mobileUuid)!!.status)
   }
 
   private fun sessionJson(uuid: String) = """

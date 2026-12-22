@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+import pl.llp.aircasting.bluetooth.BluetoothRadio
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.record.ConnectScreen
 import pl.llp.aircasting.record.DevicePickerScreen
@@ -20,15 +23,18 @@ import pl.llp.aircasting.record.progress
 import pl.llp.aircasting.scan.ScanViewModel
 import pl.llp.aircasting.scan.rememberBluetoothPermission
 
-/** "Recover & sync data": from the Record tab card and from Settings → AirBeam management. */
+/**
+ * "Recover & sync data": from the Record tab card and from Settings → AirBeam management.
+ * [finishing] is the session to finish afterwards, set by Active's "Finish & sync now".
+ */
 @Serializable
-data object StorageSyncRoute
+data class StorageSyncRoute(val finishing: String? = null)
 
 @Composable
-fun StorageSyncDestination(onExit: () -> Unit) {
-  val vm = koinViewModel<StorageSyncViewModel>()
+fun StorageSyncDestination(finishing: String?, onExit: () -> Unit) {
+  val vm = koinViewModel<StorageSyncViewModel> { parametersOf(finishing) }
   val state by vm.state.collectAsStateWithLifecycle()
-  val back: () -> Unit = { if (state.step == SyncStep.PowerOn) onExit() else vm.back() }
+  val back: () -> Unit = { if (state.step == SyncStep.Bluetooth || state.step == SyncStep.PowerOn) onExit() else vm.back() }
 
   when (state.step) {
     SyncStep.Busy -> SyncBusyScreen(onExit)
@@ -37,7 +43,7 @@ fun StorageSyncDestination(onExit: () -> Unit) {
       val sync by vm.sync.collectAsStateWithLifecycle()
       SyncProgressScreen(sync, onExit)
     }
-    SyncStep.PowerOn, SyncStep.Device, SyncStep.Connect -> {
+    SyncStep.Bluetooth, SyncStep.PowerOn, SyncStep.Device, SyncStep.Connect -> {
       val strings = LocalStrings.current
       val permission = rememberBluetoothPermission()
       if (!permission.granted) {
@@ -52,6 +58,19 @@ fun StorageSyncDestination(onExit: () -> Unit) {
           onCancel = onExit,
         )
       } else when (state.step) {
+        // The view model leaves this step by itself once the radio reports Bluetooth on.
+        SyncStep.Bluetooth -> {
+          val radio = koinInject<BluetoothRadio>()
+          DeviceStatusScreen(
+            title = strings.bluetoothOffTitle,
+            body = strings.bluetoothOffBody,
+            buttonLabel = strings.next,
+            progress = SyncStep.Bluetooth.progress,
+            onButton = radio::requestEnable,
+            onBack = back,
+            onCancel = onExit,
+          )
+        }
         SyncStep.PowerOn -> PowerOnScreen(onBack = back, onCancel = onExit, onNext = vm::next, progress = SyncStep.PowerOn.progress)
         SyncStep.Connect -> ConnectScreen(
           state = state.connect,

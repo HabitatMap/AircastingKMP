@@ -45,11 +45,15 @@ class ActiveViewModelTest {
     aliases = mapOf("AirBeamMini-PM2.5" to "AirBeam-PM2.5"),
   )
   private val finished = mutableListOf<String>()
+  private val released = mutableListOf<String>()
   private val refresh = FakeSessionsRefresh()
   private val storage = MapSettings()
 
   private fun TestScope.subscribedViewModel(): ActiveViewModel {
-    val vm = ActiveViewModel(repo, fixedRepo, thresholds, StoredActiveSections(storage), FixedClock(T0), refresh, finish = { finished += it })
+    val vm = ActiveViewModel(
+      repo, fixedRepo, thresholds, StoredActiveSections(storage), FixedClock(T0), refresh,
+      finish = { finished += it }, release = { released += it },
+    )
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
     return vm
   }
@@ -232,6 +236,18 @@ class ActiveViewModelTest {
     advanceUntilIdle()
 
     assertEquals("AirBeamMini-PM1", vm.state.value.fixed.single().selected?.sensorName)
+  }
+
+  /** The sync finishes the session once its data is in; until then it must stay DISCONNECTED. */
+  @Test
+  fun finish_and_sync_releases_the_session_without_finishing_it() = runTest {
+    repo.mobile.value = listOf(mini("a"))
+    val vm = subscribedViewModel()
+
+    vm.releaseForSync("a")
+
+    assertEquals(listOf("a"), released)
+    assertEquals(emptyList(), finished)
   }
 
   @Test

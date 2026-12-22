@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.llp.aircasting.bluetooth.AirBeamLink
+import pl.llp.aircasting.bluetooth.BluetoothRadio
 import pl.llp.aircasting.bluetooth.DiscoveredAirBeam
 import pl.llp.aircasting.bluetooth.LinkState
 import pl.llp.aircasting.bluetooth.storage.V2SyncEstimate
@@ -24,6 +25,8 @@ import kotlin.time.Duration
 enum class SyncStep {
   /** A session records over the link: syncing would cut it, so the wizard stops here. */
   Busy,
+  /** Only while the phone's Bluetooth is off: the scan can't run without it. */
+  Bluetooth,
   PowerOn,
   Device,
   Connect,
@@ -51,6 +54,9 @@ class StorageSyncViewModel(
   private val link: AirBeamLink,
   private val syncer: StorageSyncer,
   private val recording: Flow<Boolean>,
+  private val radio: BluetoothRadio,
+  /** The Active card's session, for "Finish & sync now"; null from Record and Settings. */
+  private val finishing: String? = null,
   private val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ViewModel() {
   private val _state = MutableStateFlow(SyncWizardState())
@@ -61,7 +67,20 @@ class StorageSyncViewModel(
   private var openedLink = false
 
   init {
-    viewModelScope.launch { if (recording.first()) _state.update { it.copy(step = SyncStep.Busy) } }
+    viewModelScope.launch {
+      if (recording.first()) _state.update { it.copy(step = SyncStep.Busy) } else radio.isOff.collect(::onBluetoothOff)
+    }
+  }
+
+  /** Same rule as `NewSessionViewModel`: off sends the user to the Bluetooth step, on moves on by itself. */
+  private fun onBluetoothOff(off: Boolean) {
+    val step = _state.value.step
+    if (off && step in NeedsBluetooth) {
+      disconnect()
+      _state.update { it.copy(step = SyncStep.Bluetooth, connect = ConnectState.Idle) }
+    } else if (!off && step == SyncStep.Bluetooth) {
+      _state.update { it.copy(step = SyncStep.PowerOn) }
+    }
   }
 
   fun selectDevice(device: DiscoveredAirBeam) = _state.update { it.copy(device = device) }
@@ -73,7 +92,7 @@ class StorageSyncViewModel(
       SyncStep.Device -> current.device?.let(::connect)
       SyncStep.Connect -> if (current.connect == ConnectState.Connected) viewModelScope.launch { afterConnect() }
       SyncStep.Confirm -> startSync()
-      SyncStep.Busy, SyncStep.Syncing -> Unit
+      SyncStep.Busy, SyncStep.Bluetooth, SyncStep.Syncing -> Unit
     }
   }
 
@@ -84,7 +103,7 @@ class StorageSyncViewModel(
         disconnect()
         _state.update { it.copy(step = SyncStep.Device, connect = ConnectState.Idle) }
       }
-      SyncStep.Busy, SyncStep.PowerOn, SyncStep.Syncing -> Unit
+      SyncStep.Busy, SyncStep.Bluetooth, SyncStep.PowerOn, SyncStep.Syncing -> Unit
     }
   }
 
@@ -107,7 +126,7 @@ class StorageSyncViewModel(
 
   private fun startSync() {
     _state.update { it.copy(step = SyncStep.Syncing) }
-    viewModelScope.launch { syncer.sync() }
+    viewModelScope.launch { syncer.sync(finishing) }
   }
 
   private fun disconnect() {
@@ -118,3 +137,6 @@ class StorageSyncViewModel(
   /** Leaving mid-sync cancels it: the syncer still releases the wake lock and disconnects. */
   override fun onCleared() = disconnect()
 }
+
+/** Not Syncing: the syncer reports a dropped link itself. */
+private val NeedsBluetooth = setOf(SyncStep.PowerOn, SyncStep.Device, SyncStep.Connect, SyncStep.Confirm)

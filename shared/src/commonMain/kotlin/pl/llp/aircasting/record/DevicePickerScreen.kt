@@ -42,10 +42,11 @@ fun DevicePickerScreen(
   onBack: () -> Unit,
   onCancel: () -> Unit,
   onNext: () -> Unit,
+  progress: Float = NewSessionStep.Device.progress,
 ) {
   val strings = LocalStrings.current
   WizardScaffold(
-    progress = NewSessionStep.Device.progress,
+    progress = progress,
     onBack = onBack,
     onCancel = onCancel,
     footer = {

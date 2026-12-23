@@ -28,3 +28,20 @@ WHERE type = 'MOBILE' AND is_finished_on_server = 1 AND deleted = 0;
 countRecording:
 SELECT COUNT(*) FROM sessions
 WHERE type = 'MOBILE' AND status IN ('RECORDING', 'DISCONNECTED');
+
+-- App start only (InterruptedSessions): nothing records yet, so a RECORDING row is left from a process
+-- that was killed. `IS NOT`, so a row without a device id counts as an AirBeam one.
+disconnectInterruptedAirBeam:
+UPDATE sessions
+SET status = 'DISCONNECTED'
+WHERE type = 'MOBILE' AND status = 'RECORDING' AND device_id IS NOT :phoneMicDeviceId;
+
+finishInterruptedPhoneMic:
+UPDATE sessions
+SET status = 'FINISHED', end_time = coalesce((
+    SELECT MAX(m.time)
+    FROM measurements m
+    JOIN measurement_streams st ON st.id = m.stream_id
+    WHERE st.session_uuid = sessions.uuid
+), start_time)
+WHERE type = 'MOBILE' AND status = 'RECORDING' AND device_id = :phoneMicDeviceId;

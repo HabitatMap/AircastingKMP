@@ -56,7 +56,7 @@ Rows, in this order (*decided 2026-11-30* with the developer):
 | Share a session | — | ✓ | built — platform share sheet, as My Data's |
 | Export to CSV › | ✓ | ✓ | built — My Data's CSV Export sheet |
 
-Stubs are shown and inert, like "Finish & sync now".
+Stubs are shown and inert.
 **Set notification** (fixed, *added 2026-12-03*): closes the Actions sheet and opens the full-screen
 "Set notification thresholds" route (`navigation/ThresholdAlertsRoute.kt` → `alerts/ThresholdAlertsScreen.kt`,
 `ThresholdAlertsViewModel`), Figma 2218:2643 (frames 771:6877 all off, 795:6543 one on). Station card on top, then
@@ -91,8 +91,9 @@ closes its sheet).
 | **No data yet** | `RECORDING`, no readings yet | spinner, "No data yet — We're gathering data from your AirBeam." | Finish recording · See details |
 | **Connection lost** | `DISCONNECTED` | spinner, "Looking for your AirBeam…" | Finish & sync now · Finish and discard this data |
 
-"Finish & sync now" needs SD-card sync — not built yet; *decided 2026-11-08*: the button is shown
-and does nothing until sync exists.
+"Finish & sync now" (*wired 2026-12-21*) takes the session off the link and opens the storage sync
+wizard, which finishes the session once its data is in — see `../airbeam/03-storage-sync.md`,
+decision 3a.
 
 **Finish recording confirms** (*decided 2026-11-08*, Figma `1136:18936`): "Finish recording
 [session name]?" — "This will stop the session and move it to Past Sessions in My Data." —

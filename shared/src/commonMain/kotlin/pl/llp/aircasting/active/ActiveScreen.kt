@@ -75,6 +75,8 @@ fun ActiveScreen(
   onSelectStream: (uuid: String, sensorName: String) -> Unit,
   onToggleSection: (ActiveSection) -> Unit,
   onFinish: (uuid: String) -> Unit,
+  /** "Finish & sync now" on a card that lost its AirBeam. */
+  onFinishAndSync: (uuid: String) -> Unit,
   onConfirmFinish: () -> Unit,
   onDismissFinish: () -> Unit,
   onStartMobileSession: () -> Unit,
@@ -122,6 +124,7 @@ fun ActiveScreen(
         card, now, strings.activeTagAirBeamMobile, strings.activeNoDataBody,
         onSelectStream = { onSelectStream(card.uuid, it) },
         onFinish = { onFinish(card.uuid) },
+        onFinishAndSync = { onFinishAndSync(card.uuid) },
         onOpenActions = { onOpenActions(card.uuid) },
         onSeeDetails = { onSeeDetails(card.uuid, card.selected?.sensorName) },
       )
@@ -145,6 +148,7 @@ fun ActiveScreen(
         card, now, strings.activeTagAirBeamFixed, strings.activeNoDataBody,
         onSelectStream = { onSelectStream(card.uuid, it) },
         onFinish = { onFinish(card.uuid) },
+        onFinishAndSync = { onFinishAndSync(card.uuid) },
         onOpenActions = { onOpenActions(card.uuid) },
         onSeeDetails = { onSeeFixedDetails(card.uuid, card.selected?.sensorName) },
       )
@@ -168,6 +172,7 @@ fun ActiveScreen(
         card, now, strings.activeTagPhoneMic, strings.activeNoMicDataBody,
         onSelectStream = { onSelectStream(card.uuid, it) },
         onFinish = { onFinish(card.uuid) },
+        onFinishAndSync = { onFinishAndSync(card.uuid) },
         onOpenActions = { onOpenActions(card.uuid) },
         onSeeDetails = { onSeeDetails(card.uuid, card.selected?.sensorName) },
       )
@@ -246,6 +251,7 @@ private fun SessionCard(
   noDataBody: String,
   onSelectStream: (sensorName: String) -> Unit,
   onFinish: () -> Unit,
+  onFinishAndSync: () -> Unit,
   onSeeDetails: () -> Unit,
   onOpenActions: () -> Unit,
 ) {
@@ -269,7 +275,7 @@ private fun SessionCard(
 
       CardState.Offline -> Waiting(strings.activeWifiLostTitle, strings.activeWifiLostBody)
     }
-    Footer(card.state, onFinish, onSeeDetails)
+    Footer(card.state, onFinish, onFinishAndSync, onSeeDetails)
   }
 }
 
@@ -454,7 +460,7 @@ private fun EmptySectionCard(title: String, body: String, action: String, onActi
 }
 
 @Composable
-private fun Footer(state: CardState, onFinish: () -> Unit, onSeeDetails: () -> Unit) {
+private fun Footer(state: CardState, onFinish: () -> Unit, onFinishAndSync: () -> Unit, onSeeDetails: () -> Unit) {
   val strings = LocalStrings.current
   val colors = MaterialTheme.colorScheme
   Column(
@@ -464,10 +470,9 @@ private fun Footer(state: CardState, onFinish: () -> Unit, onSeeDetails: () -> U
     HorizontalDivider(color = colors.surfaceContainerHighest)
     // Offline fixed sessions keep the regular footer: their details still load from the backend.
     if (state == CardState.ConnectionLost) {
-      // No SD sync yet: the button is there, and does nothing (decided 2026-11-08).
       CardButton(
         strings.activeFinishAndSync,
-        onClick = {},
+        onClick = onFinishAndSync,
         colors.error,
         colors.error,
         Modifier.fillMaxWidth(),

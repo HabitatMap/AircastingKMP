@@ -85,12 +85,14 @@ address the phone sees.
   `name = session title`, so each new session renamed the device on the backend. Legacy sends the
   device object only for **fixed** sessions; legacy mobile sessions register no device.
 
-**Rewrite — wrong today (2026-12-11):** `BleAirBeamConnector.scan` builds `DeviceId` from Kable's
-`advertisement.identifier`, and `RecordingEngine` / `FixedSessionRegistrar` send that as
-`mac_address`. Seen in the OnePlus DB: `24:58:7C:AC:A6:B6` (Android) and
-`EF79B2C6-5E08-9FB0-C1E8-31E00BBB4942` (iOS, synced down) — two ids, neither matching legacy, for one
-Mini. Fix: send the id parsed from the advertised name; keep Kable's `identifier` only for
-reconnecting over BLE. Phone-mic sessions also send a device (`Builtin`/`BUILTIN`).
+- **Mini V2 firmware 1.0.0 is the odd one out:** it advertises `AirBeamMini:24:58:7C:AC:A6:B6`, with
+  colons and the BLE address (base + 2). Legacy `DeviceItem.normalizeName` (4.0.6) removes the colons
+  and subtracts 2, giving `AirBeamMini:24587CACA6B4` like Mini V1 and V2 1.0.1. Letter case is kept.
+
+**Rewrite (2026-12-23):** `DiscoveredAirBeam.hardwareId` (`bluetooth/HardwareId.kt`) follows the same
+rule and is what sessions store and send as `mac_address`. `DeviceId` (Kable's `identifier`) is only for
+connecting over BLE. Sessions recorded before this keep the old id (`24:58:7C:AC:A6:B6` on Android, a
+per-phone UUID on iOS). Phone-mic sessions also send a device (`Builtin`/`BUILTIN`).
 Backend side of this (rename, device list, migration): [`API_V3.md` → Devices](./API_V3.md).
 
 ### V1 protocol (AB2/AB3/Mini V1) — `HexMessagesBuilder`, `ResponseParser`
@@ -188,6 +190,12 @@ Orchestration classes (all **CHANGE-LIKELY** at the EventBus edges, logic **KEEP
 `SessionManager` (EventBus front door) → `RecordingHandlerImpl` (lifecycle) →
 `AveragingService` + `NewMeasurementEventObserver` + repositories. Connection side:
 `AirBeamService` (foreground) → `AirBeamConnectorFactory` → `AirBeamConnector` subclasses.
+
+**App killed while recording** (*2026-12-23*): the row stays `RECORDING`, so at app start, before anything
+records, `InterruptedSessions.recover()` sets AirBeam mobile sessions to `DISCONNECTED` (a storage sync
+imports only into those) and finishes phone-mic ones. Legacy `SessionManager.updateMobileSessions` does
+the same, but ends mic sessions at the time of the restart; we use the last reading, or the start when
+there is none. Fixed sessions are left alone.
 
 ### Mobile vs Fixed — key differences
 
@@ -294,8 +302,8 @@ Paths below are under legacy `app/src/main/java/pl/llp/aircasting/`.
   - There is still **no 0/1 fallback**: built-in ids are 1–99, so 0/1 would label the device's
     frames as the wrong sensor. A missing id fails the start before the device is touched.
   - Legacy sends `DiscardSession 0x11` and waits for `Ready` before the fixed `0x13`
-    (`AirBeamMiniV2Configurator.configure`). This wipes any unsynced session on the device. That
-    is accepted, because the rewrite skips the "sync first" dialog (decision 2026-10-26).
+    (`AirBeamMiniV2Configurator.configure`). This wipes any unsynced session on the device, so
+    Start first asks about it (`airbeam/03-storage-sync.md` decision 8, *2026-12-23*).
 - **AB2, AB3, Mini V1:** deprecated `POST /api/realtime/sessions.json` (basic auth, gzipped
   `SessionParams`, includes `tag_list`). The device gets the *user* auth token, not a session
   token.
@@ -559,6 +567,9 @@ transports (BLE, WiFi-SoftAP, file I/O) are **PLATFORM**; HTTP is **CHANGE-LIKEL
    (only measurements newer than DB last-time), fixed → local insert + chunked backend POST
    (~1 month/chunk). Trailing backend `sync()`, then clears the SD card. The wizard has an
    "unplug your AirBeam" step (V1 only; skipped on V2).
+   **Rewrite spec, wire details and decisions** (all three syncable devices, Mini V1 sends only
+   two steps, split lines, binary fixed upload, no averaging, no status change): see
+   [`airbeam/03-storage-sync.md`](./airbeam/03-storage-sync.md).
 2. **V2 reconnect-time auto-sync.** Automatic on every V2 connect: firmware streams stored
    records over the Sync characteristic. Each chunk saved to DB immediately, geolocated from
    the tracked-locations buffer. **Always validate the device session UUID** matches the app
@@ -1129,5 +1140,7 @@ first offline launch). Server floats are rounded to the integer columns.
    has a null location.
 10. **The app uploads mobile measurements only.** Fixed-session measurements are uploaded by
     the AirBeam itself (with `session_token`); the app downloads them. Single exception:
-    **AB3 SD-card sync** can upload fixed measurements read off the card
-    (legacy `SDCardUploadFixedMeasurementsService`).
+    **storage sync** (AB3, Mini V1, Mini V2) uploads fixed measurements read off the device
+    (legacy `SDCardUploadFixedMeasurementsService` / `V2FixedMeasurementsUploader`); the rewrite
+    sends them to the v3 binary endpoint with the user token — see
+    [`airbeam/03-storage-sync.md`](./airbeam/03-storage-sync.md).

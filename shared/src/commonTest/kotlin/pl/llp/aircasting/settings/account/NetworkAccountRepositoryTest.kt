@@ -121,10 +121,10 @@ class NetworkAccountRepositoryTest {
     val profile = repo.updateProfile(email = "adam.smith.1989@mail.com")
 
     assertEquals(io.ktor.http.HttpMethod.Patch, request!!.method)
-    assertEquals("/api/user.json", request!!.url.encodedPath)
-    assertEquals("Bearer tok-123", request!!.headers[HttpHeaders.Authorization])
+    assertEquals("/api/user.json", request.url.encodedPath)
+    assertEquals("Bearer tok-123", request.headers[HttpHeaders.Authorization])
     // Nulls must be omitted, not sent as null — the backend treats every sent key as a change.
-    assertEquals("""{"user":{"email":"adam.smith.1989@mail.com"}}""", request!!.body.toByteReadPacketString())
+    assertEquals("""{"user":{"email":"adam.smith.1989@mail.com"}}""", request.body.toByteReadPacketString())
     assertEquals(AccountProfile(name = "adam.smith", email = "adam.smith.1989@mail.com"), profile)
   }
 

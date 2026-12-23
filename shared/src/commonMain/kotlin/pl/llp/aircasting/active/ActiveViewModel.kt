@@ -44,6 +44,8 @@ class ActiveViewModel(
   private val clock: Clock,
   private val refresher: SessionsRefresh,
   private val finish: suspend (uuid: String) -> Unit,
+  /** Takes a session off the link and leaves it open: see [releaseForSync]. */
+  private val release: suspend (uuid: String) -> Unit,
 ) : ViewModel() {
   /** Chosen chip per session uuid. Kept in memory only; legacy also persists it (SelectedStreams). */
   private val selectedSensors = MutableStateFlow(emptyMap<String, String>())
@@ -118,6 +120,12 @@ class ActiveViewModel(
   fun dismissFinish() {
     confirming.value = null
   }
+
+  /**
+   * "Finish & sync now": free the AirBeam so the sync wizard can connect to it. The session stays
+   * DISCONNECTED, the only status sync imports into; the sync finishes it once its data is in.
+   */
+  suspend fun releaseForSync(uuid: String) = release(uuid)
 
   fun confirmFinish() {
     val uuid = confirming.value ?: return

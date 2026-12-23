@@ -268,7 +268,7 @@ private fun markerView(styled: StyledMarker): UIView {
   }
 }
 
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private fun pill(text: String, colour: UIColor, airBeam: Boolean, colours: PillColours): UIView {
   // Label Small (11 pt medium, +0.5 tracking) scaled by SCALE, in on-primary-container.
   val label = UILabel().apply {

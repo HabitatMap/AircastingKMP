@@ -49,8 +49,7 @@ class LocalNoteRepository(
     queries.transactionWithResult {
       val reading = queries.selectNewestLocatedReading(sessionUuid).executeAsOneOrNull()
         ?: return@transactionWithResult null
-      // The query's WHERE guarantees both; SQLDelight still types the columns as nullable.
-      val location = GeoLocation(reading.latitude!!, reading.longitude!!)
+      val location = GeoLocation(reading.latitude, reading.longitude)
       queries.insertNote(sessionUuid, reading.time, text, location.latitude, location.longitude, photo)
       Note(queries.lastInsertedId().executeAsOne(), sessionUuid, reading.time, text, location, hasPhoto = photo != null)
     }

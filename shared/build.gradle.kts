@@ -51,6 +51,10 @@ kotlin {
   }
 
   sourceSets {
+    // Virtual time (advanceUntilIdle, runCurrent, ...) is still marked experimental. Tests only.
+    matching { it.name.endsWith("Test") }.configureEach {
+      languageSettings.optIn("kotlinx.coroutines.ExperimentalCoroutinesApi")
+    }
     iosMain.dependencies {
       implementation(libs.ktor.client.darwin)
       implementation(libs.sqldelight.native.driver)

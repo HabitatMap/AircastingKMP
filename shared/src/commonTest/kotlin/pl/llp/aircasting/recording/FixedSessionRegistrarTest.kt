@@ -56,7 +56,7 @@ class FixedSessionRegistrarTest {
     assertEquals(false, body["is_indoor"]?.jsonPrimitive?.boolean)
     assertEquals(true, body["contribute"]?.jsonPrimitive?.boolean)
     assertEquals("Europe/Warsaw", body.string("time_zone"))
-    assertEquals("AA:BB:CC:DD:EE:FF", body["device"]?.jsonObject?.string("mac_address"))
+    assertEquals("1234", body["device"]?.jsonObject?.string("mac_address"))
     assertEquals("AirBeamMini", body["device"]?.jsonObject?.string("model"))
     assertEquals(
       listOf("AirBeamMini-PM1", "AirBeamMini-PM2.5"),

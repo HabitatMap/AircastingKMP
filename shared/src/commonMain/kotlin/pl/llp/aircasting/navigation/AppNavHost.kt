@@ -34,7 +34,7 @@ import pl.llp.aircasting.auth.AuthGate
 import pl.llp.aircasting.auth.AuthRepository
 import pl.llp.aircasting.data.auth.isSignedIn
 import pl.llp.aircasting.onboarding.OnboardingRepository
-import pl.llp.aircasting.settings.SettingsPlaceholderScreen
+import pl.llp.aircasting.settings.SettingsAirBeamsScreen
 import pl.llp.aircasting.settings.SettingsRootScreen
 import pl.llp.aircasting.settings.account.SettingsAccountScreen
 
@@ -74,6 +74,8 @@ fun AppNavHost(onRequestLocation: () -> Unit = {}) {
         onRequestLocation = onRequestLocation,
         onOpenSettings = { nav.navigateOnce(SettingsRoute.Root) },
         onStartNewSession = { method -> nav.navigateOnce(NewSessionRoute(method?.name)) },
+        onRecoverData = { nav.navigateOnce(StorageSyncRoute()) },
+        onFinishAndSync = { uuid -> nav.navigateOnce(StorageSyncRoute(finishing = uuid)) },
         onOpenStation = { uuid -> nav.navigateOnce(StationDetailsRoute(uuid)) },
         onOpenSession = { uuid, sensorName -> nav.navigateOnce(SessionDetailsRoute(uuid, sensorName)) },
         onOpenFixedSession = { uuid, sensorName -> nav.navigateOnce(FixedSessionDetailsRoute(uuid, sensorName)) },
@@ -120,6 +122,12 @@ fun AppNavHost(onRequestLocation: () -> Unit = {}) {
         },
       )
     }
+    composable<StorageSyncRoute> { entry ->
+      StorageSyncDestination(
+        entry.toRoute<StorageSyncRoute>().finishing,
+        onExit = dropUnlessResumed { nav.popBackStack() },
+      )
+    }
     composable<OnboardingRoute> { OnboardingDestination() }
     composable<AuthRoute> {
       AuthDestination(onForgotPassword = { nav.navigateOnce(ForgotPasswordRoute) })
@@ -151,7 +159,9 @@ private fun NavGraphBuilder.settingsGraph(nav: NavHostController) {
     }
   }
 
-  composable<SettingsRoute.AirBeams> { SettingsPlaceholderScreen(SettingsRoute.AirBeams, pop) }
+  composable<SettingsRoute.AirBeams> {
+    SettingsAirBeamsScreen(onBack = pop, onSyncStorage = { nav.navigateOnce(StorageSyncRoute()) })
+  }
   composable<SettingsRoute.Help> { HelpRoute(onBack = pop) }
   composable<SettingsRoute.AppSettings> {
     AppSettingsRoute(

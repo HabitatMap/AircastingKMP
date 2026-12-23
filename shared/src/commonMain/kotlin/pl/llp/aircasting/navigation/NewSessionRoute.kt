@@ -12,7 +12,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import pl.llp.aircasting.bluetooth.BluetoothRadio
 import pl.llp.aircasting.i18n.LocalStrings
 import pl.llp.aircasting.record.AirBeamLocationScreen
 import pl.llp.aircasting.record.ConfiguringScreen
@@ -20,7 +19,6 @@ import pl.llp.aircasting.record.ConnectScreen
 import pl.llp.aircasting.battery.BatteryNotificationDialog
 import pl.llp.aircasting.battery.BatteryNotificationPrompt
 import pl.llp.aircasting.battery.rememberNotificationPermission
-import pl.llp.aircasting.record.DevicePickerScreen
 import pl.llp.aircasting.record.DeviceStatusScreen
 import pl.llp.aircasting.record.NewSessionStep
 import pl.llp.aircasting.record.NewSessionViewModel
@@ -32,16 +30,16 @@ import pl.llp.aircasting.record.RecordingViewModel
 import pl.llp.aircasting.record.SessionConfirmScreen
 import pl.llp.aircasting.record.SessionDetailsScreen
 import pl.llp.aircasting.record.StartState
-import pl.llp.aircasting.record.deviceStepUi
 import pl.llp.aircasting.record.progress
 import pl.llp.aircasting.record.rememberLocationPermission
 import pl.llp.aircasting.record.rememberLocationServices
 import pl.llp.aircasting.record.rememberWifiNetworks
+import pl.llp.aircasting.record.OnSavedSession
+import pl.llp.aircasting.record.PrepareStep
+import pl.llp.aircasting.record.SavedSessionDialog
 import pl.llp.aircasting.record.startFailure
+import pl.llp.aircasting.recording.storage.SyncState
 import pl.llp.aircasting.record.steps
-import pl.llp.aircasting.scan.ScanUiState
-import pl.llp.aircasting.scan.ScanViewModel
-import pl.llp.aircasting.scan.rememberBluetoothPermission
 import pl.llp.aircasting.settings.mic.rememberMicrophonePermission
 
 /** [method]: a [RecordingMethod] name to skip the method step with; null opens on it. A String, not the enum, so the route needs no custom NavType. */
@@ -160,16 +158,26 @@ fun NewSessionDestination(
           recorder.start(state.form)
         }
       }
+      (startState as? StartState.SavedSessionFound)?.let { found ->
+        SavedSessionDialog(
+          canSync = found.canSync,
+          onSync = { recorder.start(state.form, OnSavedSession.Sync) },
+          onDiscard = { recorder.start(state.form, OnSavedSession.Discard) },
+          onDismiss = recorder::clearFailure,
+        )
+      }
+      val sync by recorder.sync.collectAsStateWithLifecycle()
       val onConfirmBack = { recorder.clearFailure(); back() }
       // A fixed start waits for the AirBeam's first upload (Mini V2: up to 30 s): a full waiting
       // screen, like Connecting, instead of a disabled Start button.
-      if (state.form.method == RecordingMethod.AirBeamFixed && startState is StartState.Preparing) {
+      if (state.form.method == RecordingMethod.AirBeamFixed && startState == StartState.Preparing(PrepareStep.Configuring)) {
         ConfiguringScreen(onBack = onConfirmBack, onCancel = onExit)
         return
       }
       SessionConfirmScreen(
         state = state,
         preparing = (startState as? StartState.Preparing)?.step,
+        syncPercent = (sync as? SyncState.DownloadingV2)?.percent ?: 0,
         failure = LocalStrings.current.startFailure(startState),
         onBack = onConfirmBack,
         onCancel = onExit,
@@ -201,57 +209,26 @@ fun NewSessionDestination(
         onConfirm = vm::next,
       )
     }
-    NewSessionStep.Bluetooth, NewSessionStep.PowerOn, NewSessionStep.Device, NewSessionStep.Connect -> {
-      val strings = LocalStrings.current
-      // Permission state is read synchronously, so this gate never flashes the screen behind it.
-      // It also guards the Bluetooth step: Android's enable request needs BLUETOOTH_CONNECT.
-      val permission = rememberBluetoothPermission()
-      if (!permission.granted) {
-        DeviceStatusScreen(
-          title = strings.bluetoothPermissionTitle,
-          body = strings.bluetoothPermissionBody,
-          buttonLabel = strings.bluetoothPermissionAllow,
-          showChevron = false,
-          progress = state.step.progress,
-          onButton = permission::request,
-          onBack = back,
-          onCancel = onExit,
-        )
-      } else when (state.step) {
-        // The view model leaves this step by itself once the radio reports Bluetooth on.
-        NewSessionStep.Bluetooth -> {
-          val radio = koinInject<BluetoothRadio>()
-          DeviceStatusScreen(
-            title = strings.bluetoothOffTitle,
-            body = strings.bluetoothOffBody,
-            buttonLabel = strings.next,
-            progress = NewSessionStep.Bluetooth.progress,
-            onButton = radio::requestEnable,
-            onBack = back,
-            onCancel = onExit,
-          )
-        }
-        NewSessionStep.PowerOn -> PowerOnScreen(onBack = back, onCancel = onExit, onNext = vm::next)
-        NewSessionStep.Connect -> {
-          val connectState by recorder.connectState.collectAsStateWithLifecycle()
-          // Try again returns to the picker: the AirBeam may need a re-pick (legacy pops back too).
-          ConnectScreen(
-            state = connectState,
-            onBack = back,
-            onCancel = onExit,
-            onNext = vm::next,
-            onRetry = back,
-          )
-        }
-        else -> {
-          // Subscribing starts the scan (WhileSubscribed), so it runs only while the picker shows.
-          val scanVm = koinViewModel<ScanViewModel>()
-          val scan by scanVm.state.collectAsStateWithLifecycle()
-          DevicePickerScreen(
-            state = deviceStepUi(scan),
+    NewSessionStep.Bluetooth, NewSessionStep.PowerOn, NewSessionStep.Device, NewSessionStep.Connect ->
+      BluetoothPermissionGate(state.step.progress, onBack = back, onCancel = onExit) {
+        when (state.step) {
+          NewSessionStep.Bluetooth -> BluetoothOffStep(state.step.progress, onBack = back, onCancel = onExit)
+          NewSessionStep.PowerOn -> PowerOnScreen(onBack = back, onCancel = onExit, onNext = vm::next)
+          NewSessionStep.Connect -> {
+            val connectState by recorder.connectState.collectAsStateWithLifecycle()
+            // Try again returns to the picker: the AirBeam may need a re-pick (legacy pops back too).
+            ConnectScreen(
+              state = connectState,
+              onBack = back,
+              onCancel = onExit,
+              onNext = vm::next,
+              onRetry = back,
+            )
+          }
+          else -> DevicePickerStep(
             selected = state.form.device,
+            progress = state.step.progress,
             onSelect = vm::selectDevice,
-            onRescan = scanVm::rescan,
             onBack = back,
             onCancel = onExit,
             onNext = {
@@ -261,7 +238,5 @@ fun NewSessionDestination(
           )
         }
       }
-    }
   }
 }
-

@@ -58,7 +58,7 @@ favorites is a **stub row** (*added 2026-11-30*): drawn in Figma order, tap does
 
 The ⋯ on every Past card (overview and list) opens the **Actions** sheet (Figma `1014:31165`): Edit ›,
 Add to favorites, Share a session, Export to CSV ›, Delete. Favorites is an inert stub until that
-feature exists (*decided 2026-11-30*, same as Active's "Finish & sync now"). Cancel
+feature exists (*decided 2026-11-30*). Cancel
 and Done both just close it: each row acts on its own. State lives in `PastSessionsViewModel` as
 `menu` (uuid + step), resolved to the card on each emission, so a session that leaves the list closes it.
 

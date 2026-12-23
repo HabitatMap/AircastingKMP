@@ -44,7 +44,7 @@ class NetworkAuthRepositoryTest {
     assertEquals(AuthState.SignedIn("tok-123", AccountProfile("ada", "ada@example.com")), repo.state.value)
     assertEquals("/api/user.json", request!!.url.encodedPath)
     // Base64("ada:s3cret") — credentials, NOT Base64("token:X") like the other endpoints.
-    assertEquals("Basic YWRhOnMzY3JldA==", request!!.headers[HttpHeaders.Authorization])
+    assertEquals("Basic YWRhOnMzY3JldA==", request.headers[HttpHeaders.Authorization])
   }
 
   @Test
@@ -75,7 +75,7 @@ class NetworkAuthRepositoryTest {
     assertEquals(
       """{"user":{"username":"ada","password":"s3cret","email":"ada@example.com",""" +
         """"send_emails":true,"session_stopped_alert":true}}""",
-      (request!!.body as TextContent).text,
+      (request.body as TextContent).text,
     )
     assertEquals(AuthState.SignedIn("tok-123", AccountProfile("ada", "ada@example.com")), repo.state.value)
   }

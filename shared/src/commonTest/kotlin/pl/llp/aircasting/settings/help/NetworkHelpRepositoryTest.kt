@@ -21,9 +21,9 @@ class NetworkHelpRepositoryTest {
     repository { request = it }.links("fr")
 
     assertEquals("/api/v3/app_config", request!!.url.encodedPath)
-    assertEquals("fr", request!!.url.parameters["locale"])
+    assertEquals("fr", request.url.parameters["locale"])
     // `security: []` in the spec — a token here would leak it to a public, cacheable endpoint.
-    assertNull(request!!.headers[HttpHeaders.Authorization])
+    assertNull(request.headers[HttpHeaders.Authorization])
   }
 
   @Test

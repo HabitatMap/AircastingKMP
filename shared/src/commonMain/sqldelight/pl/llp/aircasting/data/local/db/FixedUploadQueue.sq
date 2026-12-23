@@ -1,0 +1,39 @@
+import kotlin.time.Instant;
+
+-- Fixed readings from AirBeam storage, held until the backend has them. Never in `measurements`:
+-- those rows mirror the server (FixedSession.sq). No FK: the session may not be on this phone.
+CREATE TABLE fixed_upload_queue (
+    session_uuid TEXT NOT NULL,
+    sensor_name TEXT NOT NULL,
+    time INTEGER AS Instant NOT NULL,
+    value REAL NOT NULL,
+    PRIMARY KEY (session_uuid, sensor_name, time)
+);
+
+enqueue:
+INSERT OR IGNORE INTO fixed_upload_queue(session_uuid, sensor_name, time, value)
+VALUES (?, ?, ?, ?);
+
+selectSessions:
+SELECT DISTINCT session_uuid
+FROM fixed_upload_queue;
+
+selectPending:
+SELECT *
+FROM fixed_upload_queue
+WHERE session_uuid = :sessionUuid AND sensor_name IN :sensorNames
+ORDER BY time
+LIMIT :limit;
+
+countBySession:
+SELECT COUNT(*)
+FROM fixed_upload_queue
+WHERE session_uuid = :sessionUuid;
+
+acknowledge:
+DELETE FROM fixed_upload_queue
+WHERE session_uuid = :sessionUuid AND sensor_name = :sensorName AND time = :time;
+
+deleteBySession:
+DELETE FROM fixed_upload_queue
+WHERE session_uuid = :sessionUuid;

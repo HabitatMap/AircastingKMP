@@ -19,6 +19,9 @@ fun ShellScreen(
   onOpenSettings: () -> Unit,
   /** A method skips the wizard's method step (Active's "Start …" cards); null opens on it. */
   onStartNewSession: (RecordingMethod?) -> Unit,
+  onRecoverData: () -> Unit,
+  /** Active's "Finish & sync now": the sync wizard, finishing that session once its data is in. */
+  onFinishAndSync: (uuid: String) -> Unit,
   onOpenStation: (uuid: String) -> Unit,
   onOpenSession: (uuid: String, sensorName: String?) -> Unit,
   onOpenFixedSession: (uuid: String, sensorName: String?) -> Unit,
@@ -34,7 +37,7 @@ fun ShellScreen(
     Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
       TabContent(
         selected, onRequestLocation, onOpenSettings, onStartNewSession, onOpenStation, onOpenSession,
-        onOpenPastSessions, onOpenFixedSession, onOpenAlerts,
+        onOpenPastSessions, onOpenFixedSession, onOpenAlerts, onRecoverData, onFinishAndSync,
       )
     }
   }

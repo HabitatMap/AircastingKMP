@@ -19,6 +19,7 @@ import pl.llp.aircasting.bluetooth.AirBeamLink
 import pl.llp.aircasting.bluetooth.ConfigResult
 import pl.llp.aircasting.bluetooth.DiscoveredAirBeam
 import pl.llp.aircasting.bluetooth.LinkState
+import pl.llp.aircasting.bluetooth.v2_firmware_specific.DeviceReportedState
 import pl.llp.aircasting.recording.FixedSessionStarter
 import pl.llp.aircasting.recording.FixedStartResult
 import pl.llp.aircasting.recording.MicrophoneRecorder
@@ -26,6 +27,10 @@ import pl.llp.aircasting.recording.NewSessionDetails
 import pl.llp.aircasting.recording.PendingFixedSession
 import pl.llp.aircasting.recording.PhoneLocation
 import pl.llp.aircasting.recording.RecordingEngine
+import pl.llp.aircasting.recording.storage.SavedSession
+import pl.llp.aircasting.recording.storage.SavedSessionCheck
+import pl.llp.aircasting.recording.storage.StorageSyncer
+import pl.llp.aircasting.recording.storage.SyncState
 import kotlin.time.Duration.Companion.seconds
 
 /** How long Start waits for a fix before recording without one (e.g. indoors). */
@@ -39,6 +44,12 @@ sealed interface StartState {
   data object Started : StartState
   data class Failed(val result: ConfigResult) : StartState
 
+  /** Mini V2 still holds the user's measurements: ask, then [RecordingViewModel.start] again with the answer. */
+  data class SavedSessionFound(val canSync: Boolean) : StartState
+
+  /** The sync before the start failed; the data is still on the AirBeam. */
+  data object SyncFailed : StartState
+
   /** Mic only: one mic session at a time (legacy). */
   data object MicBusy : StartState
 
@@ -49,7 +60,10 @@ sealed interface StartState {
   data object ServerError : StartState
 }
 
-enum class PrepareStep { Locating, Configuring }
+enum class PrepareStep { Syncing, Locating, Configuring }
+
+/** What Start does with measurements a Mini V2 still holds. */
+enum class OnSavedSession { Ask, Sync, Discard }
 
 /** The wizard's Connect step: the outcome of the last [RecordingViewModel.connect]. */
 enum class ConnectState { Idle, Connecting, Connected, Failed }
@@ -61,6 +75,8 @@ class RecordingViewModel(
   private val location: PhoneLocation,
   private val fixedStarter: FixedSessionStarter,
   private val mic: MicrophoneRecorder,
+  private val syncer: StorageSyncer,
+  private val savedSession: SavedSessionCheck,
   private val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ViewModel() {
 
@@ -111,18 +127,54 @@ class RecordingViewModel(
   val sessionRegistered: StateFlow<Boolean> =
     pending.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-  fun start(form: NewSessionForm) {
+  /** The sync [OnSavedSession.Sync] runs, for its percentage. */
+  val sync: StateFlow<SyncState> = syncer.state
+
+  fun start(form: NewSessionForm, onSaved: OnSavedSession = OnSavedSession.Ask) {
     if (_startState.value is StartState.Preparing) return
     val fixed = form.method == RecordingMethod.AirBeamFixed
     // A fixed session's place comes from the form, not the phone: no fix to wait for.
-    _startState.value =
-      StartState.Preparing(if (fixed) PrepareStep.Configuring else PrepareStep.Locating)
+    val firstStep = StartState.Preparing(if (fixed) PrepareStep.Configuring else PrepareStep.Locating)
+    _startState.value = firstStep
     viewModelScope.launch {
+      makeRoom(form, onSaved)?.let {
+        _startState.value = it
+        return@launch
+      }
+      _startState.value = firstStep
       _startState.value = when (form.method) {
         RecordingMethod.AirBeamFixed -> startFixed(form)
         RecordingMethod.PhoneMicrophone -> startMic(form)
         else -> startMobile(form)
       }
+    }
+  }
+
+  /**
+   * Before anything is created: deals with the session a Mini V2 still holds, which would refuse the
+   * new one. Null when the start can go on. Legacy `NewSessionController.checkV2SyncAndStart`.
+   */
+  private suspend fun makeRoom(form: NewSessionForm, onSaved: OnSavedSession): StartState? {
+    // Microphone, or a form that can't start: the start itself reports that, without touching the AirBeam.
+    val picked = form.device ?: return null
+    if (form.method == RecordingMethod.AirBeamFixed && form.placement == null) return null
+    if (!linkTo(picked)) return StartState.Failed(ConfigResult.NotConnected)
+    val saved = link.deviceState as? DeviceReportedState.HasSavedSession ?: return null
+    if (onSaved == OnSavedSession.Discard || !saved.hasMeasurements) {
+      return if (link.discardSavedSession()) null else StartState.Failed(ConfigResult.UnknownFailure)
+    }
+    if (onSaved == OnSavedSession.Sync) {
+      _startState.value = StartState.Preparing(PrepareStep.Syncing)
+      syncer.sync()
+      if (syncer.state.value !is SyncState.Done) return StartState.SyncFailed
+      // The syncer always disconnects at the end.
+      return if (linkTo(picked)) null else StartState.Failed(ConfigResult.NotConnected)
+    }
+    return when (savedSession()) {
+      SavedSession.OnPhone -> StartState.SavedSessionFound(canSync = true)
+      SavedSession.NotOnPhone -> StartState.SavedSessionFound(canSync = false)
+      SavedSession.DiscardFailed -> StartState.Failed(ConfigResult.UnknownFailure)
+      SavedSession.Discarded, null -> null
     }
   }
 

@@ -62,6 +62,7 @@ import pl.llp.aircasting.alerts.ThresholdAlertsViewModel
 import pl.llp.aircasting.data.network.ThresholdSetsApi
 import pl.llp.aircasting.data.network.createAircastingHttpClient
 import pl.llp.aircasting.data.local.AccountDataWiper
+import pl.llp.aircasting.data.local.InterruptedSessions
 import pl.llp.aircasting.data.network.upload.MobileUploadLoop
 import pl.llp.aircasting.domain.StationStream
 import pl.llp.aircasting.domain.ThresholdDefaultsSync
@@ -83,11 +84,15 @@ import pl.llp.aircasting.onboarding.StoredOnboardingRepository
 import pl.llp.aircasting.record.NewSessionViewModel
 import pl.llp.aircasting.record.PinPickerViewModel
 import pl.llp.aircasting.record.RecordingViewModel
+import pl.llp.aircasting.record.StorageSyncViewModel
 import pl.llp.aircasting.recording.FixedSessionRegistrar
 import pl.llp.aircasting.recording.FixedSessionStarter
 import pl.llp.aircasting.recording.MicrophoneRecorder
 import pl.llp.aircasting.recording.RecordingEngine
 import pl.llp.aircasting.recording.standardOffsetHours
+import pl.llp.aircasting.data.network.AccountSessions
+import pl.llp.aircasting.recording.storage.SavedSessionCheck
+import pl.llp.aircasting.recording.storage.StorageSyncer
 import pl.llp.aircasting.scan.ScanViewModel
 import pl.llp.aircasting.settings.account.AccountRepository
 import pl.llp.aircasting.settings.account.AccountSignOut
@@ -143,7 +148,11 @@ val recordModule = module {
   viewModel {
     val mic = get<MicrophoneRecorder>()
     val engine = get<RecordingEngine>()
-    ActiveViewModel(get(), get(), get(), get(), get(), get(), finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) })
+    ActiveViewModel(
+      get(), get(), get(), get(), get(), get(),
+      finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) },
+      release = { uuid -> engine.goStandalone(uuid) },
+    )
   }
   viewModel(SessionDetailsQualifier) { (uuid: String, sensorName: String?) ->
     val details = MobileSessionDetailsRepository(get<SessionDetailsRepository>(), get())
@@ -184,7 +193,11 @@ val recordModule = module {
   viewModelOf(::ThresholdAlertsViewModel)
   viewModelOf(::NewSessionViewModel)
   viewModelOf(::PinPickerViewModel)
-  viewModel { RecordingViewModel(get(), get(), get(), get(), get()) }
+  factory { SavedSessionCheck(get(), get(), AccountSessions(get(), get(), get())::has) }
+  viewModel { RecordingViewModel(get(), get(), get(), get(), get(), get(), get()) }
+  // A new syncer per wizard: its state starts Idle, and its importers are one-per-sync.
+  factory { StorageSyncer(get(), get<RecordingEngine>().recording, get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+  viewModel { (finishing: String?) -> StorageSyncViewModel(get(), get(), get<RecordingEngine>().recording, get(), finishing) }
 }
 
 val onboardingModule = module {
@@ -251,6 +264,7 @@ val accountModule = module {
   viewModelOf(::AuthViewModel)
   single<AccountRepository> { NetworkAccountRepository(get(), get()) }
   single { AccountDataWiper(get(), get()) }
+  single { InterruptedSessions(get()) }
   single<AccountSignOut> { UploadingSignOut(get(), get<MobileUploadLoop>()::drainOnce, get()) }
   viewModelOf(::AccountViewModel)
   viewModelOf(::ForgotPasswordViewModel)
@@ -301,7 +315,9 @@ private fun startRecordingEngine(koin: Koin) {
   val engine = koin.get<RecordingEngine>()
   val mic = koin.get<MicrophoneRecorder>()
   val battery = koin.get<BatteryMonitor>()
+  val interrupted = koin.get<InterruptedSessions>()
   CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+    interrupted.recover() // first: afterwards RECORDING means recording in this process
     launch { engine.run() }
     launch { mic.run() }
     launch { battery.run() }

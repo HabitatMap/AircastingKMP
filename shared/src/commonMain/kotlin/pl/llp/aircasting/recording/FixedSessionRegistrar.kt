@@ -3,6 +3,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.TimeZone
 import pl.llp.aircasting.bluetooth.DiscoveredAirBeam
+import pl.llp.aircasting.bluetooth.hardwareId
 import pl.llp.aircasting.data.auth.AuthSession
 import pl.llp.aircasting.data.auth.tokenOrNull
 import pl.llp.aircasting.data.network.CreateFixedSessionRequestDto
@@ -84,7 +85,7 @@ private fun NewFixedSession.toCreateRequest(timeZone: String): CreateFixedSessio
     isContributingToCrowdMap = true, // legacy SessionBuilder: always true for fixed
     isIndoor = placement == Placement.Indoor,
     timeZone = timeZone,
-    device = DeviceDto(macAddress = device.id.value, model = device.device.model),
+    device = DeviceDto(macAddress = device.hardwareId, model = device.device.model),
     streams = streamsFor(device.device).map { CreateStreamPayloadDto(it.sensorName, it.unitSymbol) },
   )
 }

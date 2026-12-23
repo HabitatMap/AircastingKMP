@@ -31,3 +31,12 @@ LIMIT 1;
 deleteOlderThan:
 DELETE FROM measurements
 WHERE stream_id = :streamId AND time < :before;
+
+-- Where the session was last seen: storage-sync imports from a Mini carry no location of their own.
+selectLastLocationBySession:
+SELECT m.latitude, m.longitude
+FROM measurements m
+JOIN measurement_streams st ON st.id = m.stream_id
+WHERE st.session_uuid = :sessionUuid AND m.latitude IS NOT NULL AND m.longitude IS NOT NULL
+ORDER BY m.time DESC
+LIMIT 1;

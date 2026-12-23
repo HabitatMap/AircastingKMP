@@ -79,7 +79,7 @@ class RecordingEngineTest {
         startTime = time,
         timeZone = "Europe/Warsaw",
         measurementInterval = 1.seconds,
-        deviceId = "AA:BB:CC:DD:EE:FF",
+        deviceId = "1234", // from the name, not the Bluetooth address
         deviceModel = "AirBeamMini",
       ),
       sessions.find(uuid),

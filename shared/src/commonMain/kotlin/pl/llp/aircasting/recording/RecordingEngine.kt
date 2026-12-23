@@ -18,6 +18,7 @@ import pl.llp.aircasting.bluetooth.DiscoveredAirBeam
 import pl.llp.aircasting.bluetooth.LinkState
 import pl.llp.aircasting.bluetooth.SensorReading
 import pl.llp.aircasting.bluetooth.SessionConfig
+import pl.llp.aircasting.bluetooth.hardwareId
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.domain.session.Measurement
 import pl.llp.aircasting.domain.session.MeasurementRepository
@@ -107,7 +108,7 @@ class RecordingEngine(
       startTime = startTime,
       timeZone = timeZone.id,
       measurementInterval = effectiveInterval,
-      deviceId = target.id.value,
+      deviceId = target.hardwareId,
       deviceModel = target.device.model,
     )
     sessions.insert(session)

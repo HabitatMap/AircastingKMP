@@ -26,6 +26,7 @@ import pl.llp.aircasting.bluetooth.FailureReason
 import pl.llp.aircasting.bluetooth.FakeAirBeamLink
 import pl.llp.aircasting.bluetooth.LinkState
 import pl.llp.aircasting.bluetooth.SessionConfig
+import pl.llp.aircasting.bluetooth.hardwareId
 import pl.llp.aircasting.bluetooth.storage.DownloadFailure
 import pl.llp.aircasting.bluetooth.storage.StorageEvent
 import pl.llp.aircasting.bluetooth.v2_firmware_specific.DeviceReportedState
@@ -166,7 +167,7 @@ class RecordingViewModelTest {
 
     assertEquals(listOf(miniV2), link.connects)
     assertEquals(StartState.Started, vm.startState.value)
-    assertEquals(miniV2.id.value, sessions.find(link.configured.single().uuid.toString())?.deviceId)
+    assertEquals(miniV2.hardwareId, sessions.find(link.configured.single().uuid.toString())?.deviceId)
   }
 
   /** Connecting again would tear down a working link and redo the handshake for nothing. */
@@ -189,7 +190,7 @@ class RecordingViewModelTest {
     runCurrent()
 
     assertEquals(listOf(miniV2), link.connects)
-    assertEquals(miniV2.id.value, sessions.find(link.configured.single().uuid.toString())?.deviceId)
+    assertEquals(miniV2.hardwareId, sessions.find(link.configured.single().uuid.toString())?.deviceId)
   }
 
   @Test

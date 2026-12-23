@@ -85,12 +85,14 @@ address the phone sees.
   `name = session title`, so each new session renamed the device on the backend. Legacy sends the
   device object only for **fixed** sessions; legacy mobile sessions register no device.
 
-**Rewrite — wrong today (2026-12-11):** `BleAirBeamConnector.scan` builds `DeviceId` from Kable's
-`advertisement.identifier`, and `RecordingEngine` / `FixedSessionRegistrar` send that as
-`mac_address`. Seen in the OnePlus DB: `24:58:7C:AC:A6:B6` (Android) and
-`EF79B2C6-5E08-9FB0-C1E8-31E00BBB4942` (iOS, synced down) — two ids, neither matching legacy, for one
-Mini. Fix: send the id parsed from the advertised name; keep Kable's `identifier` only for
-reconnecting over BLE. Phone-mic sessions also send a device (`Builtin`/`BUILTIN`).
+- **Mini V2 firmware 1.0.0 is the odd one out:** it advertises `AirBeamMini:24:58:7C:AC:A6:B6`, with
+  colons and the BLE address (base + 2). Legacy `DeviceItem.normalizeName` (4.0.6) removes the colons
+  and subtracts 2, giving `AirBeamMini:24587CACA6B4` like Mini V1 and V2 1.0.1. Letter case is kept.
+
+**Rewrite (2026-12-23):** `DiscoveredAirBeam.hardwareId` (`bluetooth/HardwareId.kt`) follows the same
+rule and is what sessions store and send as `mac_address`. `DeviceId` (Kable's `identifier`) is only for
+connecting over BLE. Sessions recorded before this keep the old id (`24:58:7C:AC:A6:B6` on Android, a
+per-phone UUID on iOS). Phone-mic sessions also send a device (`Builtin`/`BUILTIN`).
 Backend side of this (rename, device list, migration): [`API_V3.md` → Devices](./API_V3.md).
 
 ### V1 protocol (AB2/AB3/Mini V1) — `HexMessagesBuilder`, `ResponseParser`

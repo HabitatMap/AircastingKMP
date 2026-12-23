@@ -53,6 +53,7 @@ import pl.llp.aircasting.bluetooth.SensorReading
 import pl.llp.aircasting.bluetooth.SessionConfig
 import pl.llp.aircasting.bluetooth.Transport
 import pl.llp.aircasting.bluetooth.detection.airBeamFrom
+import pl.llp.aircasting.bluetooth.normalizeAirBeamName
 import pl.llp.aircasting.bluetooth.protocol.AirBeamProtocol
 import pl.llp.aircasting.bluetooth.protocol.AirBeamProtocol.MiniV2.CommandResponse
 import pl.llp.aircasting.bluetooth.storage.StorageEvent
@@ -86,7 +87,7 @@ class BleAirBeamConnector() : AirBeamConnector {
       airBeamFrom(advertisement.name, advertisement.uuids)?.let { airbeamDevice ->
         DiscoveredAirBeam(
           DeviceId(advertisement.identifier.toString()),
-          advertisement.name ?: "",
+          normalizeAirBeamName(advertisement.name ?: ""),
           airbeamDevice
         )
       }

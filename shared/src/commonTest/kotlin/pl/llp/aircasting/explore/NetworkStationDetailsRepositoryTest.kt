@@ -30,7 +30,7 @@ class NetworkStationDetailsRepositoryTest {
 
     assertEquals("/api/v3/explore/stations/0b7e3f5a", request!!.url.encodedPath)
     // `security: []`, like /explore/map: no token on a public endpoint.
-    assertNull(request!!.headers[HttpHeaders.Authorization])
+    assertNull(request.headers[HttpHeaders.Authorization])
   }
 
   @Test

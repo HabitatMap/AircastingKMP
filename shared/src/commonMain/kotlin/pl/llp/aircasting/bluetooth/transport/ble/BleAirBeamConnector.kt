@@ -1,6 +1,7 @@
 package pl.llp.aircasting.bluetooth.transport.ble
 
 import co.touchlab.kermit.Logger
+import com.juul.kable.Advertisement
 import com.juul.kable.Characteristic
 import com.juul.kable.Peripheral
 import com.juul.kable.Scanner
@@ -79,6 +80,10 @@ private const val V1_MTU = 517
 /** Legacy `AirBeamMiniV2Configurator`: fits a 244-byte sync chunk. */
 private const val V2_MTU = 247
 
+/** Kable's identifier is already a String on Android and a Uuid on iOS, so only Android calls this redundant. */
+@Suppress("REDUNDANT_CALL_OF_CONVERSION_METHOD")
+private val Advertisement.id: String get() = identifier.toString()
+
 class BleAirBeamConnector() : AirBeamConnector {
   override val supportedTransports = setOf(Transport.BLE)
 
@@ -86,7 +91,7 @@ class BleAirBeamConnector() : AirBeamConnector {
     .mapNotNull { advertisement ->
       airBeamFrom(advertisement.name, advertisement.uuids)?.let { airbeamDevice ->
         DiscoveredAirBeam(
-          DeviceId(advertisement.identifier.toString()),
+          DeviceId(advertisement.id),
           normalizeAirBeamName(advertisement.name ?: ""),
           airbeamDevice
         )
@@ -97,7 +102,7 @@ class BleAirBeamConnector() : AirBeamConnector {
   override suspend fun connect(target: DiscoveredAirBeam): ConnectResult {
     val advertisement = try {
       withTimeoutOrNull(SCAN_TIMEOUT_DURATION) {
-        Scanner().advertisements.first { it.identifier.toString() == target.id.value }
+        Scanner().advertisements.first { it.id == target.id.value }
       } ?: return ConnectResult.Failed(FailureReason.NoDeviceFound)
     } catch (cancel: CancellationException) {
       throw cancel

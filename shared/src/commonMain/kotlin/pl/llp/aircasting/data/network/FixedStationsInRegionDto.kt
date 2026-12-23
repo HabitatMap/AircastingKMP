@@ -1,5 +1,8 @@
+@file:OptIn(ExperimentalSerializationApi::class) // JsonNames
+
 package pl.llp.aircasting.data.network
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames

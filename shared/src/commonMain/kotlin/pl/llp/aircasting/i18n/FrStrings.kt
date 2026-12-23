@@ -576,7 +576,7 @@ object FrStrings : Strings {
   override val storageSyncRejected = "L'AirBeam a refusé la synchronisation."
   override val storageSyncUnsupported = "Cet AirBeam n'a pas de mémoire à synchroniser."
   override val storageSyncNothingCleared = "Rien n'a été effacé de l'AirBeam."
-  override val storageSyncDiscarded = "L'AirBeam ne contenait qu'une session absente de votre compte : sa mémoire a été effacée. Il n'y avait rien à synchroniser."
+  override val storageSyncDiscarded = "L'AirBeam ne contenait qu'une session déjà terminée ou absente de votre compte : sa mémoire a été effacée. Il n'y avait rien à synchroniser."
   override val storageSyncNotOnPhone = "L'AirBeam contient une session absente de ce téléphone. Vérifiez votre connexion Internet, ou synchronisez-la depuis le téléphone qui l'a enregistrée."
   override val settingsSyncStorageTitle = "Synchroniser la mémoire de l'AirBeam"
   override val settingsSyncStorageSubtitle = "Récupérer les données enregistrées sans téléphone connecté"

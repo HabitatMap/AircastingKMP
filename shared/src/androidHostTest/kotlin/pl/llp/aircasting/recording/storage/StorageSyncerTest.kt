@@ -49,6 +49,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import pl.llp.aircasting.domain.session.FixedReading
 
 class StorageSyncerTest {
   private val db = testDatabase()
@@ -274,6 +275,36 @@ class StorageSyncerTest {
     syncer().sync(finishing = mobileUuid)
 
     assertEquals(SessionStatus.DISCONNECTED, sessions.find(mobileUuid)!!.status)
+  }
+
+  @Test
+  fun a_finished_mobile_session_is_discarded_and_not_downloaded() = runTest {
+    seed(mobileUuid, SessionType.MOBILE, SessionStatus.FINISHED)
+    connect(AirBeamDevice.Mini.V2)
+    link.deviceState = DeviceReportedState.HasSavedSession(Uuid.parse(mobileUuid), fileSizeBytes = 13)
+    val syncer = syncer()
+
+    syncer.sync()
+
+    assertEquals(SyncState.Done(SyncOutcome.Discarded, unplug = false), syncer.state.value)
+    assertEquals(1, link.discards)
+    assertEquals(0, link.downloads)
+  }
+
+  /** Its stream has no sensor_type_id on the server, so it would stay queued forever. */
+  @Test
+  fun a_session_stuck_since_an_earlier_sync_does_not_hold_the_clear_back() = runTest {
+    val stuck = "0000aaaa-1111-2222-3333-444455556666"
+    queue.enqueue(listOf(FixedReading(stuck, "Unknown-X", Instant.fromEpochSeconds(1_600_000_000), 1.0)))
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(StorageEvent.Record(StorageStep.FixedWifi, record(fixedUuid)), StorageEvent.Finished)
+    val syncer = syncer()
+
+    syncer.sync()
+
+    assertEquals(SyncState.Done(SyncOutcome.Cleared, unplug = true), syncer.state.value)
+    assertEquals(1, link.clears)
+    assertEquals(1L, queue.count(stuck))
   }
 
   private fun sessionJson(uuid: String) = """

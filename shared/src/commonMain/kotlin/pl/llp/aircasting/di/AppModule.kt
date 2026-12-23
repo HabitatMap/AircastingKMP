@@ -62,6 +62,7 @@ import pl.llp.aircasting.alerts.ThresholdAlertsViewModel
 import pl.llp.aircasting.data.network.ThresholdSetsApi
 import pl.llp.aircasting.data.network.createAircastingHttpClient
 import pl.llp.aircasting.data.local.AccountDataWiper
+import pl.llp.aircasting.data.local.InterruptedSessions
 import pl.llp.aircasting.data.network.upload.MobileUploadLoop
 import pl.llp.aircasting.domain.StationStream
 import pl.llp.aircasting.domain.ThresholdDefaultsSync
@@ -263,6 +264,7 @@ val accountModule = module {
   viewModelOf(::AuthViewModel)
   single<AccountRepository> { NetworkAccountRepository(get(), get()) }
   single { AccountDataWiper(get(), get()) }
+  single { InterruptedSessions(get()) }
   single<AccountSignOut> { UploadingSignOut(get(), get<MobileUploadLoop>()::drainOnce, get()) }
   viewModelOf(::AccountViewModel)
   viewModelOf(::ForgotPasswordViewModel)
@@ -313,7 +315,9 @@ private fun startRecordingEngine(koin: Koin) {
   val engine = koin.get<RecordingEngine>()
   val mic = koin.get<MicrophoneRecorder>()
   val battery = koin.get<BatteryMonitor>()
+  val interrupted = koin.get<InterruptedSessions>()
   CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+    interrupted.recover() // first: afterwards RECORDING means recording in this process
     launch { engine.run() }
     launch { mic.run() }
     launch { battery.run() }

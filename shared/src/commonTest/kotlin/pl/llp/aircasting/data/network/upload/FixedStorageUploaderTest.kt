@@ -4,7 +4,6 @@ import com.russhwolf.settings.MapSettings
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
-import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -21,7 +20,6 @@ import pl.llp.aircasting.domain.session.FixedUploadQueue
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -74,10 +72,12 @@ class FixedStorageUploaderTest {
   }
 
   @Test
-  fun a_failed_upload_throws_and_keeps_the_readings_queued() = runTest {
+  fun a_failed_upload_is_reported_and_keeps_the_readings_queued() = runTest {
     queue.rows += reading(PM25, second = 0)
 
-    assertFailsWith<ServerResponseException> { uploader(upload = HttpStatusCode.ServiceUnavailable).uploadAll() }
+    val results = uploader(upload = HttpStatusCode.ServiceUnavailable).uploadAll()
+
+    assertEquals(mapOf(UUID to FixedUploadResult.Failed), results)
     assertEquals(1, queue.rows.size)
   }
 

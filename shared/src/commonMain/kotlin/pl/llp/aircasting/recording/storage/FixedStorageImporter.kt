@@ -20,6 +20,10 @@ class FixedStorageImporter(
 ) {
   private val zones = mutableMapOf<String, TimeZone>()
 
+  private val _queued = mutableSetOf<String>()
+  /** The sessions this sync queued readings for. */
+  val queued: Set<String> get() = _queued
+
   /** AirBeam3 and Mini V1: the wall clock in the session's zone, else the phone's (decision 2). */
   suspend fun import(record: StoredRecord): Int {
     val zone = zones.getOrPut(record.sessionUuid) {
@@ -34,6 +38,7 @@ class FixedStorageImporter(
     enqueue(sessionUuid, readings.mapNotNull { reading -> reading.measuredAt?.let { reading to it } })
 
   private suspend fun enqueue(sessionUuid: String, readings: List<Pair<SensorReading, Instant>>): Int {
+    _queued += sessionUuid
     queue.enqueue(readings.map { (reading, time) -> FixedReading(sessionUuid, reading.sensorName, time, reading.value) })
     return readings.size
   }

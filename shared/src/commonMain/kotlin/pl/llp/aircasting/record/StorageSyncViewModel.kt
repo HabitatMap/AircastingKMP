@@ -20,6 +20,7 @@ import pl.llp.aircasting.bluetooth.storage.V2SyncEstimate
 import pl.llp.aircasting.recording.storage.StorageSyncer
 import pl.llp.aircasting.recording.storage.SyncState
 import kotlin.time.Duration
+import kotlinx.coroutines.Job
 
 /** The storage-sync wizard's steps (`03-storage-sync.md` §6), in order. */
 enum class SyncStep {
@@ -66,6 +67,9 @@ class StorageSyncViewModel(
   /** We connected: leaving must disconnect (the syncer does it itself once a sync ran). */
   private var openedLink = false
 
+  /** The connect on its way. Cancelled with the link, so it can't answer for a later one. */
+  private var connecting: Job? = null
+
   init {
     viewModelScope.launch {
       if (recording.first()) _state.update { it.copy(step = SyncStep.Busy) } else radio.isOff.collect(::onBluetoothOff)
@@ -109,7 +113,7 @@ class StorageSyncViewModel(
 
   private fun connect(device: DiscoveredAirBeam) {
     _state.update { it.copy(step = SyncStep.Connect, connect = ConnectState.Connecting) }
-    viewModelScope.launch {
+    connecting = viewModelScope.launch {
       // Re-checked here: connecting replaces the app's one link, which would end that session.
       if (recording.first()) return@launch _state.update { it.copy(step = SyncStep.Busy) }
       openedLink = true
@@ -130,6 +134,7 @@ class StorageSyncViewModel(
   }
 
   private fun disconnect() {
+    connecting?.cancel()
     if (openedLink) appScope.launch { link.disconnect() }
     openedLink = false
   }

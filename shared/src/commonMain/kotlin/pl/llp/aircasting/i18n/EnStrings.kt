@@ -547,7 +547,7 @@ object EnStrings : Strings {
   override val storageSyncRejected = "The AirBeam refused the sync."
   override val storageSyncUnsupported = "This AirBeam has no storage to sync."
   override val storageSyncNothingCleared = "Nothing was removed from the AirBeam."
-  override val storageSyncDiscarded = "The AirBeam only held a session that isn't on your account, so its storage was cleared. There was nothing to sync."
+  override val storageSyncDiscarded = "The AirBeam only held a session that is already finished or isn't on your account, so its storage was cleared. There was nothing to sync."
   override val storageSyncNotOnPhone = "The AirBeam holds a session that isn't on this phone. Check your internet connection, or sync it from the phone that recorded it."
   override val settingsSyncStorageTitle = "Sync AirBeam storage"
   override val settingsSyncStorageSubtitle = "Recover data stored while no phone was connected"

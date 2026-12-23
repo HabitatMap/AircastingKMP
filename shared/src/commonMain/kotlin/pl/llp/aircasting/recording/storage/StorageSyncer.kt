@@ -1,7 +1,6 @@
 package pl.llp.aircasting.recording.storage
 
 import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,50 +33,6 @@ import pl.llp.aircasting.recording.PhoneLocation
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-
-sealed interface SyncState {
-  data object Idle : SyncState
-
-  /** AirBeam3 / Mini V1: [lines] of the [reportedLines] the firmware announced for [step]. */
-  data class DownloadingV1(val step: StorageStep?, val lines: Int, val reportedLines: Int) : SyncState
-
-  /** Mini V2: 0..99 while records stream; [remaining] is the estimate for what is left. */
-  data class DownloadingV2(val percent: Int, val remaining: Duration) : SyncState
-
-  data object Uploading : SyncState
-
-  /** [unplug]: AirBeam3 and Mini V1 should be unplugged now (legacy's last wizard step). */
-  data class Done(val outcome: SyncOutcome, val unplug: Boolean) : SyncState
-
-  data class Failed(val reason: SyncFailure) : SyncState
-}
-
-enum class SyncOutcome {
-  /** Everything imported or uploaded, and the device's storage is empty. */
-  Cleared,
-
-  /** Too many corrupt lines (`CorruptionGate`): what came through is imported, storage is kept. */
-  KeptCorrupted,
-
-  /** Some fixed data is still in the upload queue; the next sync retries it. Storage is kept. */
-  UploadPending,
-
-  /** All done, but the clear command could not be sent. */
-  NotCleared,
-
-  /** Mini V2 held a session that isn't on the account: deleted, nothing downloaded. */
-  Discarded,
-}
-
-sealed interface SyncFailure {
-  /** Refused: a session records over the link (`03-storage-sync.md` §6). */
-  data object SessionRecording : SyncFailure
-  data object NotConnected : SyncFailure
-
-  /** Mini V2 holds a session this phone doesn't have: a download would only lose it. */
-  data object NotOnPhone : SyncFailure
-  data class Download(val reason: DownloadFailure) : SyncFailure
-}
 
 /**
  * One storage sync over the connected AirBeam: download and import, corruption gate, fixed upload,
@@ -159,12 +114,16 @@ class StorageSyncer(
     val gate = CorruptionGate()
     val mobile = MobileStorageImporter(sessions, streams, measurements, phoneLocation)
     val fixed = FixedStorageImporter(sessions, fixedQueue)
-    val v2 = (link.deviceState as? DeviceReportedState.HasSavedSession)
-      ?.let { saved -> saved.sessionUuid.toString().let { it to sessions.find(it) } }
+    // Mini V2 only. On this phone: sync() let nothing else through.
+    val saved = link.deviceState as? DeviceReportedState.HasSavedSession
+    val session = saved?.let { sessions.find(it.sessionUuid.toString()) }
 
-    var progress = Progress(fileSizeBytes = (link.deviceState as? DeviceReportedState.HasSavedSession)?.fileSizeBytes ?: 0)
+    var progress = Progress(fileSizeBytes = saved?.fileSizeBytes ?: 0)
     var end: StorageEvent? = null
-    _state.value = if (device is AirBeamDevice.Mini.V2) progress.v2(v2?.second) else progress.v1()
+    fun showProgress() {
+      _state.value = if (device is AirBeamDevice.Mini.V2) progress.v2(session) else progress.v1()
+    }
+    showProgress()
 
     link.downloadStorage().collect { event ->
       gate.observe(event)
@@ -177,12 +136,12 @@ class StorageSyncer(
         is StorageEvent.Corrupt -> progress = progress.copy(lines = progress.lines + 1)
         is StorageEvent.SizeReported -> progress = progress.copy(fileSizeBytes = event.fileSizeBytes)
         is StorageEvent.Readings -> {
-          importV2(v2, event.readings, mobile, fixed)
+          importV2(session, event.readings, mobile, fixed)
           progress = progress.copy(receivedBytes = progress.receivedBytes + V2SyncEstimate.chunkBytes(event.records))
         }
         StorageEvent.Finished, is StorageEvent.Failed -> end = event
       }
-      _state.value = if (device is AirBeamDevice.Mini.V2) progress.v2(v2?.second) else progress.v1()
+      showProgress()
     }
 
     val failed = end as? StorageEvent.Failed
@@ -195,48 +154,36 @@ class StorageSyncer(
     return when {
       gate.failedSteps.isNotEmpty() -> {
         log.w { "Corrupt steps ${gate.failedSteps}; storage kept" }
-        uploadFixed()
+        uploadFixed(fixed.queued)
         SyncOutcome.KeptCorrupted
       }
-      !uploadFixed() -> SyncOutcome.UploadPending
+      !uploadFixed(fixed.queued) -> SyncOutcome.UploadPending
       !link.clearStorage() -> SyncOutcome.NotCleared
       else -> SyncOutcome.Cleared
     }
   }
 
-  /**
-   * Mini V2 says mobile vs fixed only through the local session's type; a session not on this
-   * phone can't be told apart, so its readings are dropped (legacy).
-   */
+  /** Mini V2 says mobile vs fixed only through the local session's type. */
   private suspend fun importV2(
-    target: Pair<String, Session?>?,
+    session: Session?,
     readings: List<SensorReading>,
     mobile: MobileStorageImporter,
     fixed: FixedStorageImporter,
   ) {
-    val (uuid, session) = target ?: return log.w { "Mini V2 readings without a saved session; dropped" }
     when (session?.type) {
-      SessionType.FIXED -> fixed.import(uuid, readings)
-      SessionType.MOBILE -> mobile.import(uuid, readings)
-      null -> log.w { "$uuid: not on this phone; ${readings.size} Mini V2 readings dropped" }
+      SessionType.FIXED -> fixed.import(session.uuid, readings)
+      SessionType.MOBILE -> mobile.import(session.uuid, readings)
+      null -> log.w { "Mini V2 readings without a saved session; dropped" }
     }
   }
 
   /**
-   * True when nothing that could still reach the server is left queued. A `NotOnServer` session's
-   * readings were dropped, so it doesn't hold the clear back.
+   * Uploads the whole queue, but answers only for [fromThisSync]: a session stuck since an earlier sync
+   * isn't in this storage. True when none of them is left queued; `NotOnServer` ones were dropped.
    */
-  private suspend fun uploadFixed(): Boolean {
-    val results = try {
-      fixedUploader.uploadAll()
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      log.w(e) { "Fixed upload failed; queued for the next sync" }
-      return false
-    }
-    return results.values.all { it == FixedUploadResult.Uploaded || it == FixedUploadResult.NotOnServer }
-  }
+  private suspend fun uploadFixed(fromThisSync: Set<String>): Boolean =
+    fixedUploader.uploadAll().filterKeys { it in fromThisSync }.values
+      .all { it == FixedUploadResult.Uploaded || it == FixedUploadResult.NotOnServer }
 
   private fun fail(reason: SyncFailure) {
     log.w { "Sync failed: $reason" }

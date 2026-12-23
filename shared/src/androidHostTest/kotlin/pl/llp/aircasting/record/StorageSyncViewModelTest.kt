@@ -43,6 +43,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CompletableDeferred
+import pl.llp.aircasting.bluetooth.FailureReason
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StorageSyncViewModelTest {
@@ -119,6 +121,22 @@ class StorageSyncViewModelTest {
   }
 
   @Test
+  fun a_connect_left_with_back_does_not_answer_for_the_next_one() = runTest {
+    val abandoned = CompletableDeferred<Unit>()
+    link.pendingConnect = abandoned
+    val vm = viewModel()
+    vm.connectTo(mini)
+    vm.back()
+    link.pendingConnect = CompletableDeferred()
+    vm.next()
+
+    link.connectFailure = FailureReason.LinkTimeout
+    abandoned.complete(Unit)
+
+    assertEquals(ConnectState.Connecting, vm.state.value.connect)
+  }
+
+  @Test
   fun bluetooth_off_opens_on_the_bluetooth_step_and_turning_it_on_moves_on() = runTest {
     radio.isOff.value = true
     val vm = viewModel()
@@ -164,6 +182,8 @@ class StorageSyncViewModelTest {
     radio.isOff.value = true
 
     assertEquals(SyncStep.Syncing, vm.state.value.step)
+    // Let the sync end while Main is still set: a leftover one fails the test that runs next.
+    vm.sync.first { it is SyncState.Done || it is SyncState.Failed }
   }
 
   @Test

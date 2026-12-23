@@ -72,7 +72,9 @@ Legacy's Let's Begin "Sync storage" tile is *not* carried over (the Record card 
 7. **Mini V2 shows an estimate** before and during the sync (§5.3).
 8. **A session a Mini V2 still holds is checked against the account** (*2026-12-23*, `SavedSessionCheck`),
    on Start (mobile and fixed) and before a sync. Legacy never checks the owner.
-   - **On this phone** → Start asks (legacy `SyncBeforeNewV2SessionDialog`): sync first, or discard and
+   - **Mobile and `FINISHED` on this phone** → can't be synced (the importer takes only `DISCONNECTED`
+     sessions): deleted with `DiscardSession 0x11`, without asking.
+   - **On this phone otherwise** → Start asks (legacy `SyncBeforeNewV2SessionDialog`): sync first, or discard and
      start. A failed sync starts nothing. The sync wizard just syncs it.
    - **Not on this phone, and both `GET /{mobile,fixed}_sessions/{uuid}` answer 404** → not the
      user's: deleted with `DiscardSession 0x11`, without asking.
@@ -242,8 +244,8 @@ wipes itself at `Ready`); the next sync's `uploadAll()` retries it.
   locally only sessions it had.)
 - Upload to the binary endpoint (decision 1): `AB BA`, `u16 BE` count, per frame `ts u32 BE` +
   `sensor_type_id u8` + `value f32 BE`, XOR byte. **≤ 6000 frames / 54 005 bytes** per request;
-  `503` → resend after `Retry-After`; resends are free. *P3:* any failed request throws and
-  leaves the rest queued; honouring `Retry-After` is P4's.
+  `503` → resend after `Retry-After`; resends are free. A failed request leaves the
+  rest queued (`Failed`) and the other sessions still go; honouring `Retry-After` is P4's.
 - `sensor_type_id` per stream: always `GET /api/v3/fixed_sessions/{uuid}` →
   `streams[].sensor_type_id`. The local `measurement_streams.sensor_type_id` is always null for
   fixed sessions (`FixedSessionsSync` writes none), so it isn't consulted. Readings of a stream
@@ -251,7 +253,8 @@ wipes itself at `Ready`); the next sync's `uploadAll()` retries it.
 - ⚠️ **Open (backend):** the spec says `sensor_type_id` "is `null` on a session created before
   this API group existed" — AB3 fixed sessions created by the legacy app can't be addressed.
   Built-in ids are "1–99 and globally stable", but whether the server accepts them for an old
-  stream is unconfirmed. Until settled: report the sessions that couldn't upload, don't clear.
+  stream is unconfirmed. Until settled: if one of this sync's sessions couldn't
+  upload, say so and don't clear.
 - `404 session_not_found` on the lookup → the session's queued readings are **dropped** with a
   warning (legacy dropped them too) → `NotOnServer`. Trade-off: signed in to the wrong account,
   that data is gone from the queue — though a V1 AirBeam still has it unless P4 clears.
@@ -334,12 +337,11 @@ tag) — the iOS check from §3.
    service, which mirrors the link and stops when it goes idle).
 3. Collect `AirBeamLink.downloadStorage()`: V1 records go to `MobileStorageImporter` or
    `FixedStorageImporter` by `StorageStep.isFixed`; V2 readings by the **local** type of the
-   `HasSavedSession` uuid. A V2 session not on this phone can't be told mobile from fixed, so its
-   readings are dropped (legacy). Progress: V1 step + lines n/N; V2 % + remaining estimate.
+   `HasSavedSession` uuid, which decision 8 made sure is on this phone. Progress: V1 step + lines n/N; V2 % + remaining estimate.
 4. `Failed` download → `SyncState.Failed`, nothing cleared.
 5. `FixedStorageUploader.uploadAll()`. Outcome, first match wins: corrupt step → `KeptCorrupted`
-   (fixed data is still uploaded); upload threw, or any session `Unsendable` / `SignedOut` →
-   `UploadPending`; `clearStorage()` false → `NotCleared`; else `Cleared`. `NotOnServer` doesn't
+   (fixed data is still uploaded); a session **from this sync** `Unsendable` / `SignedOut` / `Failed` →
+   `UploadPending` (one stuck since an earlier sync is not in this storage, so it doesn't count); `clearStorage()` false → `NotCleared`; else `Cleared`. `NotOnServer` doesn't
    hold the clear back: its readings were already dropped, so keeping storage would only make
    every later sync download them again.
 6. Always: release the wake lock, `link.disconnect()`, `host.stop()`. `Done.unplug` is true for

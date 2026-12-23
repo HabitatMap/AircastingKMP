@@ -3,6 +3,7 @@ package pl.llp.aircasting.data.network.upload
 import co.touchlab.kermit.Logger
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import pl.llp.aircasting.data.auth.AuthSession
 import pl.llp.aircasting.data.auth.tokenOrNull
 import pl.llp.aircasting.data.network.FixedSessionsApi
@@ -16,6 +17,8 @@ enum class FixedUploadResult {
   /** `404`: not this account's session (or deleted). Its readings were dropped. */
   NotOnServer,
   SignedOut,
+  /** A request failed; what was not acknowledged stays queued. */
+  Failed,
 }
 
 /** Drains [FixedUploadQueue] to `POST /api/v3/fixed_sessions/{uuid}/measurements` (decision 1). */
@@ -26,11 +29,17 @@ class FixedStorageUploader(
 ) {
   private val log = Logger.withTag("FixedUpload")
 
-  /**
-   * One result per queued session. Throws if a request fails other than with `404` on the session
-   * lookup: what was not acknowledged stays queued for the next call.
-   */
-  suspend fun uploadAll(): Map<String, FixedUploadResult> = queue.sessions().associateWith { upload(it) }
+  /** One result per queued session. A failed one doesn't stop the others. */
+  suspend fun uploadAll(): Map<String, FixedUploadResult> = queue.sessions().associateWith { uuid ->
+    try {
+      upload(uuid)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      log.w(e) { "$uuid: upload failed; stays queued" }
+      FixedUploadResult.Failed
+    }
+  }
 
   private suspend fun upload(uuid: String): FixedUploadResult {
     val token = auth.state.value.tokenOrNull ?: return FixedUploadResult.SignedOut

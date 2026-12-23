@@ -34,12 +34,28 @@ class SavedSessionCheckTest {
   @Test
   fun a_session_on_this_phone_is_kept_without_asking_the_server() = runTest {
     link.deviceState = DeviceReportedState.HasSavedSession(uuid, 100)
-    sessions.insert(
-      Session(
-        uuid = uuid.toString(), type = SessionType.MOBILE, status = SessionStatus.DISCONNECTED, name = "s", tags = emptyList(),
-        startTime = Instant.parse("2023-01-01T00:00:00Z"), timeZone = "UTC", measurementInterval = 1.seconds,
-      )
-    )
+    sessions.insert(session(SessionType.MOBILE, SessionStatus.DISCONNECTED))
+
+    assertEquals(SavedSession.OnPhone, check())
+    assertEquals(0, link.discards)
+  }
+
+  /** A finished session takes no more readings, so a sync could only drop them. */
+  @Test
+  fun a_finished_mobile_session_is_discarded_without_asking_the_server() = runTest {
+    link.deviceState = DeviceReportedState.HasSavedSession(uuid, 100)
+    sessions.insert(session(SessionType.MOBILE, SessionStatus.FINISHED))
+    onAccount = true
+
+    assertEquals(SavedSession.Discarded, check())
+    assertEquals(1, link.discards)
+  }
+
+  /** Fixed readings go to the server, which takes the ones from before the finish. */
+  @Test
+  fun a_finished_fixed_session_can_still_be_synced() = runTest {
+    link.deviceState = DeviceReportedState.HasSavedSession(uuid, 100)
+    sessions.insert(session(SessionType.FIXED, SessionStatus.FINISHED))
 
     assertEquals(SavedSession.OnPhone, check())
     assertEquals(0, link.discards)
@@ -79,4 +95,9 @@ class SavedSessionCheckTest {
 
     assertEquals(SavedSession.DiscardFailed, check())
   }
+
+  private fun session(type: SessionType, status: SessionStatus) = Session(
+    uuid = uuid.toString(), type = type, status = status, name = "s", tags = emptyList(),
+    startTime = Instant.parse("2023-01-01T00:00:00Z"), timeZone = "UTC", measurementInterval = 1.seconds,
+  )
 }

@@ -67,6 +67,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.flow.filterIsInstance
 
 private val SCAN_TIMEOUT_DURATION = 10.seconds
 private val CONNECT_TIMEOUT_DURATION = 30.seconds
@@ -110,9 +111,9 @@ class BleAirBeamConnector() : AirBeamConnector {
       return ConnectResult.Failed(FailureReason.RadioOrPermissionMissing)
     }
 
-    val mtu = if (target.device is AirBeamDevice.Mini.V2) V2_MTU else V1_MTU
+    val requestedMtu = if (target.device is AirBeamDevice.Mini.V2) V2_MTU else V1_MTU
     val peripheral = Peripheral(advertisement) {
-      onServicesDiscovered { requestMtuIfSupported(mtu) }
+      onServicesDiscovered { requestMtuIfSupported(requestedMtu) }
     }
     // Cancelled by Kable the moment this link ends — everything per-link runs in it.
     val linkScope = try {
@@ -129,8 +130,8 @@ class BleAirBeamConnector() : AirBeamConnector {
     }
 
     return try {
-      val mtu = peripheral.maximumWriteValueLengthForType(WriteType.WithoutResponse) + 3
-      Logger.withTag("BleConnection").i { "${target.device} MTU $mtu" }
+      val negotiatedMtu = peripheral.maximumWriteValueLengthForType(WriteType.WithoutResponse) + 3
+      Logger.withTag("BleConnection").i { "${target.device} MTU $negotiatedMtu" }
       val downloading = MutableStateFlow(false)
       val readings = peripheral.readings(target.device, linkScope, downloading)
       val battery = peripheral.batteryLevels(target.device)
@@ -323,9 +324,10 @@ private class BleConnection(
   private fun v2StoragePackets() = storagePackets(
     sources = listOf(
       { ready ->
-        peripheral.observe(AirBeamGatt.MiniV2.status).onStart { ready() }.mapNotNull {
-          (AirBeamProtocol.MiniV2.StatusNotification.parse(it) as? AirBeamProtocol.MiniV2.StatusNotification.ReadyToSync)?.let { r -> StoragePacket.V2Size(r.fileSize) }
-        }
+        peripheral.observe(AirBeamGatt.MiniV2.status).onStart { ready() }
+          .map { AirBeamProtocol.MiniV2.StatusNotification.parse(it) }
+          .filterIsInstance<AirBeamProtocol.MiniV2.StatusNotification.ReadyToSync>()
+          .map { StoragePacket.V2Size(it.fileSize) }
       },
       { ready ->
         peripheral.observe(AirBeamGatt.MiniV2.response).onStart { ready() }
@@ -407,8 +409,8 @@ private class BleConnection(
           10.seconds,
         )
       // Legacy AirBeamMiniV2Configurator.configure(): clear the saved session (the device answers
-      // Ready) before a fixed 0x13. Anything worth keeping was
-      // synced or given up before this: RecordingViewModel.makeRoom.
+      // Ready) before a fixed 0x13. Anything worth keeping was synced or given up before this:
+      // RecordingViewModel.makeRoom.
       // WiFi fails -> Nack(0x05); first measurement POSTed -> Ready; see awaitFixedStart.
       is SessionConfig.FixedWiFi -> {
         val discarded = sendV2AndAwait(AirBeamProtocol.MiniV2.discardSessionCommand(), 5.seconds)

@@ -191,6 +191,12 @@ Orchestration classes (all **CHANGE-LIKELY** at the EventBus edges, logic **KEEP
 `AveragingService` + `NewMeasurementEventObserver` + repositories. Connection side:
 `AirBeamService` (foreground) → `AirBeamConnectorFactory` → `AirBeamConnector` subclasses.
 
+**App killed while recording** (*2026-12-23*): the row stays `RECORDING`, so at app start, before anything
+records, `InterruptedSessions.recover()` sets AirBeam mobile sessions to `DISCONNECTED` (a storage sync
+imports only into those) and finishes phone-mic ones. Legacy `SessionManager.updateMobileSessions` does
+the same, but ends mic sessions at the time of the restart; we use the last reading, or the start when
+there is none. Fixed sessions are left alone.
+
 ### Mobile vs Fixed — key differences
 
 | Concern | Mobile | Fixed |

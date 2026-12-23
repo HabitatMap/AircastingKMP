@@ -14,5 +14,6 @@ fun Strings.startFailure(state: StartState): String? = when (state) {
     else -> startFailedGeneric
   }
   StartState.MicBusy -> startFailedMicBusy
-  StartState.Idle, StartState.Started, is StartState.Preparing -> null
+  StartState.SyncFailed -> startFailedSync
+  StartState.Idle, StartState.Started, is StartState.Preparing, is StartState.SavedSessionFound -> null
 }

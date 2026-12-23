@@ -64,12 +64,18 @@ enum class SyncOutcome {
 
   /** All done, but the clear command could not be sent. */
   NotCleared,
+
+  /** Mini V2 held a session that isn't on the account: deleted, nothing downloaded. */
+  Discarded,
 }
 
 sealed interface SyncFailure {
   /** Refused: a session records over the link (`03-storage-sync.md` §6). */
   data object SessionRecording : SyncFailure
   data object NotConnected : SyncFailure
+
+  /** Mini V2 holds a session this phone doesn't have: a download would only lose it. */
+  data object NotOnPhone : SyncFailure
   data class Download(val reason: DownloadFailure) : SyncFailure
 }
 
@@ -89,6 +95,7 @@ class StorageSyncer(
   private val fixedUploader: FixedStorageUploader,
   private val keepAwake: KeepAwake,
   private val host: BackgroundSessionHost,
+  private val savedSession: SavedSessionCheck,
   /** Only for [finish]'s fallback: a session with no readings at all ends now (legacy). */
   private val clock: Clock = Clock.System,
 ) {
@@ -100,7 +107,9 @@ class StorageSyncer(
   /** Mini V2 only (§5.3): how long the download should take. Zero for every other device. */
   suspend fun estimate(): Duration {
     val saved = link.deviceState as? DeviceReportedState.HasSavedSession ?: return Duration.ZERO
-    return V2SyncEstimate.duration(saved.fileSizeBytes, compactStorage(sessions.find(saved.sessionUuid.toString())))
+    // Not on this phone: sync() won't download it, so there is no wait to warn about.
+    val session = sessions.find(saved.sessionUuid.toString()) ?: return Duration.ZERO
+    return V2SyncEstimate.duration(saved.fileSizeBytes, compactStorage(session))
   }
 
   /**
@@ -116,6 +125,15 @@ class StorageSyncer(
     keepAwake.acquire()
     host.start()
     try {
+      when (savedSession()) {
+        SavedSession.Discarded -> {
+          _state.value = SyncState.Done(SyncOutcome.Discarded, unplug = false)
+          return
+        }
+        SavedSession.NotOnPhone -> return fail(SyncFailure.NotOnPhone)
+        SavedSession.DiscardFailed -> return fail(SyncFailure.Download(DownloadFailure.Rejected))
+        SavedSession.OnPhone, null -> Unit
+      }
       val outcome = downloadAndImport(device) ?: return
       if (finishing != null && outcome != SyncOutcome.KeptCorrupted) finish(finishing)
       _state.value = SyncState.Done(outcome, unplug = device !is AirBeamDevice.Mini.V2)

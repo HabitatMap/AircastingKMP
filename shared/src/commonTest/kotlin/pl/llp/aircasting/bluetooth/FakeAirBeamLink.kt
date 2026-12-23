@@ -72,6 +72,15 @@ class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) 
     storage.forEach { emit(it) }
   }
 
+  var discardResult = true
+  var discards = 0
+    private set
+
+  override suspend fun discardSavedSession(): Boolean {
+    discards++
+    return discardResult
+  }
+
   var clears = 0
     private set
 

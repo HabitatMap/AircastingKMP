@@ -44,6 +44,7 @@ import pl.llp.aircasting.recording.PhoneLocation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -58,6 +59,7 @@ class StorageSyncerTest {
   private val link = FakeAirBeamLink()
   private val awake = CountingKeepAwake()
   private val posts = mutableListOf<String>()
+  private var onAccount: Boolean? = false
 
   private val mobileUuid = "aaaa0000-1111-2222-3333-444455556666"
   private val fixedUuid = "ffff0000-1111-2222-3333-444455556666"
@@ -77,7 +79,7 @@ class StorageSyncerTest {
     return StorageSyncer(
       link, flowOf(recording), sessions, streams, measurements, WarsawPhone, queue,
       FixedStorageUploader(FixedSessionsApi(createAircastingHttpClient(engine)), queue, auth),
-      awake, NoHost,
+      awake, NoHost, SavedSessionCheck(link, sessions) { onAccount },
     )
   }
 
@@ -206,6 +208,38 @@ class StorageSyncerTest {
     link.deviceState = DeviceReportedState.HasSavedSession(Uuid.parse(mobileUuid), fileSizeBytes = 120_000)
 
     assertEquals(V2SyncEstimate.duration(120_000, mobileUnderOneMinute = true), syncer().estimate())
+  }
+
+  @Test
+  fun a_saved_session_not_on_the_account_is_discarded_and_not_downloaded() = runTest {
+    seed(mobileUuid, SessionType.MOBILE, SessionStatus.DISCONNECTED)
+    connect(AirBeamDevice.Mini.V2)
+    link.deviceState = DeviceReportedState.HasSavedSession(Uuid.random(), fileSizeBytes = 1_000_000)
+    val syncer = syncer()
+
+    assertEquals(Duration.ZERO, syncer.estimate())
+    syncer.sync(finishing = mobileUuid)
+
+    assertEquals(SyncState.Done(SyncOutcome.Discarded, unplug = false), syncer.state.value)
+    assertEquals(1, link.discards)
+    assertEquals(0, link.downloads)
+    assertEquals(SessionStatus.DISCONNECTED, sessions.find(mobileUuid)!!.status)
+    assertEquals(1, link.disconnects)
+  }
+
+  /** Downloading it would lose it: readings of an unknown session are dropped, then the V2 wipes itself. */
+  @Test
+  fun a_saved_session_that_is_not_on_this_phone_stays_on_the_device() = runTest {
+    onAccount = null
+    connect(AirBeamDevice.Mini.V2)
+    link.deviceState = DeviceReportedState.HasSavedSession(Uuid.random(), fileSizeBytes = 100)
+    val syncer = syncer()
+
+    syncer.sync()
+
+    assertEquals(SyncState.Failed(SyncFailure.NotOnPhone), syncer.state.value)
+    assertEquals(0, link.discards)
+    assertEquals(0, link.downloads)
   }
 
   /** Active "Finish & sync now" (legacy SessionFinisher): ends at the last reading, not at sync time. */

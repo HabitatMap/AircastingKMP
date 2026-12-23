@@ -94,6 +94,7 @@ interface Strings {
   val startRecording: String
   val preparingLocating: String
   val preparingConfiguring: String
+  fun preparingSyncing(percent: Int): String
   // New session wizard — device step states
   val bluetoothPermissionTitle: String
   val bluetoothPermissionBody: String
@@ -415,6 +416,12 @@ interface Strings {
   val startFailedUpload: String
   val startFailedNotConnected: String
   val startFailedGeneric: String
+  val startFailedSync: String
+  val savedSessionTitle: String
+  val savedSessionBody: String
+  val savedSessionNotOnPhoneBody: String
+  val savedSessionSync: String
+  val savedSessionDiscard: String
   val startFailedMicBusy: String
   val wifiPermissionHint: String
   val wifiSearching: String
@@ -553,6 +560,8 @@ interface Strings {
   val storageSyncRejected: String
   val storageSyncUnsupported: String
   val storageSyncNothingCleared: String
+  val storageSyncDiscarded: String
+  val storageSyncNotOnPhone: String
   val settingsSyncStorageTitle: String
   val settingsSyncStorageSubtitle: String
 }

@@ -26,9 +26,13 @@ import pl.llp.aircasting.data.network.FixedSessionsApi
 import pl.llp.aircasting.data.network.createAircastingHttpClient
 import pl.llp.aircasting.data.network.upload.FixedStorageUploader
 import pl.llp.aircasting.domain.GeoLocation
+import pl.llp.aircasting.domain.session.Session
+import pl.llp.aircasting.domain.session.SessionStatus
+import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.recording.BackgroundSessionHost
 import pl.llp.aircasting.recording.KeepAwake
 import pl.llp.aircasting.recording.PhoneLocation
+import pl.llp.aircasting.recording.storage.SavedSessionCheck
 import pl.llp.aircasting.recording.storage.StorageSyncer
 import pl.llp.aircasting.recording.storage.SyncState
 import kotlin.test.AfterTest
@@ -36,6 +40,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,15 +57,16 @@ class StorageSyncViewModelTest {
   @AfterTest
   fun tearDown() = Dispatchers.resetMain()
 
+  private val db = testDatabase()
+  private val sessions = LocalSessionRepository(db.sessionQueries)
+
   private fun viewModel(): StorageSyncViewModel {
-    val db = testDatabase()
-    val sessions = LocalSessionRepository(db.sessionQueries)
     val queue = LocalFixedUploadQueue(db.fixedUploadQueueQueries)
     val syncer = StorageSyncer(
       link, recording, sessions, LocalMeasurementStreamRepository(db.measurementStreamQueries),
       LocalMeasurementRepository(db.measurementQueries, db.pendingUploadQueries), NowhereSpecial, queue,
       FixedStorageUploader(FixedSessionsApi(createAircastingHttpClient(MockEngine { error("no network") })), queue, StoredAuthSession(MapSettings())),
-      NoKeepAwake, NoSyncHost,
+      NoKeepAwake, NoSyncHost, SavedSessionCheck(link, sessions) { false },
     )
     return StorageSyncViewModel(link, syncer, recording, radio)
   }
@@ -82,10 +89,12 @@ class StorageSyncViewModelTest {
 
   @Test
   fun a_long_mini_v2_sync_asks_first() = runTest {
+    val saved = Uuid.random()
+    sessions.insert(savedSession(saved))
     val vm = viewModel()
     vm.connectTo(mini)
     assertEquals(ConnectState.Connected, vm.state.value.connect)
-    link.deviceState = DeviceReportedState.HasSavedSession(Uuid.random(), fileSizeBytes = 1_000_000)
+    link.deviceState = DeviceReportedState.HasSavedSession(saved, fileSizeBytes = 1_000_000)
 
     vm.next()
 
@@ -96,9 +105,11 @@ class StorageSyncViewModelTest {
 
   @Test
   fun a_short_sync_starts_right_after_connecting() = runTest {
+    val saved = Uuid.random()
+    sessions.insert(savedSession(saved))
     val vm = viewModel()
     vm.connectTo(mini)
-    link.deviceState = DeviceReportedState.HasSavedSession(Uuid.random(), fileSizeBytes = 100)
+    link.deviceState = DeviceReportedState.HasSavedSession(saved, fileSizeBytes = 100)
 
     vm.next()
 
@@ -163,6 +174,11 @@ class StorageSyncViewModelTest {
     assertEquals(SyncStep.Busy, viewModel().state.value.step)
   }
 }
+
+internal fun savedSession(uuid: Uuid) = Session(
+  uuid = uuid.toString(), type = SessionType.MOBILE, status = SessionStatus.DISCONNECTED, name = "saved", tags = emptyList(),
+  startTime = Instant.parse("2023-01-01T00:00:00Z"), timeZone = "UTC", measurementInterval = 1.seconds,
+)
 
 private class SwitchableRadio : BluetoothRadio {
   override val isOff = MutableStateFlow(false)

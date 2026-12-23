@@ -294,8 +294,8 @@ Paths below are under legacy `app/src/main/java/pl/llp/aircasting/`.
   - There is still **no 0/1 fallback**: built-in ids are 1–99, so 0/1 would label the device's
     frames as the wrong sensor. A missing id fails the start before the device is touched.
   - Legacy sends `DiscardSession 0x11` and waits for `Ready` before the fixed `0x13`
-    (`AirBeamMiniV2Configurator.configure`). This wipes any unsynced session on the device. That
-    is accepted, because the rewrite skips the "sync first" dialog (decision 2026-10-26).
+    (`AirBeamMiniV2Configurator.configure`). This wipes any unsynced session on the device, so
+    Start first asks about it (`airbeam/03-storage-sync.md` decision 8, *2026-12-23*).
 - **AB2, AB3, Mini V1:** deprecated `POST /api/realtime/sessions.json` (basic auth, gzipped
   `SessionParams`, includes `tag_list`). The device gets the *user* auth token, not a session
   token.

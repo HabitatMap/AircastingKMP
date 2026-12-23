@@ -26,6 +26,12 @@ class DeviceReportedStateTest {
     assertEquals(DeviceReportedState.HasSavedSession(savedUuid, 0), DeviceReportedState.from(status))
   }
 
+  @Test
+  fun a_saved_session_without_measurements_says_so() {
+    val status = byteArrayOf(0x01, 0x36) + savedUuidBytes + byteArrayOf(0x00)
+    assertEquals(DeviceReportedState.HasSavedSession(savedUuid, 0, hasMeasurements = false), DeviceReportedState.from(status))
+  }
+
   // §3: 0x00 Idle -> [0x00, battery_u8]
   @Test
   fun idle_opcode_parses_to_Idle() {

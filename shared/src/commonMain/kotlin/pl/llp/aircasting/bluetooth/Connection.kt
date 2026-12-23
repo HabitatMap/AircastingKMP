@@ -66,6 +66,12 @@ interface AirBeamConnection {
    */
   suspend fun clearStorage(): Boolean = false
 
+  /**
+   * Mini V2: deletes the saved session and everything it stored, and waits for the device to confirm.
+   * Can't be undone. False when it was refused or couldn't be sent.
+   */
+  suspend fun discardSavedSession(): Boolean = false
+
   /** Stops the device's own session before a [disconnect] that finishes it (legacy `discardSession()`). */
   suspend fun endSession()
 

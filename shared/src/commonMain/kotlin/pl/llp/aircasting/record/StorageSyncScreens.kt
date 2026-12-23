@@ -149,11 +149,13 @@ private fun Strings.outcome(outcome: SyncOutcome) = when (outcome) {
   SyncOutcome.KeptCorrupted -> storageSyncKeptCorrupted
   SyncOutcome.UploadPending -> storageSyncUploadPending
   SyncOutcome.NotCleared -> storageSyncNotCleared
+  SyncOutcome.Discarded -> storageSyncDiscarded
 }
 
 private fun Strings.failure(reason: SyncFailure) = when (reason) {
   SyncFailure.SessionRecording -> storageSyncBusyBody
   SyncFailure.NotConnected -> "$storageSyncNotConnected $storageSyncNothingCleared"
+  SyncFailure.NotOnPhone -> "$storageSyncNotOnPhone $storageSyncNothingCleared"
   is SyncFailure.Download -> when (reason.reason) {
     DownloadFailure.Timeout -> storageSyncTimeout
     DownloadFailure.LinkLost -> storageSyncLinkLost

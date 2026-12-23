@@ -89,6 +89,8 @@ import pl.llp.aircasting.recording.FixedSessionStarter
 import pl.llp.aircasting.recording.MicrophoneRecorder
 import pl.llp.aircasting.recording.RecordingEngine
 import pl.llp.aircasting.recording.standardOffsetHours
+import pl.llp.aircasting.data.network.AccountSessions
+import pl.llp.aircasting.recording.storage.SavedSessionCheck
 import pl.llp.aircasting.recording.storage.StorageSyncer
 import pl.llp.aircasting.scan.ScanViewModel
 import pl.llp.aircasting.settings.account.AccountRepository
@@ -190,9 +192,10 @@ val recordModule = module {
   viewModelOf(::ThresholdAlertsViewModel)
   viewModelOf(::NewSessionViewModel)
   viewModelOf(::PinPickerViewModel)
-  viewModel { RecordingViewModel(get(), get(), get(), get(), get()) }
+  factory { SavedSessionCheck(get(), get(), AccountSessions(get(), get(), get())::has) }
+  viewModel { RecordingViewModel(get(), get(), get(), get(), get(), get(), get()) }
   // A new syncer per wizard: its state starts Idle, and its importers are one-per-sync.
-  factory { StorageSyncer(get(), get<RecordingEngine>().recording, get(), get(), get(), get(), get(), get(), get(), get()) }
+  factory { StorageSyncer(get(), get<RecordingEngine>().recording, get(), get(), get(), get(), get(), get(), get(), get(), get()) }
   viewModel { (finishing: String?) -> StorageSyncViewModel(get(), get(), get<RecordingEngine>().recording, get(), finishing) }
 }
 

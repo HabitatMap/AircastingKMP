@@ -70,6 +70,17 @@ Legacy's Let's Begin "Sync storage" tile is *not* carried over (the Record card 
    lock — `isIdleTimerDisabled` while the wizard shows, plus the `bluetooth-central` background
    mode.
 7. **Mini V2 shows an estimate** before and during the sync (§5.3).
+8. **A session a Mini V2 still holds is checked against the account** (*2026-12-23*, `SavedSessionCheck`),
+   on Start (mobile and fixed) and before a sync. Legacy never checks the owner.
+   - **On this phone** → Start asks (legacy `SyncBeforeNewV2SessionDialog`): sync first, or discard and
+     start. A failed sync starts nothing. The sync wizard just syncs it.
+   - **Not on this phone, and both `GET /{mobile,fixed}_sessions/{uuid}` answer 404** → not the
+     user's: deleted with `DiscardSession 0x11`, without asking.
+   - **On the account but not on this phone, or the server can't be asked** (offline, signed out) →
+     never deleted silently. Start offers only discard or cancel; the wizard stops and keeps the
+     storage, because readings of an unknown session are dropped and the V2 then wipes itself.
+   - `has_measurements = 0` → nothing to lose: Start discards it without asking (legacy).
+   - Only for `HasSavedSession`. A V2 still `Running` reports no such state (legacy too).
 
 ---
 

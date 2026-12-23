@@ -37,7 +37,11 @@ import pl.llp.aircasting.record.progress
 import pl.llp.aircasting.record.rememberLocationPermission
 import pl.llp.aircasting.record.rememberLocationServices
 import pl.llp.aircasting.record.rememberWifiNetworks
+import pl.llp.aircasting.record.OnSavedSession
+import pl.llp.aircasting.record.PrepareStep
+import pl.llp.aircasting.record.SavedSessionDialog
 import pl.llp.aircasting.record.startFailure
+import pl.llp.aircasting.recording.storage.SyncState
 import pl.llp.aircasting.record.steps
 import pl.llp.aircasting.scan.ScanUiState
 import pl.llp.aircasting.scan.ScanViewModel
@@ -160,16 +164,26 @@ fun NewSessionDestination(
           recorder.start(state.form)
         }
       }
+      (startState as? StartState.SavedSessionFound)?.let { found ->
+        SavedSessionDialog(
+          canSync = found.canSync,
+          onSync = { recorder.start(state.form, OnSavedSession.Sync) },
+          onDiscard = { recorder.start(state.form, OnSavedSession.Discard) },
+          onDismiss = recorder::clearFailure,
+        )
+      }
+      val sync by recorder.sync.collectAsStateWithLifecycle()
       val onConfirmBack = { recorder.clearFailure(); back() }
       // A fixed start waits for the AirBeam's first upload (Mini V2: up to 30 s): a full waiting
       // screen, like Connecting, instead of a disabled Start button.
-      if (state.form.method == RecordingMethod.AirBeamFixed && startState is StartState.Preparing) {
+      if (state.form.method == RecordingMethod.AirBeamFixed && startState == StartState.Preparing(PrepareStep.Configuring)) {
         ConfiguringScreen(onBack = onConfirmBack, onCancel = onExit)
         return
       }
       SessionConfirmScreen(
         state = state,
         preparing = (startState as? StartState.Preparing)?.step,
+        syncPercent = (sync as? SyncState.DownloadingV2)?.percent ?: 0,
         failure = LocalStrings.current.startFailure(startState),
         onBack = onConfirmBack,
         onCancel = onExit,

@@ -1,6 +1,8 @@
 package pl.llp.aircasting.record
 
 import androidx.lifecycle.ViewModelStore
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,14 +26,23 @@ import pl.llp.aircasting.bluetooth.FailureReason
 import pl.llp.aircasting.bluetooth.FakeAirBeamLink
 import pl.llp.aircasting.bluetooth.LinkState
 import pl.llp.aircasting.bluetooth.SessionConfig
+import pl.llp.aircasting.bluetooth.storage.DownloadFailure
+import pl.llp.aircasting.bluetooth.storage.StorageEvent
+import pl.llp.aircasting.bluetooth.v2_firmware_specific.DeviceReportedState
+import pl.llp.aircasting.data.auth.StoredAuthSession
+import pl.llp.aircasting.data.local.LocalFixedUploadQueue
 import pl.llp.aircasting.data.local.LocalMeasurementRepository
 import pl.llp.aircasting.data.local.LocalMeasurementStreamRepository
 import pl.llp.aircasting.data.local.LocalSessionRepository
 import pl.llp.aircasting.data.local.testDatabase
+import pl.llp.aircasting.data.network.FixedSessionsApi
+import pl.llp.aircasting.data.network.createAircastingHttpClient
+import pl.llp.aircasting.data.network.upload.FixedStorageUploader
 import pl.llp.aircasting.domain.GeoLocation
 
 import pl.llp.aircasting.recording.BackgroundSessionHost
 import pl.llp.aircasting.recording.FixedSessionStarter
+import pl.llp.aircasting.recording.KeepAwake
 import pl.llp.aircasting.recording.MicrophoneRecorder
 import pl.llp.aircasting.recording.NewFixedSession
 import pl.llp.aircasting.recording.PhoneLocation
@@ -39,6 +50,8 @@ import pl.llp.aircasting.recording.Placement
 import pl.llp.aircasting.recording.RecordingEngine
 import pl.llp.aircasting.recording.RegisteredFixedSession
 import pl.llp.aircasting.recording.WifiCredentials
+import pl.llp.aircasting.recording.storage.SavedSessionCheck
+import pl.llp.aircasting.recording.storage.StorageSyncer
 import pl.llp.aircasting.settings.mic.MicrophoneLevelSource
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -50,6 +63,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 
 class RecordingViewModelTest {
   @BeforeTest
@@ -368,8 +382,136 @@ class RecordingViewModelTest {
     assertEquals(StartState.Preparing(PrepareStep.Configuring), vm.startState.value)
   }
   // Unconfined: the fake's disconnect doesn't suspend, so onCleared's launch runs at once.
+  private var onAccount: Boolean? = false
+  private val savedSessions = SavedSessionCheck(link, sessions) { onAccount }
+  private val queue = LocalFixedUploadQueue(db.fixedUploadQueueQueries, Dispatchers.Unconfined)
+  private val syncer = StorageSyncer(
+    link, engine.recording, sessions,
+    LocalMeasurementStreamRepository(db.measurementStreamQueries, Dispatchers.Unconfined),
+    LocalMeasurementRepository(db.measurementQueries, db.pendingUploadQueries, Dispatchers.Unconfined),
+    location, queue,
+    FixedStorageUploader(
+      FixedSessionsApi(createAircastingHttpClient(MockEngine { error("no network") })), queue, StoredAuthSession(MapSettings()),
+    ),
+    object : KeepAwake {
+      override fun acquire() = Unit
+      override fun release() = Unit
+    },
+    NoHost, savedSessions,
+  )
+  private val saved = Uuid.random()
+
+  private fun linkedWithSavedSession(hasMeasurements: Boolean = true) {
+    link.state.value = LinkState.Connected(miniV2)
+    link.deviceState = DeviceReportedState.HasSavedSession(saved, fileSizeBytes = 100, hasMeasurements)
+  }
+
+  @Test
+  fun a_saved_session_on_the_account_asks_before_starting() = runTest {
+    sessions.insert(savedSession(saved))
+    linkedWithSavedSession()
+
+    vm.start(form)
+    runCurrent()
+
+    assertEquals(StartState.SavedSessionFound(canSync = true), vm.startState.value)
+    assertEquals(0, link.discards)
+    assertEquals(emptyList(), link.configured)
+  }
+
+  @Test
+  fun a_saved_session_not_on_the_account_is_discarded_and_the_new_one_starts() = runTest {
+    linkedWithSavedSession()
+
+    vm.start(form)
+    runCurrent()
+
+    assertEquals(1, link.discards)
+    assertEquals(StartState.Started, vm.startState.value)
+  }
+
+  @Test
+  fun a_saved_session_that_is_not_on_this_phone_asks_without_offering_a_sync() = runTest {
+    onAccount = null
+    linkedWithSavedSession()
+
+    vm.start(form)
+    runCurrent()
+
+    assertEquals(StartState.SavedSessionFound(canSync = false), vm.startState.value)
+    assertEquals(0, link.discards)
+  }
+
+  /** Legacy asks only when there are measurements to lose. */
+  @Test
+  fun an_empty_saved_session_is_discarded_without_asking() = runTest {
+    sessions.insert(savedSession(saved))
+    linkedWithSavedSession(hasMeasurements = false)
+
+    vm.start(form)
+    runCurrent()
+
+    assertEquals(1, link.discards)
+    assertEquals(StartState.Started, vm.startState.value)
+  }
+
+  @Test
+  fun choosing_to_discard_wipes_the_saved_session_then_starts() = runTest {
+    sessions.insert(savedSession(saved))
+    linkedWithSavedSession()
+
+    vm.start(form, OnSavedSession.Discard)
+    runCurrent()
+
+    assertEquals(1, link.discards)
+    assertEquals(0, link.downloads)
+    assertEquals(StartState.Started, vm.startState.value)
+  }
+
+  /** The syncer always disconnects at the end, so Start connects again before configuring. */
+  @Test
+  fun choosing_to_sync_downloads_reconnects_then_starts() = runTest {
+    sessions.insert(savedSession(saved))
+    linkedWithSavedSession()
+
+    vm.start(form, OnSavedSession.Sync)
+    runCurrent()
+
+    assertEquals(1, link.downloads)
+    assertEquals(0, link.discards)
+    assertEquals(listOf(miniV2), link.connects)
+    assertEquals(StartState.Started, vm.startState.value)
+  }
+
+  @Test
+  fun a_failed_sync_starts_nothing_and_keeps_the_data() = runTest {
+    sessions.insert(savedSession(saved))
+    linkedWithSavedSession()
+    link.storage = listOf(StorageEvent.Failed(DownloadFailure.Timeout))
+
+    vm.start(form, OnSavedSession.Sync)
+    runCurrent()
+
+    assertEquals(StartState.SyncFailed, vm.startState.value)
+    assertEquals(0, link.discards)
+    assertEquals(emptyList(), link.configured)
+  }
+
+  /** Before the backend call: cancelling the dialog must not leave an empty session on the server. */
+  @Test
+  fun a_fixed_start_asks_before_registering_the_session() = runTest {
+    sessions.insert(savedSession(saved))
+    linkedWithSavedSession()
+
+    vm.start(form.copy(method = RecordingMethod.AirBeamFixed))
+    runCurrent()
+
+    assertEquals(StartState.SavedSessionFound(canSync = true), vm.startState.value)
+    assertEquals(emptyList(), registered)
+  }
+
   private val vm by lazy {
-    RecordingViewModel(link, engine, location, fixedStarter, mic, appScope = CoroutineScope(Dispatchers.Unconfined))
+    RecordingViewModel(link, engine, location, fixedStarter, mic, syncer, savedSessions, appScope = CoroutineScope(Dispatchers.Unconfined))
   }
 
   /** What the navigation entry does when the wizard leaves the back stack. */

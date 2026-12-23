@@ -276,6 +276,9 @@ private class BleConnection(
     }
   }
 
+  override suspend fun discardSavedSession(): Boolean = device == AirBeamDevice.Mini.V2 &&
+    guarded { sendV2AndAwait(AirBeamProtocol.MiniV2.discardSessionCommand(), 5.seconds) } == ConfigResult.Success
+
   override fun downloadStorage(): Flow<StorageEvent> = when (device) {
     AirBeamDevice.AirBeam3, AirBeamDevice.Mini.V1 -> v1StoragePackets()
     AirBeamDevice.Mini.V2 -> v2StoragePackets()
@@ -398,7 +401,8 @@ private class BleConnection(
           10.seconds,
         )
       // Legacy AirBeamMiniV2Configurator.configure(): clear the saved session (the device answers
-      // Ready) before a fixed 0x13. Wipes unsynced data — accepted, we skip the "sync first" dialog.
+      // Ready) before a fixed 0x13. Anything worth keeping was
+      // synced or given up before this: RecordingViewModel.makeRoom.
       // WiFi fails -> Nack(0x05); first measurement POSTed -> Ready; see awaitFixedStart.
       is SessionConfig.FixedWiFi -> {
         val discarded = sendV2AndAwait(AirBeamProtocol.MiniV2.discardSessionCommand(), 5.seconds)

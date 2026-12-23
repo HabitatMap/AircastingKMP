@@ -30,6 +30,7 @@ import pl.llp.aircasting.ui.wizard.WizardScaffold
 fun SessionConfirmScreen(
   state: NewSessionState,
   preparing: PrepareStep?,
+  syncPercent: Int,
   failure: String?,
   onBack: () -> Unit,
   onCancel: () -> Unit,
@@ -55,6 +56,7 @@ fun SessionConfirmScreen(
       }
       val label = when (preparing) {
         null -> strings.startRecording
+        PrepareStep.Syncing -> strings.preparingSyncing(syncPercent)
         PrepareStep.Locating -> strings.preparingLocating
         PrepareStep.Configuring -> strings.preparingConfiguring
       }

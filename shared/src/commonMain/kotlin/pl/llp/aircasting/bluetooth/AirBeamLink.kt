@@ -70,6 +70,9 @@ interface AirBeamLink {
   /** [AirBeamConnection.downloadStorage] of the connected device; `Failed(LinkLost)` without one. */
   fun downloadStorage(): Flow<StorageEvent>
 
+  /** [AirBeamConnection.discardSavedSession] of the connected device; false without one. */
+  suspend fun discardSavedSession(): Boolean
+
   /** [AirBeamConnection.clearStorage] of the connected device; false without one. */
   suspend fun clearStorage(): Boolean
 }
@@ -129,6 +132,8 @@ class DefaultAirBeamLink(
 
   override fun downloadStorage(): Flow<StorageEvent> =
     ready()?.downloadStorage() ?: flowOf(StorageEvent.Failed(DownloadFailure.LinkLost))
+
+  override suspend fun discardSavedSession(): Boolean = ready()?.discardSavedSession() ?: false
 
   override suspend fun clearStorage(): Boolean = ready()?.clearStorage() ?: false
 

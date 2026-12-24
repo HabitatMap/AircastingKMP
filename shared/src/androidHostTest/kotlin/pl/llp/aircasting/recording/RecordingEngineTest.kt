@@ -27,6 +27,7 @@ import pl.llp.aircasting.data.local.LocalUploadOutbox
 import pl.llp.aircasting.data.local.testDatabase
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.domain.session.Measurement
+import pl.llp.aircasting.domain.session.MeasurementRepository
 import pl.llp.aircasting.domain.session.Session
 import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.domain.session.SessionType
@@ -46,12 +47,14 @@ class RecordingEngineTest {
   // Unconfined: repository writes run inline, so `runCurrent()` alone settles the collector.
   private val sessions = LocalSessionRepository(db.sessionQueries, Dispatchers.Unconfined)
   private val streams = LocalMeasurementStreamRepository(db.measurementStreamQueries, Dispatchers.Unconfined)
-  private val measurements =
-    LocalMeasurementRepository(
-      db.measurementQueries,
-      db.pendingUploadQueries,
-      Dispatchers.Unconfined
-    )
+  private val stored = LocalMeasurementRepository(db.measurementQueries, db.pendingUploadQueries, Dispatchers.Unconfined)
+  private var inserts = 0
+  private val measurements = object : MeasurementRepository by stored {
+    override suspend fun insertRecorded(measurements: List<Measurement>): Int {
+      inserts++
+      return stored.insertRecorded(measurements)
+    }
+  }
   private val outbox = LocalUploadOutbox(db.pendingUploadQueries, Dispatchers.Unconfined)
   private val link = FakeAirBeamLink()
   private val host = FakeBackgroundHost()
@@ -485,6 +488,18 @@ class RecordingEngineTest {
     } finally {
       Logger.setLogWriters(Logger.config.logWriterList - logged)
     }
+  }
+
+  /** Active sync delivers faster than one transaction per reading can store; what waits is lost with the app. */
+  @Test
+  fun `readings that arrive together are saved in one transaction`() = runTest {
+    val uuid = recording()
+    val before = inserts
+
+    repeat(60) { link.send(pm25(it.toDouble(), Instant.parse("2026-10-20T10:00:05Z") + it.seconds)) }
+    runCurrent()
+    assertEquals(1, inserts - before)
+    assertEquals(60, outbox.pending(uuid, limit = 100).size)
   }
 
   // --- helpers ---

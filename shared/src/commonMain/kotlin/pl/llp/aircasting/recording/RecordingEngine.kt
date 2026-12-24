@@ -1,12 +1,15 @@
 package pl.llp.aircasting.recording
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -158,36 +161,49 @@ class RecordingEngine(
     log.i { "${session.uuid}: left recording on the AirBeam alone" }
   }
 
-  private suspend fun saveReadings() {
-    link.readings.collect { reading -> writes.withLock { save(reading) } }
+  /**
+   * Saves whatever has arrived by now in one go. Active sync delivers several times faster than one
+   * transaction per reading can store (hardware, 2026-12-24), and what still waits is lost with the app.
+   */
+  private suspend fun saveReadings() = coroutineScope {
+    val arrived = link.readings.buffer(Channel.UNLIMITED).produceIn(this)
+    for (first in arrived) {
+      val batch = buildList {
+        add(first)
+        while (size < MaxBatch) add(arrived.tryReceive().getOrNull() ?: break)
+      }
+      writes.withLock { save(batch) }
+    }
   }
 
-  private suspend fun save(reading: SensorReading) {
-    val session = active.value ?: return drop(reading)
+  private suspend fun save(readings: List<SensorReading>) {
+    val session = active.value ?: return readings.forEach(::drop)
+    val rows = readings.mapNotNull { rowFor(session, it) }
+    if (rows.isEmpty()) return
+    measurements.insertRecorded(rows)
+    if (!session.firstReadingSaved) {
+      session.firstReadingSaved = true
+      log.i { "${session.uuid}: first reading, ${rows.first().time - session.since} after the start" }
+    }
+  }
+
+  private fun rowFor(session: Active, reading: SensorReading): Measurement? {
     val streamId = session.streamIds[StreamSpec(reading.sensorName, reading.unitSymbol)]
     if (streamId == null) {
       log.w { "${session.uuid}: no stream for ${reading.sensorName} [${reading.unitSymbol}]; dropped" }
-      return
+      return null
     }
     val time = reading.measuredAt ?: clock.now()
     if (time < session.since) {
       log.w { "${session.uuid}: reading from $time predates the session (device backlog); dropped" }
-      return
+      return null
     }
-    measurements.insertRecorded(
-      listOf(
-        Measurement(
-          streamId = streamId,
-          time = time,
-          value = reading.value,
-          location = location.latest() ?: DEFAULT_LOCATION,
-        )
-      )
+    return Measurement(
+      streamId = streamId,
+      time = time,
+      value = reading.value,
+      location = location.latest() ?: DEFAULT_LOCATION,
     )
-    if (!session.firstReadingSaved) {
-      session.firstReadingSaved = true
-      log.i { "${session.uuid}: first reading, ${time - session.since} after the start" }
-    }
   }
 
   private fun drop(reading: SensorReading) {
@@ -216,6 +232,9 @@ class RecordingEngine(
     }
   }
 }
+
+/** Keeps one transaction short enough for a stop or a status change to get in between. */
+private const val MaxBatch = 500
 
 /** Legacy `Session.Location.DEFAULT_LOCATION`: before the phone's first fix of the session. */
 internal val DEFAULT_LOCATION = GeoLocation(40.7128, -74.0060)

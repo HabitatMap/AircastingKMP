@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -149,13 +150,18 @@ class BleAirBeamConnector() : AirBeamConnector {
   /** V2 reports its state on connect; it decides what the app does next (new / continue / sync). */
   private suspend fun settleV2(peripheral: Peripheral, linkScope: CoroutineScope): StateFlow<DeviceReportedState>? {
     // Kept subscribed for the life of the link, so a command's reply is never missed.
+    val log = Logger.withTag("BleConnection")
     peripheral.observe(AirBeamGatt.MiniV2.response).logFailures().launchIn(linkScope)
     // The firmware notifies its state ~300 ms after connecting, usually before discovery and our
     // subscription are done. It keeps the value, so statusFrames() also reads it (legacy reads it too).
+    // Status repeats after every measurement; distinct, so only a change is logged.
     val states = peripheral.statusFrames().mapNotNull { DeviceReportedState.from(it) }
+      .distinctUntilChanged()
+      .onEach { log.i { "V2 state: $it" } }
     // stateIn (suspend overload) subscribes, then suspends until the first frame — that IS the settle.
     val deviceState = withTimeoutOrNull(STATUS_SETTLE_TIMEOUT) { states.stateIn(linkScope) }
     if (deviceState == null && peripheral.state.value !is State.Connected) error("V2 dropped while settling")
+    if (deviceState == null) log.w { "V2 reported no state within $STATUS_SETTLE_TIMEOUT" }
     return deviceState
   }
 }
@@ -336,7 +342,11 @@ private class BleConnection(
           .onEach { if (it == CommandResponse.Ready) delay(MARKER_LAG) }
           .map { StoragePacket.V2Response(it) }
       },
-      { ready -> peripheral.observe(AirBeamGatt.MiniV2.sync).onStart { ready() }.map { StoragePacket.V2Chunk(it) } },
+      { ready ->
+        peripheral.observe(AirBeamGatt.MiniV2.sync).onStart { ready() }
+          .onEach { log.v { "Storage chunk ${it.toHexString()}" } }
+          .map { StoragePacket.V2Chunk(it) }
+      },
     ),
     trigger = { sendV2Command(AirBeamProtocol.MiniV2.startBleSyncCommand()) },
   )

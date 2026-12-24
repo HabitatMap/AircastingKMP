@@ -59,6 +59,10 @@ class RecordingEngine(
     var firstReadingSaved = false
   }
 
+  /** Readings that arrived with no [active] session to go into; see [logDropped]. */
+  private class Dropped(val count: Int, val oldest: Instant, val newest: Instant)
+  private var dropped: Dropped? = null
+
   /** The session recording over the link right now; null when there is none. */
   private val active = MutableStateFlow<Active?>(null)
   /**
@@ -159,7 +163,7 @@ class RecordingEngine(
   }
 
   private suspend fun save(reading: SensorReading) {
-    val session = active.value ?: return
+    val session = active.value ?: return drop(reading)
     val streamId = session.streamIds[StreamSpec(reading.sensorName, reading.unitSymbol)]
     if (streamId == null) {
       log.w { "${session.uuid}: no stream for ${reading.sensorName} [${reading.unitSymbol}]; dropped" }
@@ -186,9 +190,23 @@ class RecordingEngine(
     }
   }
 
+  private fun drop(reading: SensorReading) {
+    val time = reading.measuredAt ?: clock.now()
+    val before = dropped
+    dropped = if (before == null) Dropped(1, time, time)
+    else Dropped(before.count + 1, minOf(before.oldest, time), maxOf(before.newest, time))
+  }
+
+  /** One line per connection, when it ends: a line per reading would flood the log. */
+  private fun logDropped() {
+    dropped?.let { log.w { "No session recording: ${it.count} readings dropped, measured ${it.oldest} to ${it.newest}" } }
+    dropped = null
+  }
+
   /** The link reconnects on its own; the session only mirrors whether data can flow. */
   private suspend fun followLink() {
     link.state.collect { state ->
+      if (state !is LinkState.Connected) writes.withLock { logDropped() }
       val status = when (state) {
         is LinkState.Connected -> SessionStatus.RECORDING
         is LinkState.Reconnecting, is LinkState.Failed -> SessionStatus.DISCONNECTED

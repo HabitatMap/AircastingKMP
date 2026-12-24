@@ -56,7 +56,8 @@ are logged on success too, at Info unless noted:
 | `App` | each launch, with release and environment |
 | `Screens` | foreground, background, each screen (route class name, no arguments) and tab |
 | `AirBeamLink` | connected, connect failed (reason), dropped, reconnected and resumed (attempts), disconnecting |
-| `RecordingEngine`, `MicrophoneRecorder` | recording started, first reading (and how long after the start), stopped, left recording on the AirBeam alone |
+| `RecordingEngine`, `MicrophoneRecorder` | recording started, first reading (and how long after the start), stopped, left recording on the AirBeam alone; readings that arrived with no session recording (Warn; one line per connection, with the count and time range) |
+| `BleConnection` | MTU; the state a Mini V2 reports on connect and each change, or none in time (Warn); raw V2 frames, `Storage chunk` for those of a storage sync (Verbose) |
 | `SessionUpload` | created, finished or deleted on the server |
 | `Upload` | measurements uploaded per pass, with the count (Debug; once a minute while recording) |
 | `Gps` | age and accuracy of the last fix (Debug; once a minute while recording) |

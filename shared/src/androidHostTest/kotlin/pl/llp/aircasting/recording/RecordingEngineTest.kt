@@ -1,5 +1,8 @@
 package pl.llp.aircasting.recording
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
@@ -460,6 +463,30 @@ class RecordingEngineTest {
     assertNull(session.endTime)
   }
 
+  /** "Finish & sync now" detaches the session, then its wizard connects again: what arrives then has nowhere to go. */
+  @Test
+  fun `readings without a recording session are logged once with their count and time range`() = runTest {
+    val logged = EngineWarnings()
+    Logger.addLogWriter(logged)
+    try {
+      engine.goStandalone(recording())
+      link.state.value = LinkState.Connected(miniV2)
+      runCurrent()
+      link.send(pm25(12.0, Instant.parse("2026-10-20T10:00:09Z")))
+      link.send(pm25(11.0, Instant.parse("2026-10-20T10:00:05Z"))) // replayed after a live one
+      runCurrent()
+      link.state.value = LinkState.Idle
+      runCurrent()
+
+      assertEquals(
+        listOf("No session recording: 2 readings dropped, measured 2026-10-20T10:00:05Z to 2026-10-20T10:00:09Z"),
+        logged.lines,
+      )
+    } finally {
+      Logger.setLogWriters(Logger.config.logWriterList - logged)
+    }
+  }
+
   // --- helpers ---
 
   private fun TestScope.running() {
@@ -510,5 +537,12 @@ private class FakePhoneLocation(var fix: GeoLocation?) : PhoneLocation {
     } finally {
       tracking = false
     }
+  }
+}
+
+private class EngineWarnings : LogWriter() {
+  val lines = mutableListOf<String>()
+  override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+    if (tag == "RecordingEngine" && severity == Severity.Warn) lines += message
   }
 }

@@ -33,10 +33,14 @@ class MobileSessionsSync(
       fetchPage = { page -> api.listSessions(token, page).let { it.meta to it.sessions } },
       uuidOf = MobileSessionSummaryDto::uuid,
       store = { sessions -> write { sessions.forEach { store(it) } } },
-    ) ?: return@attempt false
+    ) ?: run {
+      log.i { "mobile_sessions walk incomplete: the list changed during it" }
+      return@attempt false
+    }
     val unseen = withContext(ioDispatcher) { db.mobileSessionQueries.selectOnServerUuids().executeAsList() } - seen
     val gone = confirmedGone(unseen) { api.getSession(token, it) }
     write { gone.forEach { sessionQueries.deleteSession(it) } }
+    log.i { "mobile_sessions walk complete: ${seen.size} on the server, ${gone.size} gone" }
     true
   }
 

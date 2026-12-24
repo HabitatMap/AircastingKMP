@@ -20,13 +20,14 @@ import pl.llp.aircasting.domain.GeoLocation
  * - The weak delegate. This is the same issue IosLocationProvider handles with a field. Here, mentioning delegate inside awaitClose keeps it alive in the coroutine's state.
  * */
 @OptIn(ExperimentalForeignApi::class)
-fun iosLocationFixes(): Flow<GeoLocation> = callbackFlow {
+fun iosLocationFixes(): Flow<LocationFix> = callbackFlow {
   val manager = CLLocationManager()
   val delegate = object : NSObject(), CLLocationManagerDelegateProtocol {
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
-      (didUpdateLocations.lastOrNull() as? CLLocation)?.coordinate?.useContents {
-        trySend(GeoLocation(latitude, longitude))
-      }
+      val fix = didUpdateLocations.lastOrNull() as? CLLocation ?: return
+      // Negative means invalid.
+      val accuracy = fix.horizontalAccuracy.takeIf { it >= 0 }
+      fix.coordinate.useContents { trySend(LocationFix(GeoLocation(latitude, longitude), accuracy)) }
     }
   }
   manager.delegate = delegate

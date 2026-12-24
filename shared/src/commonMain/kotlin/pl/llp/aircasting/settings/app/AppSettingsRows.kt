@@ -1,6 +1,5 @@
 package pl.llp.aircasting.settings.app
 
-import pl.llp.aircasting.data.network.DefaultBackendUrl
 import pl.llp.aircasting.i18n.Strings
 
 fun AppPreferences.toRows(strings: Strings, systemDarkMode: Boolean): List<AppSettingRow> =

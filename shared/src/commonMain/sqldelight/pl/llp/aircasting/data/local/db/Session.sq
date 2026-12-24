@@ -49,6 +49,14 @@ SELECT *
 FROM sessions
 ORDER BY start_time DESC;
 
+-- For a problem report (RecordingsSummary).
+selectNewest:
+SELECT *
+FROM sessions
+WHERE deleted = 0
+ORDER BY start_time DESC
+LIMIT :limit;
+
 updateSessionStatus:
 UPDATE sessions
 SET status = :status

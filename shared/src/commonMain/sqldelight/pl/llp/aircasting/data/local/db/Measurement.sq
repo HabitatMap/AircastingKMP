@@ -20,6 +20,12 @@ WHERE stream_id = :streamId
 ORDER BY time DESC
 LIMIT :limit;
 
+selectTimesByStream:
+SELECT time
+FROM measurements
+WHERE stream_id = :streamId
+ORDER BY time;
+
 selectLastTimeByStream:
 SELECT time
 FROM measurements

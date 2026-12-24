@@ -90,6 +90,21 @@ class MobileStorageImporterTest {
   }
 
   @Test
+  fun what_became_of_each_reading_is_counted() = runTest {
+    val pm25 = seedSession()
+    measurements.insertRecorded(listOf(Measurement(pm25, instant, 1.0, phone)))
+    val importer = importer()
+
+    importer.import(record()) // held already
+    importer.import(record(wallClock = LocalDateTime(2023, 1, 6, 11, 19, 38)))
+    importer.import(record(wallClock = LocalDateTime(2023, 1, 6, 11, 19, 38))) // sent twice
+    importer.import(record().copy(sessionUuid = "not-on-this-phone"))
+    importer.import(uuid, listOf(SensorReading("Unknown-X", "?", 9.0, instant)))
+
+    assertEquals(MobileImportCount(stored = 1, alreadyHere = 2, skipped = 2), importer.count)
+  }
+
+  @Test
   fun a_record_without_a_location_takes_the_sessions_last_known_location() = runTest {
     val pm25 = seedSession()
     val walked = GeoLocation(50.1, 19.9)

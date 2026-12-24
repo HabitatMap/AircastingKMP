@@ -1,5 +1,8 @@
 package pl.llp.aircasting.recording.storage
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -10,6 +13,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
 import pl.llp.aircasting.bluetooth.AirBeamDevice
@@ -41,6 +46,8 @@ import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.recording.BackgroundSessionHost
 import pl.llp.aircasting.recording.KeepAwake
 import pl.llp.aircasting.recording.PhoneLocation
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -61,6 +68,14 @@ class StorageSyncerTest {
   private val awake = CountingKeepAwake()
   private val posts = mutableListOf<String>()
   private var onAccount: Boolean? = false
+  private val logged = SyncLog()
+  private val activity = SyncActivity()
+
+  @BeforeTest
+  fun listenToTheLog() = Logger.addLogWriter(logged)
+
+  @AfterTest
+  fun stopListening() = Logger.setLogWriters(Logger.config.logWriterList - logged)
 
   private val mobileUuid = "aaaa0000-1111-2222-3333-444455556666"
   private val fixedUuid = "ffff0000-1111-2222-3333-444455556666"
@@ -80,7 +95,7 @@ class StorageSyncerTest {
     return StorageSyncer(
       link, flowOf(recording), sessions, streams, measurements, WarsawPhone, queue,
       FixedStorageUploader(FixedSessionsApi(createAircastingHttpClient(engine)), queue, auth),
-      awake, NoHost, SavedSessionCheck(link, sessions) { onAccount },
+      awake, NoHost, SavedSessionCheck(link, sessions) { onAccount }, activity = activity,
     )
   }
 
@@ -307,6 +322,139 @@ class StorageSyncerTest {
     assertEquals(1L, queue.count(stuck))
   }
 
+  @Test
+  fun a_sync_logs_its_start_and_what_it_did() = runTest {
+    seed(mobileUuid, SessionType.MOBILE, SessionStatus.DISCONNECTED)
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(
+      StorageEvent.StepStarted(StorageStep.Mobile, 2),
+      StorageEvent.Record(StorageStep.Mobile, record(mobileUuid)),
+      StorageEvent.Record(StorageStep.Mobile, record("not-on-this-phone")),
+      StorageEvent.StepStarted(StorageStep.FixedWifi, 1),
+      StorageEvent.Record(StorageStep.FixedWifi, record(fixedUuid)),
+      StorageEvent.Finished,
+    )
+
+    syncer().sync()
+
+    val (start, summary) = logged.at(Severity.Info)
+    assertEquals("Sync started on AirBeam3", start)
+    assertTrue(summary.startsWith("Cleared in "), summary)
+    assertTrue(
+      summary.endsWith(
+        "Mobile 2 of 2 lines, 0 corrupt; FixedWifi 1 of 1 lines, 0 corrupt; " +
+          "mobile readings: 1 stored, 0 already here, 1 skipped; fixed readings: 1 queued, 0 left"
+      ),
+      summary,
+    )
+  }
+
+  @Test
+  fun a_failed_download_logs_what_came_before_it() = runTest {
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(StorageEvent.StepStarted(StorageStep.Mobile, 9), StorageEvent.Failed(DownloadFailure.LinkLost))
+
+    syncer().sync()
+
+    val summary = logged.at(Severity.Info).last()
+    assertTrue(summary.startsWith("Failed Download(reason=LinkLost) in "), summary)
+    assertTrue("Mobile 0 of 9 lines" in summary, summary)
+  }
+
+  /** The user left the wizard. */
+  @Test
+  fun a_cancelled_sync_is_logged_as_interrupted() = runTest {
+    connect(AirBeamDevice.AirBeam3)
+    link.hangs = true
+    val syncer = syncer()
+
+    val sync = launch { syncer.sync() }
+    runCurrent()
+    sync.cancel()
+    sync.join()
+
+    assertTrue(logged.at(Severity.Info).last().startsWith("Interrupted in "), "${logged.lines}")
+  }
+
+  @Test
+  fun a_download_the_airbeam_broke_off_is_an_error_after_the_summary() = runTest {
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(StorageEvent.Failed(DownloadFailure.Timeout))
+    syncer().sync()
+    assertEquals(listOf("AirBeam stopped sending its storage"), logged.at(Severity.Error))
+    // The error's report carries only the breadcrumbs logged before it.
+    val summary = logged.lines.indexOfFirst { it.second.startsWith("Failed Download") }
+    assertTrue(summary < logged.lines.indexOfFirst { it.first == Severity.Error })
+
+    logged.lines.clear()
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(StorageEvent.Failed(DownloadFailure.Rejected))
+    syncer().sync()
+    assertEquals(listOf("AirBeam refused to send its storage"), logged.at(Severity.Error))
+  }
+
+  @Test
+  fun corrupt_storage_is_an_error() = runTest {
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(
+      StorageEvent.StepStarted(StorageStep.Mobile, 1),
+      StorageEvent.Corrupt(StorageStep.Mobile, "garbage"),
+      StorageEvent.Finished,
+    )
+
+    syncer().sync()
+
+    assertEquals(listOf("Too many corrupt lines; storage kept"), logged.at(Severity.Error))
+  }
+
+  /** Those readings are gone: the importer skipped them and the AirBeam no longer has them. */
+  @Test
+  fun clearing_readings_that_were_not_imported_is_an_error() = runTest {
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(StorageEvent.Record(StorageStep.Mobile, record("not-on-this-phone")), StorageEvent.Finished)
+
+    syncer().sync()
+
+    assertEquals(1, link.clears)
+    assertEquals(listOf("Storage cleared with mobile readings that had nowhere to go"), logged.at(Severity.Error))
+  }
+
+  @Test
+  fun a_lost_link_or_a_failed_upload_or_a_clean_sync_is_no_error() = runTest {
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(StorageEvent.Failed(DownloadFailure.LinkLost))
+    syncer().sync()
+
+    connect(AirBeamDevice.AirBeam3)
+    link.storage = listOf(StorageEvent.Record(StorageStep.FixedWifi, record(fixedUuid)), StorageEvent.Finished)
+    syncer(upload = HttpStatusCode.ServiceUnavailable).sync()
+
+    connect(AirBeamDevice.AirBeam3)
+    syncer().sync()
+
+    assertEquals(emptyList(), logged.at(Severity.Error))
+  }
+
+  @Test
+  fun the_sync_phase_is_followed_and_ends_off() = runTest {
+    connect(AirBeamDevice.AirBeam3)
+    link.hangs = true
+    val hanging = launch { syncer().sync() }
+    runCurrent()
+    assertEquals("downloading", activity.phase.value)
+    hanging.cancel()
+    hanging.join()
+    assertEquals("off", activity.phase.value)
+
+    link.hangs = false
+    var whileClearing: String? = null
+    link.onClear = { whileClearing = activity.phase.value }
+    connect(AirBeamDevice.AirBeam3)
+    syncer().sync()
+    assertEquals("clearing", whileClearing)
+    assertEquals("off", activity.phase.value)
+  }
+
   private fun sessionJson(uuid: String) = """
     {"uuid":"$uuid","title":"t","time_zone":"Europe/Warsaw","streams":{
       "$pm25":{"sensor_name":"$pm25","unit_symbol":"µg/m³","sensor_type_id":3}}}
@@ -315,6 +463,15 @@ class StorageSyncerTest {
   private companion object {
     val JSON = headersOf(HttpHeaders.ContentType, "application/json")
   }
+}
+
+private class SyncLog : LogWriter() {
+  val lines = mutableListOf<Pair<Severity, String>>()
+  override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+    if (tag == "StorageSync") lines += severity to message
+  }
+
+  fun at(severity: Severity) = lines.filter { it.first == severity }.map { it.second }
 }
 
 private class CountingKeepAwake : KeepAwake {

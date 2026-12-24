@@ -13,6 +13,9 @@ interface UploadOutbox {
    */
   suspend fun acknowledge(measurements: List<Measurement>)
 
+  /** Rows still to send, over all sessions. */
+  suspend fun countPending(): Long
+
   /** Uuids of mobile sessions with at least one row still to send. Re-emits on every change. */
   fun observeSessionsWithPending(): Flow<List<String>>
 }

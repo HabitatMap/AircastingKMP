@@ -16,6 +16,9 @@ import pl.llp.aircasting.recording.DEFAULT_LOCATION
 import pl.llp.aircasting.recording.PhoneLocation
 import kotlin.time.Instant
 
+/** What became of the mobile readings of one sync. [skipped]: they had no session or stream here to go into. */
+data class MobileImportCount(val stored: Int = 0, val alreadyHere: Int = 0, val skipped: Int = 0)
+
 /**
  * Puts mobile measurements from an AirBeam's storage into their session on this phone, from where the
  * upload loop sends them. Legacy `SDCardMobileSessionsProcessor`, `V2MobileMeasurementsInserter`.
@@ -30,26 +33,41 @@ class MobileStorageImporter(
   private val log = Logger.withTag("StorageImport")
   private val targets = mutableMapOf<String, Target?>()
 
+  var count = MobileImportCount()
+    private set
+
   /** AirBeam3 and Mini V1: the device's wall clock, read in the session's zone (decision 2). */
   suspend fun import(record: StoredRecord): Int {
-    val target = targetFor(record.sessionUuid) ?: return 0
+    val target = targetFor(record.sessionUuid) ?: return skip(record.readings)
     val time = record.wallClock.toInstant(target.zone)
     return insert(target, record.readings.map { it to time }, record.location)
   }
 
   /** Mini V2: each reading carries its own time. */
   suspend fun import(sessionUuid: String, readings: List<SensorReading>): Int {
-    val target = targetFor(sessionUuid) ?: return 0
+    val target = targetFor(sessionUuid) ?: return skip(readings)
     return insert(target, readings.mapNotNull { reading -> reading.measuredAt?.let { reading to it } }, location = null)
   }
 
+  private fun skip(readings: List<SensorReading>): Int {
+    count = count.copy(skipped = count.skipped + readings.size)
+    return 0
+  }
+
   private suspend fun insert(target: Target, readings: List<Pair<SensorReading, Instant>>, location: GeoLocation?): Int {
-    val rows = readings.mapNotNull { (reading, time) ->
-      val stream = target.streams[reading.sensorName] ?: return@mapNotNull null
+    val (known, unknown) = readings.partition { (reading, _) -> reading.sensorName in target.streams }
+    val rows = known.mapNotNull { (reading, time) ->
+      val stream = target.streams.getValue(reading.sensorName)
       if (stream.newestAtStart != null && time <= stream.newestAtStart) return@mapNotNull null
       Measurement(stream.id, time, reading.value, location ?: target.location)
     }
-    return measurements.insertRecorded(rows)
+    val stored = measurements.insertRecorded(rows)
+    count = MobileImportCount(
+      stored = count.stored + stored,
+      alreadyHere = count.alreadyHere + known.size - stored,
+      skipped = count.skipped + unknown.size,
+    )
+    return stored
   }
 
   /** Null: the session's data is not imported. Looked up once per sync, skips included. */

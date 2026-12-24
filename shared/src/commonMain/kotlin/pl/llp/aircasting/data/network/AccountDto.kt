@@ -10,9 +10,11 @@ data class UserDto(
   val email: String,
   val username: String,
   @SerialName("authentication_token") val authenticationToken: String,
+  /** Only for crash reports, so a server that leaves it out must not break sign-in. */
+  val id: Long? = null,
 )
 
-internal fun UserDto.toProfile() = AccountProfile(name = username, email = email)
+internal fun UserDto.toProfile() = AccountProfile(name = username, email = email, id = id)
 
 @Serializable
 data class PasswordResetBody(val user: Login) {

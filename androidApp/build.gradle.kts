@@ -45,6 +45,9 @@ android {
     manifestPlaceholders["MAPS_API_KEY"] = localProperties.getProperty("MAPS_API_KEY", "")
     manifestPlaceholders["PLACES_API_KEY"] = localProperties.getProperty("PLACES_API_KEY", "")
   }
+  buildFeatures {
+    buildConfig = true
+  }
   packaging {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -53,6 +56,10 @@ android {
   buildTypes {
     getByName("release") {
       isMinifyEnabled = false
+    }
+    // Release on the experimental server, tested before each release (AppEnvironment).
+    create("qa") {
+      initWith(getByName("release"))
     }
   }
   compileOptions {

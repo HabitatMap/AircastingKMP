@@ -20,3 +20,6 @@ captures
 node_modules/
 *.logcat
 iosApp/Configuration/Secrets.xcconfig
+
+# No longer used, but older checkouts still have one, and the repo is public.
+androidApp/google-services.json

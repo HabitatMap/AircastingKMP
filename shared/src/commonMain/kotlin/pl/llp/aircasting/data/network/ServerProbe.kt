@@ -27,7 +27,7 @@ class HttpServerProbe(private val engine: HttpClientEngine) : ServerProbe {
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      log.w(e) { "probe of $baseUrl failed" }
+      log.w(e) { "custom server probe failed" }
       false
     } finally {
       client.close()

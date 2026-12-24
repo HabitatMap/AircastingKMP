@@ -1,5 +1,6 @@
 package pl.llp.aircasting.data.network.upload
 
+import co.touchlab.kermit.Logger
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
 import pl.llp.aircasting.data.auth.AuthSession
@@ -24,6 +25,8 @@ class SessionUpload(
   private val mobile: SessionUploader,
   private val auth: AuthSession,
 ) : SessionUploader {
+  private val log = Logger.withTag("SessionUpload")
+
   override suspend fun upload(sessionUuid: String) {
     val session = sessions.find(sessionUuid) ?: return
     if (!session.isDeleted) return mobile.upload(sessionUuid)
@@ -39,5 +42,6 @@ class SessionUpload(
       if (e.response.status != HttpStatusCode.NotFound) throw e
     }
     sessions.delete(sessionUuid)
+    log.i { "$sessionUuid: deleted on the server" }
   }
 }

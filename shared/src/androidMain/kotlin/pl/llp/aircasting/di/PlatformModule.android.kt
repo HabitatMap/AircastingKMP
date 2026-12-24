@@ -15,6 +15,7 @@ import pl.llp.aircasting.home.AndroidLocationProvider
 import pl.llp.aircasting.home.LocationProvider
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
+import org.koin.dsl.binds
 import org.koin.dsl.module
 import pl.llp.aircasting.AppVersion
 import pl.llp.aircasting.battery.AndroidBatteryNotifier
@@ -28,6 +29,7 @@ import pl.llp.aircasting.data.network.upload.WorkManagerUploadBackstop
 import pl.llp.aircasting.explore.AndroidPlaceSearch
 import pl.llp.aircasting.explore.PlaceSearch
 import pl.llp.aircasting.recording.KeepAwake
+import pl.llp.aircasting.recording.GpsMonitor
 import pl.llp.aircasting.recording.PhoneLocation
 import pl.llp.aircasting.recording.TrackedPhoneLocation
 import pl.llp.aircasting.recording.WakeLockKeepAwake
@@ -46,7 +48,8 @@ actual fun platformModule() = module {
       get<Context>().getSharedPreferences("aircasting_settings", Context.MODE_PRIVATE),
     )
   }
-  single<PhoneLocation> { TrackedPhoneLocation(androidLocationFixes(get()), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+  single { TrackedPhoneLocation(androidLocationFixes(get()), CoroutineScope(SupervisorJob() + Dispatchers.Default), get()) }
+    .binds(arrayOf(PhoneLocation::class, GpsMonitor::class))
   single { ClassicAirBeamConnector(get(), get<BluetoothManager>().adapter) }
   single { get<Context>().getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager }
   single<BluetoothRadio> { AndroidBluetoothRadio(get(), get<BluetoothManager>().adapter) }

@@ -30,6 +30,9 @@ class MobileSessionUpload(
 ) : SessionUploader {
   private val log = Logger.withTag("SessionUpload")
 
+  /** Streams already logged as left without a sensor_type_id since launch: the create is retried on every pass. */
+  private val loggedUntyped = mutableSetOf<Long>()
+
   /** Throws on the first failed request; whatever was done before it stays done. */
   override suspend fun upload(sessionUuid: String) {
     val token = auth.state.value.tokenOrNull ?: return
@@ -39,9 +42,13 @@ class MobileSessionUpload(
       val created = createOrReadBack(token, session, local)
       local.forEach { stream ->
         created.sensorTypeIds[stream.sensorName]?.let { streams.setSensorTypeId(stream.id, it) }
-          ?: log.e { "$sessionUuid: server assigned no sensor_type_id to ${stream.sensorName}" }
+      }
+      val untyped = local.filter { it.sensorName !in created.sensorTypeIds && loggedUntyped.add(it.id) }
+      if (untyped.isNotEmpty()) {
+        log.e { "$sessionUuid: server assigned no sensor_type_id to ${untyped.joinToString { it.sensorName }}" }
       }
       created.shareUrl?.let { sessions.setShareUrl(sessionUuid, it) }
+      log.i { "$sessionUuid: created on the server" }
     }
 
     uploader.upload(sessionUuid)
@@ -51,6 +58,7 @@ class MobileSessionUpload(
     if (endTime != null && !session.isFinishedOnServer) {
       api.finishSession(token, sessionUuid, endTime)
       sessions.markFinishedOnServer(sessionUuid)
+      log.i { "$sessionUuid: finished on the server" }
     }
   }
   /** What the server answers a create with: sensor_type_id by sensor_name, and the session's link. */

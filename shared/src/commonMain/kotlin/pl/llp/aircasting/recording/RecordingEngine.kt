@@ -55,7 +55,9 @@ class RecordingEngine(
   private val log = Logger.withTag("RecordingEngine")
 
   /** [since]: the start, floored to the whole second a device stamps; anything older isn't ours. */
-  private class Active(val uuid: String, val streamIds: Map<StreamSpec, Long>, val since: Instant)
+  private class Active(val uuid: String, val streamIds: Map<StreamSpec, Long>, val since: Instant) {
+    var firstReadingSaved = false
+  }
 
   /** The session recording over the link right now; null when there is none. */
   private val active = MutableStateFlow<Active?>(null)
@@ -73,6 +75,9 @@ class RecordingEngine(
     launch { trackLocation() }
     followLink()
   }
+
+  /** Uuid of the session recording over the link right now; null when there is none. */
+  val recordingUuid: Flow<String?> = active.map { it?.uuid }.distinctUntilChanged()
 
   /** Whether a session is recording over the link right now. */
   val recording: Flow<Boolean> = active.map { it != null }.distinctUntilChanged()
@@ -136,6 +141,7 @@ class RecordingEngine(
       host.stop()
     }
     sessions.finish(uuid, clock.now())
+    log.i { "$uuid: stopped" }
   }
 
   /** Drops the link but not [uuid]'s session: the AirBeam keeps recording on its own. No-op for any other session. */
@@ -145,6 +151,7 @@ class RecordingEngine(
     link.disconnect()
     sessions.updateStatus(session.uuid, SessionStatus.DISCONNECTED)
     host.stop()
+    log.i { "${session.uuid}: left recording on the AirBeam alone" }
   }
 
   private suspend fun saveReadings() {
@@ -173,6 +180,10 @@ class RecordingEngine(
         )
       )
     )
+    if (!session.firstReadingSaved) {
+      session.firstReadingSaved = true
+      log.i { "${session.uuid}: first reading, ${time - session.since} after the start" }
+    }
   }
 
   /** The link reconnects on its own; the session only mirrors whether data can flow. */

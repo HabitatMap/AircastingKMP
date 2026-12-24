@@ -2,6 +2,7 @@ package pl.llp.aircasting.recording
 
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
 import pl.llp.aircasting.bluetooth.AirBeamDevice
 import pl.llp.aircasting.bluetooth.AirBeamLink
 import pl.llp.aircasting.bluetooth.ConfigResult
@@ -65,6 +66,10 @@ class FixedSessionStarter(
       register(session) ?: return FixedStartResult.SignedOut
     } catch (cancel: CancellationException) {
       throw cancel
+    } catch (e: IOException) {
+      // Offline or a timeout: expected. As an Error, its message would reach Sentry with the server's host.
+      log.w(e) { "${session.uuid}: backend not reached" }
+      return FixedStartResult.ServerError
     } catch (e: Exception) {
       log.e(e) { "${session.uuid}: backend create failed" }
       return FixedStartResult.ServerError

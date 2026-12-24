@@ -67,6 +67,9 @@ interface AirBeamLink {
   /** What the connected device last reported about itself (Mini V2); null without one. */
   val deviceState: DeviceReportedState?
 
+  /** [AirBeamConnection.mtu] of the connected device; null without one. */
+  val mtu: Int?
+
   /** [AirBeamConnection.downloadStorage] of the connected device; `Failed(LinkLost)` without one. */
   fun downloadStorage(): Flow<StorageEvent>
 
@@ -130,6 +133,8 @@ class DefaultAirBeamLink(
 
   override val deviceState: DeviceReportedState? get() = ready()?.deviceState?.value
 
+  override val mtu: Int? get() = ready()?.mtu
+
   override fun downloadStorage(): Flow<StorageEvent> =
     ready()?.downloadStorage() ?: flowOf(StorageEvent.Failed(DownloadFailure.LinkLost))
 
@@ -141,6 +146,7 @@ class DefaultAirBeamLink(
   private fun ready(): AirBeamConnection? = current.value?.takeIf { _state.value is LinkState.Connected }
 
   override suspend fun disconnect() = commands.withLock {
+    if (link != null) log.i { "Disconnecting" }
     stop()
     _state.value = LinkState.Idle
   }
@@ -156,17 +162,23 @@ class DefaultAirBeamLink(
     try {
       _state.value = LinkState.Connecting(target)
       var connection = when (val result = connectOnce(target)) {
-        is ConnectResult.Failed -> return settle(settled, LinkState.Failed(result.reason))
+        is ConnectResult.Failed -> {
+          log.w { "Connecting to ${target.name} failed: ${result.reason}" }
+          return settle(settled, LinkState.Failed(result.reason))
+        }
         is ConnectResult.Connected -> result.connection
       }
+      log.i { "Connected to ${target.name}" }
       while (true) {
         current.value = connection
         settle(settled, LinkState.Connected(target))
 
         connection.status.first { it != ConnectionStatus.Ready }
         connection.disconnect()
-        val session = mobileSession.value
-          ?: return settle(settled, LinkState.Failed(FailureReason.ConnectionLost))
+        val session = mobileSession.value ?: run {
+          log.w { "${target.name} dropped" }
+          return settle(settled, LinkState.Failed(FailureReason.ConnectionLost))
+        }
         log.w { "${target.name} dropped mid-session, reconnecting" }
         connection = reconnect(target, session)
       }
@@ -192,7 +204,10 @@ class DefaultAirBeamLink(
       delay(reconnectInterval)
       val connection = (connectOnce(target) as? ConnectResult.Connected)?.connection ?: continue
       val resumed = connection.resumeMobileSession(session)
-      if (resumed == ConfigResult.Success) return connection
+      if (resumed == ConfigResult.Success) {
+        log.i { "${target.name} reconnected and resumed after ${attempt - 1} attempts" }
+        return connection
+      }
       log.w { "${target.name} reconnected but did not resume: $resumed" }
       connection.disconnect()
     }

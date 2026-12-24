@@ -32,6 +32,12 @@ kotlin {
       version = exact("11.2.0"),
       products = listOf(product("GooglePlaces")),
     )
+    // Must be the version the Sentry KMP SDK (libs.sentry.kmp) was built against: see its release notes.
+    swiftPackage(
+      url = url("https://github.com/getsentry/sentry-cocoa.git"),
+      version = exact("9.35.0"),
+      products = listOf(product("Sentry")),
+    )
   }
 
   android {
@@ -71,6 +77,8 @@ kotlin {
       implementation(libs.maps.compose)
     }
     commonMain.dependencies {
+      implementation(libs.sentry.kmp)
+      implementation(libs.kotlinx.io.core)
       implementation(libs.ktor.client.core)
       implementation(libs.ktor.client.content.negotiation)
       implementation(libs.ktor.serialization.kotlinx.json)

@@ -193,6 +193,14 @@ interface Strings {
   val settingsHelpTitle: String
   val settingsHelpSubtitle: String
   val helpSectionActions: String
+  val reportProblemTitle: String
+  val reportProblemSubtitle: String
+  val reportProblemExplainer: String
+  val reportProblemNoteLabel: String
+  fun reportProblemIncludeEmail(email: String): String
+  val reportProblemSend: String
+  val reportProblemSentTitle: String
+  val reportProblemSent: String
   /** Locale sent to the backend for server-translated copy; must match this object's language. */
   val contentLocale: String
   val settingsAccountSectionHeader: String

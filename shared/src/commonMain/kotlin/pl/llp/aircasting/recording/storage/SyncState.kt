@@ -15,10 +15,13 @@ sealed interface SyncState {
 
   data object Uploading : SyncState
 
-  /** [unplug]: AirBeam3 and Mini V1 should be unplugged now (legacy's last wizard step). */
-  data class Done(val outcome: SyncOutcome, val unplug: Boolean) : SyncState
+  /** The sync is over. */
+  sealed interface Ended : SyncState
 
-  data class Failed(val reason: SyncFailure) : SyncState
+  /** [unplug]: AirBeam3 and Mini V1 should be unplugged now (legacy's last wizard step). */
+  data class Done(val outcome: SyncOutcome, val unplug: Boolean) : Ended
+
+  data class Failed(val reason: SyncFailure) : Ended
 }
 
 enum class SyncOutcome {

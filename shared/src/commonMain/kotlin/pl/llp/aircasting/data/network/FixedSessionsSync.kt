@@ -42,10 +42,14 @@ class FixedSessionsSync(
       fetchPage = { page -> api.listSessions(token, page).let { it.meta to it.sessions } },
       uuidOf = FixedSessionDto::uuid,
       store = { sessions -> write { sessions.forEach { sync(it) } } },
-    ) ?: return@attempt false
+    ) ?: run {
+      log.i { "fixed_sessions walk incomplete: the list changed during it" }
+      return@attempt false
+    }
     val unseen = withContext(ioDispatcher) { db.fixedSessionQueries.selectStoredFixedUuids().executeAsList() } - seen
     val gone = confirmedGone(unseen) { api.getSession(token, it) }
     write { gone.forEach { sessionQueries.deleteSession(it) } }
+    log.i { "fixed_sessions walk complete: ${seen.size} on the server, ${gone.size} gone" }
     true
   }
 

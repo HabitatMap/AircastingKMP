@@ -1,6 +1,7 @@
 package pl.llp.aircasting.bluetooth
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -62,13 +63,18 @@ class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) 
 
   override var deviceState: DeviceReportedState? = null
 
+  override var mtu: Int? = null
+
   /** What the next [downloadStorage] emits. */
   var storage: List<StorageEvent> = listOf(StorageEvent.Finished)
+  /** [downloadStorage] emits nothing and never ends. */
+  var hangs = false
   var downloads = 0
     private set
 
   override fun downloadStorage(): Flow<StorageEvent> = flow {
     downloads++
+    if (hangs) awaitCancellation()
     storage.forEach { emit(it) }
   }
 
@@ -81,10 +87,12 @@ class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) 
     return discardResult
   }
 
+  var onClear: () -> Unit = {}
   var clears = 0
     private set
 
   override suspend fun clearStorage(): Boolean {
+    onClear()
     clears++
     return true
   }

@@ -14,13 +14,21 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class TrackedPhoneLocationTest {
-  private val fixes = MutableSharedFlow<GeoLocation>()
+  private val fixes = MutableSharedFlow<LocationFix>()
   private val krakow = GeoLocation(50.06, 19.94)
   private val warsaw = GeoLocation(52.23, 21.01)
 
-  private fun CoroutineScope.phone() = TrackedPhoneLocation(fixes, this)
+  private var now = Instant.fromEpochSeconds(0)
+  private val clock = object : Clock {
+    override fun now() = now
+  }
+
+  private fun CoroutineScope.phone() = TrackedPhoneLocation(fixes, this, clock)
 
   @Test
   fun latest_is_the_newest_fix_while_tracking() = runTest {
@@ -29,8 +37,8 @@ class TrackedPhoneLocationTest {
     backgroundScope.launch { phone.track() }
     runCurrent()
 
-    fixes.emit(krakow)
-    fixes.emit(warsaw)
+    fixes.emit(LocationFix(krakow))
+    fixes.emit(LocationFix(warsaw))
     runCurrent()
 
     assertEquals(warsaw, phone.latest())
@@ -42,7 +50,7 @@ class TrackedPhoneLocationTest {
     val phone = backgroundScope.phone()
     val tracking = backgroundScope.launch { phone.track() }
     runCurrent()
-    fixes.emit(krakow)
+    fixes.emit(LocationFix(krakow))
     runCurrent()
     tracking.cancel()
 
@@ -66,7 +74,7 @@ class TrackedPhoneLocationTest {
     val phone = backgroundScope.phone()
     backgroundScope.launch { phone.track() }
     runCurrent()
-    fixes.emit(krakow)
+    fixes.emit(LocationFix(krakow))
     runCurrent()
 
     val fix = backgroundScope.async { phone.awaitFix() }
@@ -81,7 +89,7 @@ class TrackedPhoneLocationTest {
     val phone = backgroundScope.phone()
     val tracking = backgroundScope.launch { phone.track() }
     runCurrent()
-    fixes.emit(warsaw)
+    fixes.emit(LocationFix(warsaw))
     runCurrent()
     tracking.cancel()
     advanceTimeBy(GpsHandOff + GpsHandOff)
@@ -91,7 +99,7 @@ class TrackedPhoneLocationTest {
     runCurrent()
     assertFalse(fix.isCompleted)
 
-    fixes.emit(krakow)
+    fixes.emit(LocationFix(krakow))
     runCurrent()
     assertEquals(krakow, fix.await())
     assertEquals(krakow, phone.latest())
@@ -103,7 +111,7 @@ class TrackedPhoneLocationTest {
     val phone = backgroundScope.phone()
     val wizard = backgroundScope.launch { phone.track() }
     runCurrent()
-    fixes.emit(krakow)
+    fixes.emit(LocationFix(krakow))
     runCurrent()
     wizard.cancel()
     runCurrent()
@@ -121,16 +129,46 @@ class TrackedPhoneLocationTest {
   @Test
   fun fixes_that_end_are_retried_so_a_later_permission_grant_starts_the_gps() = runTest {
     var granted = false
-    val phone = TrackedPhoneLocation(flow { if (granted) emitAll(fixes) }, backgroundScope)
+    val phone = TrackedPhoneLocation(flow { if (granted) emitAll(fixes) }, backgroundScope, clock)
     backgroundScope.launch { phone.track() }
     runCurrent()
 
     granted = true
     advanceTimeBy(FixesRetry)
     runCurrent()
-    fixes.emit(krakow)
+    fixes.emit(LocationFix(krakow))
     runCurrent()
 
     assertEquals(krakow, phone.latest())
+  }
+
+  @Test
+  fun `the last fix is described by its age and accuracy`() = runTest {
+    val phone = backgroundScope.phone()
+    assertNull(phone.lastFix())
+    backgroundScope.launch { phone.track() }
+    runCurrent()
+
+    fixes.emit(LocationFix(krakow, accuracyMeters = 12.0))
+    runCurrent()
+    now += 40.seconds
+
+    assertEquals(FixQuality(age = 40.seconds, accuracyMeters = 12.0), phone.lastFix())
+  }
+
+  /** Standing still can give the very same fix again; the GPS is working, so its age must restart. */
+  @Test
+  fun `an identical fix still counts as a new one`() = runTest {
+    val phone = backgroundScope.phone()
+    backgroundScope.launch { phone.track() }
+    runCurrent()
+    fixes.emit(LocationFix(krakow, accuracyMeters = 12.0))
+    runCurrent()
+    now += 40.seconds
+
+    fixes.emit(LocationFix(krakow, accuracyMeters = 12.0))
+    runCurrent()
+
+    assertEquals(0.seconds, phone.lastFix()?.age)
   }
 }

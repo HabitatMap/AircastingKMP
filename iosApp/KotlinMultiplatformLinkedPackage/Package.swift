@@ -20,6 +20,10 @@ let package = Package(
     .package(
       url: "https://github.com/googlemaps/ios-places-sdk.git",
       exact: "11.2.0"
+    ),
+    .package(
+      url: "https://github.com/getsentry/sentry-cocoa.git",
+      exact: "9.35.0"
     )
   ],
   targets: [
@@ -33,6 +37,10 @@ let package = Package(
         .product(
           name: "GooglePlaces",
           package: "ios-places-sdk"
+        ),
+        .product(
+          name: "Sentry",
+          package: "sentry-cocoa"
         )
       ]
     )

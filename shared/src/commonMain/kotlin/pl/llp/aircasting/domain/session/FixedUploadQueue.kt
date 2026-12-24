@@ -21,6 +21,8 @@ interface FixedUploadQueue {
 
   suspend fun count(sessionUuid: String): Long
 
+  suspend fun countAll(): Long
+
   /** Forget everything queued for [sessionUuid]. */
   suspend fun drop(sessionUuid: String)
 }

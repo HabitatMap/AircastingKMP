@@ -7,4 +7,11 @@ CURRENT_PROJECT_VERSION=1
 MARKETING_VERSION=1.0
 OTHER_LDFLAGS = $(inherited) -lsqlite3
 
+// Picks the server and the Sentry environment (AppEnvironment.kt)
+APP_ENVIRONMENT[config=Debug] = debug
+APP_ENVIRONMENT[config=QA] = qa
+APP_ENVIRONMENT[config=Release] = release
+// The Kotlin Gradle plugin only knows the names Debug and Release
+KOTLIN_FRAMEWORK_BUILD_TYPE[config=QA] = release
+
 #include? "Secrets.xcconfig"

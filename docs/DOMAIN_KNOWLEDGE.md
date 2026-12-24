@@ -1026,7 +1026,7 @@ first offline launch). Server floats are rounded to the integer columns.
 - **Signed-in user** — legacy `Settings.login()` stores `profile_name`, `email` and
   `auth_token` together, from the sign-in/sign-up response; screens read them locally (Settings
   header, "is this my session" in `SearchFollowViewModel` compares `session.username` with
-  `profile_name`, crash reporting registers the email). Legacy `Settings.logout()` wipes **every**
+  `profile_name`, crash reporting registers the email — the rewrite does not, see `docs/DIAGNOSTICS.md`). Legacy `Settings.logout()` wipes **every**
   key except `backend_url`/`backend_port`, so it also resets all user toggles.
   **Rewrite** (`data/auth/AuthSession.kt`, *decided 2026-10-28*): `StoredAuthSession` keeps
   the token and the `AccountProfile` under the same three legacy key names, as one

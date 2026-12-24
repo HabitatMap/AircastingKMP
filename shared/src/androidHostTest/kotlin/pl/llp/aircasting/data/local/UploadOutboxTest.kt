@@ -52,6 +52,18 @@ class UploadOutboxTest {
     assertEquals(listOf(m), outbox.pending("33333333-3333-3333-3333-333333333333", 10))
   }
 
+  @Test
+  fun `countPending counts what is still to send`() = runTest {
+    val stream = seedStream()
+    val sent = Measurement(stream, t0, 12.0)
+    measurements.insertRecorded(listOf(sent, Measurement(stream, t0 + 1.seconds, 13.0)))
+    assertEquals(2, outbox.countPending())
+
+    outbox.acknowledge(listOf(sent))
+
+    assertEquals(1, outbox.countPending())
+  }
+
   /**
    * The safety property the whole design exists for: downloaded / explored / fixed data
    * goes through insertAll and must never become upload work.

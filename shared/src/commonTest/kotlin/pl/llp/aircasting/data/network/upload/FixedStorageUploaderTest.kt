@@ -139,5 +139,6 @@ private class FakeFixedUploadQueue : FixedUploadQueue {
     rows.filter { it.sessionUuid == sessionUuid && it.sensorName in sensorNames }.sortedBy { it.time }.take(limit)
   override suspend fun acknowledge(readings: List<FixedReading>) { rows -= readings.toSet() }
   override suspend fun count(sessionUuid: String) = rows.count { it.sessionUuid == sessionUuid }.toLong()
+  override suspend fun countAll() = rows.size.toLong()
   override suspend fun drop(sessionUuid: String) { rows.removeAll { it.sessionUuid == sessionUuid } }
 }

@@ -40,6 +40,10 @@ class LocalFixedUploadQueue(
     queries.countBySession(sessionUuid).executeAsOne()
   }
 
+  override suspend fun countAll(): Long = withContext(ioDispatcher) {
+    queries.countAll().executeAsOne()
+  }
+
   override suspend fun drop(sessionUuid: String): Unit = withContext(ioDispatcher) {
     queries.deleteBySession(sessionUuid)
   }

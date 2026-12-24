@@ -194,8 +194,20 @@ object FrStrings : Strings {
   override val settingsAppTitle = "Réglages de l'application"
   override val settingsAppSubtitle = "Langue, notifications, confidentialité"
   override val settingsHelpTitle = "Aide"
-  override val settingsHelpSubtitle = "FAQ, ressources"
+  override val settingsHelpSubtitle = "FAQ, ressources, signaler un problème"
   override val helpSectionActions = "Actions AirCasting"
+  override val reportProblemTitle = "Signaler un problème"
+  override val reportProblemSubtitle = "Envoyez-nous un message et le journal de l'application"
+  override val reportProblemExplainer =
+    "Dites-nous ce qui n'a pas fonctionné. Le journal récent de l'application et des détails sur vos " +
+      "dernières sessions accompagnent votre message, pour nous aider à trouver la cause."
+  override val reportProblemNoteLabel = "Ce qui s'est passé"
+  override fun reportProblemIncludeEmail(email: String) =
+    "Joindre mon adresse e-mail ($email) pour recevoir une réponse"
+  override val reportProblemSend = "Envoyer"
+  override val reportProblemSentTitle = "Merci"
+  override val reportProblemSent =
+    "Votre signalement est envoyé. Si vous êtes hors ligne, il partira dès votre retour en ligne."
   override val contentLocale = "fr"
 
   override val settingsAccountSectionHeader = "COMPTE"

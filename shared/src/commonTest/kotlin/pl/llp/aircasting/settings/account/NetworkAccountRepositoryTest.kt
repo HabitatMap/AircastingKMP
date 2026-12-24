@@ -37,6 +37,13 @@ class NetworkAccountRepositoryTest {
   }
 
   @Test
+  fun `the profile keeps the account id`() = runTest {
+    val json = """{"id": 42, "email": "a@example.com", "username": "a", "authentication_token": "tok-123"}"""
+
+    assertEquals(42L, repository(json, token = "tok-123") { }.profile().id)
+  }
+
+  @Test
   fun password_reset_posts_the_login_wrapped_in_user() = runTest {
     var body: String? = null
     var path: String? = null

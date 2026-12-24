@@ -45,6 +45,7 @@ class StoredAuthSession(private val settings: Settings) : AuthSession {
     settings.remove(KeyToken)
     settings.remove(KeyName)
     settings.remove(KeyEmail)
+    settings.remove(KeyAccountId)
     _state.value = AuthState.SignedOut
   }
 }
@@ -53,6 +54,8 @@ class StoredAuthSession(private val settings: Settings) : AuthSession {
 private const val KeyToken = "auth_token"
 private const val KeyName = "profile_name"
 private const val KeyEmail = "email"
+// Ours: legacy keeps no account id.
+private const val KeyAccountId = "account_id"
 
 private fun Settings.readState(): AuthState {
   val token = getStringOrNull(KeyToken) ?: return AuthState.SignedOut
@@ -62,12 +65,13 @@ private fun Settings.readState(): AuthState {
 private fun Settings.readProfile(): AccountProfile? {
   val name = getStringOrNull(KeyName) ?: return null
   val email = getStringOrNull(KeyEmail) ?: return null
-  return AccountProfile(name, email)
+  return AccountProfile(name, email, getLongOrNull(KeyAccountId))
 }
 
 private fun Settings.putProfile(profile: AccountProfile) {
   putString(KeyName, profile.name)
   putString(KeyEmail, profile.email)
+  profile.id?.let { putLong(KeyAccountId, it) } ?: remove(KeyAccountId)
 }
 
 val AuthState.isSignedIn: Boolean get() = this is AuthState.SignedIn

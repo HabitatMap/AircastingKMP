@@ -23,5 +23,7 @@ fun HelpRoute(onBack: () -> Unit) {
     onBack = onBack,
     onOpen = uriHandler::openUri,
     onRetry = { vm.load(locale) },
+    accountEmail = vm.accountEmail,
+    onReportProblem = vm::reportProblem,
   )
 }

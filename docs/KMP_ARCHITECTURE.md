@@ -270,6 +270,18 @@ status transitions) move into `:domain`.
   lands relative to `shared/`, move it into `iosApp/`). Build with `xcodebuild -scheme`, not
   `-target` — `-target` can't find SwiftPM module maps. Return semantic threshold **levels** from shared code; resolve colors
   in the UI.
+- **"Missing package product 'KotlinMultiplatformLinkedPackage'" when running iOS from Android
+  Studio** means a Swift package failed to download, not that the project is broken. Seen with
+  Studio 2026.1.2 and Xcode 26.6: Xcode's git service rejects Studio's helper process ("Communication
+  with the service was interrupted" in the build log), so Studio can't fetch a package it doesn't
+  have yet. Expect it after adding or bumping anything in `swiftPMDependencies`, or on a new machine.
+  Studio keeps its own DerivedData, so building in Xcode doesn't help. Let `xcodebuild` download
+  the packages into Studio's folder, then run again (if several folders match, use the one whose
+  `info.plist` points at this checkout):
+  ```
+  xcodebuild -resolvePackageDependencies -project iosApp/iosApp.xcodeproj -scheme iosApp \
+    -derivedDataPath ~/Library/Caches/Google/AndroidStudio<version>/DerivedData/iosApp-<hash>
+  ```
 - Navigation: **shared** Compose navigation (Navigation Compose Multiplatform) owns the back
   stack on both platforms. The SwiftUI shell keeps only the tab bar and presents the
   Compose-owned stacks — see §6.1 and §6.2. ~~On iOS navigation is native.~~ *(superseded

@@ -53,6 +53,7 @@ class StorageSyncer(
   private val savedSession: SavedSessionCheck,
   /** Only for [finish]'s fallback: a session with no readings at all ends now (legacy). */
   private val clock: Clock = Clock.System,
+  private val activity: SyncActivity = SyncActivity(),
 ) {
   private val log = Logger.withTag("StorageSync")
 
@@ -77,6 +78,8 @@ class StorageSyncer(
       ?: return fail(SyncFailure.NotConnected)
     if (recording.first()) return fail(SyncFailure.SessionRecording)
 
+    log.i { "Sync started on $device" }
+    activity.phase.value = SyncActivity.Starting
     keepAwake.acquire()
     host.start()
     try {
@@ -89,15 +92,20 @@ class StorageSyncer(
         SavedSession.DiscardFailed -> return fail(SyncFailure.Download(DownloadFailure.Rejected))
         SavedSession.OnPhone, null -> Unit
       }
-      val outcome = downloadAndImport(device) ?: return
-      if (finishing != null && outcome != SyncOutcome.KeptCorrupted) finish(finishing)
-      _state.value = SyncState.Done(outcome, unplug = device !is AirBeamDevice.Mini.V2)
+      when (val end = downloadAndReport(device)) {
+        is SyncState.Failed -> fail(end.reason)
+        is SyncState.Done -> {
+          if (finishing != null && end.outcome != SyncOutcome.KeptCorrupted) finish(finishing)
+          _state.value = end
+        }
+      }
     } finally {
       keepAwake.release()
       withContext(NonCancellable) {
         link.disconnect()
         host.stop()
       }
+      activity.phase.value = SyncActivity.Off
     }
   }
 
@@ -109,8 +117,45 @@ class StorageSyncer(
     sessions.finish(uuid, last ?: clock.now())
   }
 
-  /** Null when the download failed ([state] says why). */
-  private suspend fun downloadAndImport(device: AirBeamDevice): SyncOutcome? {
+  /** Logs what the sync did, however it ended, and reports what shouldn't have happened. */
+  private suspend fun downloadAndReport(device: AirBeamDevice): SyncState.Ended {
+    val report = SyncReport(estimate = if (device is AirBeamDevice.Mini.V2) estimate() else null)
+    var ending = "Interrupted" // stays when the user leaves the wizard, or something throws
+    val end = try {
+      downloadAndImport(device, report).also {
+        ending = when (it) {
+          is SyncState.Done -> "${it.outcome}"
+          is SyncState.Failed -> "Failed ${it.reason}"
+        }
+      }
+    } finally {
+      log.i { report.line(ending) }
+    }
+    reportFault(end, report)
+    return end
+  }
+
+  /**
+   * Errors for the endings we'd want to fix, so each reaches Sentry by itself. A constant text and a call
+   * site each keeps them separate issues; the numbers are in the summary, logged just before. A lost link or
+   * a failed upload is expected and stays a warning; a refused discard or clear is reported by the connection.
+   */
+  private fun reportFault(end: SyncState.Ended, report: SyncReport) {
+    when (end) {
+      is SyncState.Failed -> when ((end.reason as? SyncFailure.Download)?.reason) {
+        DownloadFailure.Timeout -> log.e { "AirBeam stopped sending its storage" }
+        DownloadFailure.Rejected -> log.e { "AirBeam refused to send its storage" }
+        else -> Unit
+      }
+      is SyncState.Done -> when {
+        end.outcome == SyncOutcome.KeptCorrupted -> log.e { "Too many corrupt lines; storage kept" }
+        end.outcome == SyncOutcome.Cleared && report.mobile.skipped > 0 ->
+          log.e { "Storage cleared with mobile readings that had nowhere to go" }
+      }
+    }
+  }
+
+  private suspend fun downloadAndImport(device: AirBeamDevice, report: SyncReport): SyncState.Ended {
     val gate = CorruptionGate()
     val mobile = MobileStorageImporter(sessions, streams, measurements, phoneLocation)
     val fixed = FixedStorageImporter(sessions, fixedQueue)
@@ -125,18 +170,25 @@ class StorageSyncer(
     }
     showProgress()
 
+    activity.phase.value = SyncActivity.downloading()
     link.downloadStorage().collect { event ->
       gate.observe(event)
+      report.observe(event)
       when (event) {
-        is StorageEvent.StepStarted -> progress = progress.copy(step = event.step, lines = 0, reportedLines = event.reportedCount)
+        is StorageEvent.StepStarted -> {
+          activity.phase.value = SyncActivity.downloading(event.step)
+          progress = progress.copy(step = event.step, lines = 0, reportedLines = event.reportedCount)
+        }
         is StorageEvent.Record -> {
-          if (event.step.isFixed) fixed.import(event.record) else mobile.import(event.record)
+          if (event.step.isFixed) report.fixedQueued += fixed.import(event.record) else mobile.import(event.record)
+          report.mobile = mobile.count
           progress = progress.copy(lines = progress.lines + 1)
         }
         is StorageEvent.Corrupt -> progress = progress.copy(lines = progress.lines + 1)
         is StorageEvent.SizeReported -> progress = progress.copy(fileSizeBytes = event.fileSizeBytes)
         is StorageEvent.Readings -> {
-          importV2(session, event.readings, mobile, fixed)
+          importV2(session, event.readings, mobile, fixed, report)
+          report.mobile = mobile.count
           progress = progress.copy(receivedBytes = progress.receivedBytes + V2SyncEstimate.chunkBytes(event.records))
         }
         StorageEvent.Finished, is StorageEvent.Failed -> end = event
@@ -146,21 +198,25 @@ class StorageSyncer(
 
     val failed = end as? StorageEvent.Failed
     if (failed != null || end == null) {
-      fail(SyncFailure.Download(failed?.reason ?: DownloadFailure.LinkLost))
-      return null
+      return SyncState.Failed(SyncFailure.Download(failed?.reason ?: DownloadFailure.LinkLost))
     }
 
     _state.value = SyncState.Uploading
-    return when {
-      gate.failedSteps.isNotEmpty() -> {
-        log.w { "Corrupt steps ${gate.failedSteps}; storage kept" }
-        uploadFixed(fixed.queued)
-        SyncOutcome.KeptCorrupted
-      }
-      !uploadFixed(fixed.queued) -> SyncOutcome.UploadPending
-      !link.clearStorage() -> SyncOutcome.NotCleared
+    activity.phase.value = SyncActivity.Uploading
+    val uploaded = uploadFixed(fixed.queued)
+    report.fixedLeft = fixed.queued.sumOf { fixedQueue.count(it) }
+    val outcome = when {
+      gate.failedSteps.isNotEmpty() -> SyncOutcome.KeptCorrupted
+      !uploaded -> SyncOutcome.UploadPending
+      !clearStorage() -> SyncOutcome.NotCleared
       else -> SyncOutcome.Cleared
     }
+    return SyncState.Done(outcome, unplug = device !is AirBeamDevice.Mini.V2)
+  }
+
+  private suspend fun clearStorage(): Boolean {
+    activity.phase.value = SyncActivity.Clearing
+    return link.clearStorage()
   }
 
   /** Mini V2 says mobile vs fixed only through the local session's type. */
@@ -169,9 +225,10 @@ class StorageSyncer(
     readings: List<SensorReading>,
     mobile: MobileStorageImporter,
     fixed: FixedStorageImporter,
+    report: SyncReport,
   ) {
     when (session?.type) {
-      SessionType.FIXED -> fixed.import(session.uuid, readings)
+      SessionType.FIXED -> report.fixedQueued += fixed.import(session.uuid, readings)
       SessionType.MOBILE -> mobile.import(session.uuid, readings)
       null -> log.w { "Mini V2 readings without a saved session; dropped" }
     }

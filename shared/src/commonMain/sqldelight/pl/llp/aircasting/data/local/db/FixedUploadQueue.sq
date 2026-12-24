@@ -30,6 +30,16 @@ SELECT COUNT(*)
 FROM fixed_upload_queue
 WHERE session_uuid = :sessionUuid;
 
+countAll:
+SELECT COUNT(*)
+FROM fixed_upload_queue;
+
+-- For a problem report.
+summary:
+SELECT session_uuid, COUNT(*) AS readings, MIN(time) AS oldest, MAX(time) AS newest
+FROM fixed_upload_queue
+GROUP BY session_uuid;
+
 acknowledge:
 DELETE FROM fixed_upload_queue
 WHERE session_uuid = :sessionUuid AND sensor_name = :sensorName AND time = :time;

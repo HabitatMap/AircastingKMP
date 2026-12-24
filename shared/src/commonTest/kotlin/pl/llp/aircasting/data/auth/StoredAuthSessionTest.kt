@@ -96,8 +96,19 @@ class StoredAuthSessionTest {
     assertEquals(AuthState.SignedIn("tok-456", Bob), session.state.value)
     assertEquals(AuthState.SignedIn("tok-456", Bob), StoredAuthSession(settings).state.value)
   }
+
+  @Test
+  fun `a profile saved by a build without account ids still loads`() {
+    val settings = MapSettings().apply {
+      putString("auth_token", "tok-123")
+      putString("profile_name", "jane")
+      putString("email", "jane@example.com")
+    }
+
+    assertEquals(AuthState.SignedIn("tok-123", Jane.copy(id = null)), StoredAuthSession(settings).state.value)
+  }
 }
 
 private val Bob = AccountProfile(name = "bob", email = "bob@example.com")
-private val Jane = AccountProfile(name = "jane", email = "jane@example.com")
-private val Renamed = AccountProfile(name = "jane_doe", email = "jane@example.com")
+private val Jane = AccountProfile(name = "jane", email = "jane@example.com", id = 7)
+private val Renamed = AccountProfile(name = "jane_doe", email = "jane@example.com", id = 7)

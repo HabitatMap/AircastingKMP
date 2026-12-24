@@ -19,7 +19,7 @@ import pl.llp.aircasting.domain.GeoLocation
 
 /** 1 s high-accuracy fixes, as legacy `LocationHelper.createLocationRequest`. Ends at once without permission. */
 @SuppressLint("MissingPermission") // checked below
-fun androidLocationFixes(context: Context): Flow<GeoLocation> = callbackFlow {
+fun androidLocationFixes(context: Context): Flow<LocationFix> = callbackFlow {
   if (!hasLocationPermission(context)) {
     Logger.withTag("PhoneLocation").w { "No location permission; measurements fall back to the last fix" }
     close()
@@ -28,7 +28,9 @@ fun androidLocationFixes(context: Context): Flow<GeoLocation> = callbackFlow {
   val client = LocationServices.getFusedLocationProviderClient(context)
   val callback = object : LocationCallback() {
     override fun onLocationResult(result: LocationResult) {
-      result.lastLocation?.let { trySend(GeoLocation(it.latitude, it.longitude)) }
+      result.lastLocation?.let {
+        trySend(LocationFix(GeoLocation(it.latitude, it.longitude), it.accuracy.toDouble().takeIf { _ -> it.hasAccuracy() }))
+      }
     }
   }
   client.requestLocationUpdates(

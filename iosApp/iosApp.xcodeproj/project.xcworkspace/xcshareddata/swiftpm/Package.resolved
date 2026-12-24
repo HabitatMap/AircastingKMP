@@ -1,5 +1,5 @@
 {
-  "originHash" : "3c8ac6eb25211fc93ff04f51ceab320bfc7451b22850ea209e275ceb4a4527e2",
+  "originHash" : "6e7bb9e8ebc5377123f8f7c319cbc3f1cb217480bffebd7ca6453b958721455f",
   "pins" : [
     {
       "identity" : "ios-maps-sdk",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "106f3d85e9fb1ef7bd953b34a50897ce28f51e13",
         "version" : "11.2.0"
+      }
+    },
+    {
+      "identity" : "sentry-cocoa",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-cocoa.git",
+      "state" : {
+        "revision" : "485e0622e00d60d71eb6b519822188e2eb7c29e3",
+        "version" : "9.35.0"
       }
     }
   ],

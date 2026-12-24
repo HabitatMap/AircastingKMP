@@ -59,6 +59,7 @@ fun AppNavHost(onRequestLocation: () -> Unit = {}) {
   }
   // Hoisted out of the shell so a started session can land the user on Active.
   var tab by rememberSaveable { mutableStateOf(AppTab.Home) }
+  LogScreens(nav, tab)
   NavHost(
     navController = nav,
     startDestination = startEntry.route,

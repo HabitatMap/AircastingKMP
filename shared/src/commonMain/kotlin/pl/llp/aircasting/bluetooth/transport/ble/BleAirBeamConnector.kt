@@ -136,7 +136,7 @@ class BleAirBeamConnector() : AirBeamConnector {
       val readings = peripheral.readings(target.device, linkScope, downloading)
       val battery = peripheral.batteryLevels(target.device)
       val deviceState = if (target.device is AirBeamDevice.Mini.V2) settleV2(peripheral, linkScope) else null
-      ConnectResult.Connected(BleConnection(peripheral, target.device, readings, battery, deviceState, downloading))
+      ConnectResult.Connected(BleConnection(peripheral, target.device, readings, battery, deviceState, downloading, negotiatedMtu))
     } catch (cancel: CancellationException) {
       peripheral.release()
       throw cancel
@@ -225,6 +225,7 @@ private class BleConnection(
   override val battery: Flow<Int>,
   override val deviceState: StateFlow<DeviceReportedState>?,
   private val downloading: MutableStateFlow<Boolean>,
+  override val mtu: Int,
 ) : AirBeamConnection {
   private val _status = MutableStateFlow(ConnectionStatus.Ready)
   override val status: StateFlow<ConnectionStatus> = _status.asStateFlow()

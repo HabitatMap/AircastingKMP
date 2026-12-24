@@ -19,6 +19,20 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
 - Android app: `./gradlew :androidApp:assembleDebug`
 - iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
 
+### Environments
+
+| Build | Server | Sentry environment | Android | iOS |
+|---|---|---|---|---|
+| Debug | experimental.aircasting.org | `debug` | `assembleDebug` | scheme `iosApp`, Run |
+| QA | experimental.aircasting.org | `qa` | `assembleQa` | scheme `iosApp QA`, Run or Archive |
+| Release | aircasting.org | `release` | `assembleRelease` | scheme `iosApp`, Archive |
+
+QA is the release build on the experimental server, tested before each release. The servers are in
+[`AppEnvironment`](./shared/src/commonMain/kotlin/pl/llp/aircasting/AppEnvironment.kt).
+
+All three share one application id, so one replaces another on a phone, and an update keeps its data and
+sign-in. Uninstall the app before switching between servers.
+
 ### Google Maps / Places keys (Android)
 
 Put `MAPS_API_KEY` and `PLACES_API_KEY` in `local.properties`. Both keys only accept requests from the

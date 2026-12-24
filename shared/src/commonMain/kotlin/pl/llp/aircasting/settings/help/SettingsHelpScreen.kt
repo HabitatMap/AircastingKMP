@@ -1,7 +1,6 @@
 package pl.llp.aircasting.settings.help
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,6 +10,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,33 +31,43 @@ fun SettingsHelpScreen(
   onBack: () -> Unit,
   onOpen: (url: String) -> Unit,
   onRetry: () -> Unit,
+  accountEmail: String?,
+  onReportProblem: (note: String, includeEmail: Boolean) -> Unit,
 ) {
   val strings = LocalStrings.current
+  var reporting by remember { mutableStateOf(false) }
   SettingsScaffold(title = strings.title(SettingsRoute.Help), onBack = onBack) { padding ->
-    Box(Modifier.fillMaxSize().padding(padding)) {
+    // Same scroll/padding/spacing as SettingsAppScreen.
+    Column(
+      Modifier
+        .fillMaxSize()
+        .padding(padding)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 24.dp)
+        .padding(bottom = 40.dp),
+      verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+      // Outside the server-driven links: reporting must work when they fail to load, e.g. offline.
+      SettingsSection(header = null) {
+        SettingsLinkRow(strings.reportProblemTitle, subtitle = strings.reportProblemSubtitle) { reporting = true }
+      }
       when (state) {
-        HelpScreenState.Loading -> LoadingSpinner(Modifier.align(Alignment.Center))
+        HelpScreenState.Loading -> LoadingSpinner(Modifier.align(Alignment.CenterHorizontally))
         HelpScreenState.Error -> Column(
-          Modifier.align(Alignment.Center),
+          Modifier.align(Alignment.CenterHorizontally),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
           Text(strings.errorTitle, style = MaterialTheme.typography.bodyLarge)
           TextButton(onClick = onRetry) { Text(strings.errorRetry) }
         }
-        // Same scroll/padding/spacing as SettingsAppScreen.
-        is HelpScreenState.Content -> Column(
-          Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 40.dp),
-          verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
+        is HelpScreenState.Content -> {
           LinkSection(strings.settingsHelpTitle, state.links.help, onOpen)
           LinkSection(strings.helpSectionActions, state.links.actions, onOpen)
         }
       }
     }
   }
+  if (reporting) ReportProblemDialog(accountEmail, onSend = onReportProblem, onDismiss = { reporting = false })
 }
 
 @Composable

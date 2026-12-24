@@ -1,13 +1,18 @@
 package pl.llp.aircasting.recording
 
+import co.touchlab.kermit.Severity
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import pl.llp.aircasting.bluetooth.AirBeamDevice
 import pl.llp.aircasting.bluetooth.ConfigResult
 import pl.llp.aircasting.bluetooth.DeviceId
 import pl.llp.aircasting.bluetooth.DiscoveredAirBeam
 import pl.llp.aircasting.bluetooth.FakeAirBeamLink
 import pl.llp.aircasting.bluetooth.SessionConfig
+import pl.llp.aircasting.diagnostics.RecordedLog
 import pl.llp.aircasting.domain.GeoLocation
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -20,7 +25,14 @@ class FixedSessionStarterTest {
   private val link = FakeAirBeamLink()
   private val registered = mutableListOf<NewFixedSession>()
   private var registration: RegisteredFixedSession? = REGISTERED
-  private var createFails = false
+  private var createFailure: Exception? = null
+  private val logged = RecordedLog("FixedSessionStarter")
+
+  @BeforeTest
+  fun listenToTheLog() = logged.start()
+
+  @AfterTest
+  fun stopListening() = logged.stop()
 
   private val refreshed = mutableListOf<Uuid>()
 
@@ -29,7 +41,7 @@ class FixedSessionStarterTest {
     zoneOffsetHours = { 2 },
     register = { session ->
       registered += session
-      if (createFails) error("500 from the backend")
+      createFailure?.let { throw it }
       registration
     },
     refresh = { refreshed += it },
@@ -133,11 +145,24 @@ class FixedSessionStarterTest {
 
   @Test
   fun a_failed_create_never_touches_the_device() = runTest {
-    createFails = true
+    createFailure = IllegalStateException("500 from the backend")
 
     assertEquals(FixedStartResult.ServerError, starter.start(MINI_V2, DETAILS, OUTDOOR, WIFI))
     assertTrue(link.configured.isEmpty())
+    assertEquals(1, logged.at(Severity.Error).size)
   }
+
+  /** An Error would reach Sentry with the exception's message, which can name a custom data server. */
+  @Test
+  fun a_create_that_fails_offline_is_only_a_warning() = runTest {
+    createFailure = IOException("Unable to resolve host")
+
+    assertEquals(FixedStartResult.ServerError, starter.start(MINI_V2, DETAILS, OUTDOOR, WIFI))
+    assertTrue(link.configured.isEmpty())
+    assertEquals(1, logged.at(Severity.Warn).size)
+    assertEquals(emptyList(), logged.at(Severity.Error))
+  }
+
   /** V1 firmware uploads to the realtime API as the user, so it gets the user's token, not v3's session token. */
   @Test
   fun an_ab3_uploads_as_the_user_with_the_phones_zone_offset() = runTest {

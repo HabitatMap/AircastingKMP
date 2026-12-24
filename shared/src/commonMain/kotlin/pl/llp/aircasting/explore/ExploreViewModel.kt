@@ -176,7 +176,7 @@ class ExploreViewModel(
   } catch (e: CancellationException) {
     throw e
   } catch (e: Exception) {
-    log.w(e) { "Map fetch failed for $viewport" }
+    log.w(e) { "Map fetch failed" }
     null
   }
 

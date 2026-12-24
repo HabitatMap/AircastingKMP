@@ -86,6 +86,17 @@ class RecordingEngineTest {
     )
   }
 
+  @Test
+  fun recordingUuid_names_the_session_only_while_it_records() = runTest {
+    assertEquals(null, engine.recordingUuid.first())
+
+    engine.start(miniV2, details)
+    assertEquals(link.configured.single().uuid.toString(), engine.recordingUuid.first())
+
+    engine.stop()
+    assertEquals(null, engine.recordingUuid.first())
+  }
+
   /** AB3 hardware run (2026-10-22): without a location it sends a reading set only every ~21 s. */
   @Test
   fun start_hands_the_airbeam_the_latest_phone_fix() = runTest {

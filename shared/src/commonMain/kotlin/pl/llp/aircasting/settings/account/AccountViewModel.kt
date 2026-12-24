@@ -40,7 +40,7 @@ class AccountViewModel(
           return@launch
         }
         // Network, 5xx, or the missing-token invariant violation.
-        log.e(it) { "profile load failed" }
+        log.w(it) { "profile load failed" }
         // A shown profile beats an error screen; only an empty screen becomes Error.
         _state.update { s -> s as? AccountScreenState.Content ?: AccountScreenState.Error }
       }
@@ -74,7 +74,7 @@ class AccountViewModel(
     runCatching { repository.changePassword(current, new) }
       .onSuccess { cancelPasswordChange() }
       .onFailure {
-        log.e(it) { "password change failed" }
+        log.w(it) { "password change failed" }
         showPasswordErrors(it.toPasswordErrors())
       }
   }
@@ -87,14 +87,14 @@ class AccountViewModel(
     runCatching { repository.requestAccountDeletion() }
       .onSuccess { updateDeletion { Deletion.AwaitingCode() } }
       // Stay on the confirmation: no code was mailed, so asking for one would strand the user.
-      .onFailure { log.e(it) { "deletion code request failed" } }
+      .onFailure { log.w(it) { "deletion code request failed" } }
   }
 
   fun submitDeletionCode(code: String) = viewModelScope.launch {
     runCatching { repository.confirmAccountDeletion(code) }
       .onSuccess { _sessionEnded.emit(Unit) }
       .onFailure {
-        log.e(it) { "deletion confirmation rejected" }
+        log.w(it) { "deletion confirmation rejected" }
         updateDeletion { Deletion.AwaitingCode(isRejected = true) }
       }
   }
@@ -117,7 +117,7 @@ class AccountViewModel(
     }
       .onSuccess { _state.value = AccountScreenState.Content(it) }
       .onFailure {
-        log.e(it) { "profile update failed" }
+        log.w(it) { "profile update failed" }
         updateContent { c -> c.copy(edit = edit.copy(error = it.toEditError(edit.field))) }
       }
   }

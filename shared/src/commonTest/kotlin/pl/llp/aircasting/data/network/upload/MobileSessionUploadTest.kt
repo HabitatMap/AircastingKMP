@@ -1,5 +1,6 @@
 package pl.llp.aircasting.data.network.upload
 
+import co.touchlab.kermit.Severity
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -24,6 +25,7 @@ import pl.llp.aircasting.data.auth.AccountProfile
 import pl.llp.aircasting.data.auth.StoredAuthSession
 import pl.llp.aircasting.data.network.MobileSessionsApi
 import pl.llp.aircasting.data.network.createAircastingHttpClient
+import pl.llp.aircasting.diagnostics.RecordedLog
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.domain.session.Measurement
 import pl.llp.aircasting.domain.session.MeasurementStream
@@ -33,6 +35,8 @@ import pl.llp.aircasting.domain.session.Session
 import pl.llp.aircasting.domain.session.SessionRepository
 import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.domain.session.SessionType
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -45,6 +49,7 @@ class MobileSessionUploadTest {
 
   private val requests = mutableListOf<HttpRequestData>()
   private var createStatus = HttpStatusCode.Created
+  private var createdJson = CREATED_JSON
   private val outbox = FakeUploadOutbox()
   private val noteOutbox = FakeNoteOutbox()
   private val sessions = FakeSessionRepository(SESSION)
@@ -64,6 +69,13 @@ class MobileSessionUploadTest {
       ),
     )
   )
+  private val logged = RecordedLog("SessionUpload")
+
+  @BeforeTest
+  fun listenToTheLog() = logged.start()
+
+  @AfterTest
+  fun stopListening() = logged.stop()
 
   @Test
   fun creates_the_session_with_every_stream_and_writes_back_sensor_type_ids() = runTest {
@@ -202,6 +214,21 @@ class MobileSessionUploadTest {
     assertEquals(listOf("edited 1", "purged 2"), noteOutbox.log)
   }
 
+  /** The loop comes back every minute while recording, and each Error uploads the log files to Sentry. */
+  @Test
+  fun streams_left_without_sensor_type_id_are_one_error_per_session() = runTest {
+    createdJson = """{"share_url": "https://aircasting.org/s/ab12c", "streams": []}"""
+    val upload = upload()
+
+    upload.upload(UUID)
+    upload.upload(UUID)
+
+    assertEquals(
+      listOf("$UUID: server assigned no sensor_type_id to AirBeamMini-PM2.5, AirBeamMini-PM1"),
+      logged.at(Severity.Error),
+    )
+  }
+
   @Test
   fun signed_out_sends_nothing() = runTest {
     upload(token = null).upload(UUID)
@@ -213,7 +240,7 @@ class MobileSessionUploadTest {
       requests += request
       when (request.url.encodedPath) {
         CREATE_PATH ->
-          if (createStatus == HttpStatusCode.Created) respond(CREATED_JSON, createStatus, JSON_HEADERS)
+          if (createStatus == HttpStatusCode.Created) respond(createdJson, createStatus, JSON_HEADERS)
           else respondError(createStatus)
         "/api/v3/mobile_sessions/$UUID" -> respond(SHOW_JSON, HttpStatusCode.OK, JSON_HEADERS)
         NOTES_PATH -> respond(NOTE_JSON, HttpStatusCode.Created, JSON_HEADERS)

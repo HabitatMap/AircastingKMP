@@ -32,6 +32,9 @@ class LocalUploadOutbox(
       }
     }
 
+  override suspend fun countPending(): Long =
+    withContext(ioDispatcher) { queries.countPending().executeAsOne() }
+
   override fun observeSessionsWithPending(): Flow<List<String>> =
     queries.selectSessionsWithPending().asFlow().mapToList(ioDispatcher)
 

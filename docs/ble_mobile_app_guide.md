@@ -1,4 +1,4 @@
-Compile Kotlin sources only. Do not mind local.properties or google-services.json missing
+Compile Kotlin sources only. Do not mind local.properties missing
 
 # Airbeam Mini V2 Firmware: Android App Integration Guide
 

@@ -14,6 +14,7 @@ import pl.llp.aircasting.home.IosLocationProvider
 import pl.llp.aircasting.home.LocationProvider
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
+import org.koin.dsl.binds
 import org.koin.dsl.module
 import pl.llp.aircasting.AppVersion
 import pl.llp.aircasting.bluetooth.BluetoothRadio
@@ -27,6 +28,7 @@ import pl.llp.aircasting.explore.PlaceSearch
 import pl.llp.aircasting.recording.BackgroundSessionHost
 import pl.llp.aircasting.recording.IdleTimerKeepAwake
 import pl.llp.aircasting.recording.KeepAwake
+import pl.llp.aircasting.recording.GpsMonitor
 import pl.llp.aircasting.recording.PhoneLocation
 import pl.llp.aircasting.recording.TrackedPhoneLocation
 import pl.llp.aircasting.recording.iosLocationFixes
@@ -43,7 +45,8 @@ actual fun platformModule() = module {
   single<BluetoothRadio> { IosBluetoothRadio() }
   single<LocationProvider> { IosLocationProvider() }
   single<DatabaseDriverFactory> { IosDatabaseDriverFactory() }
-  single<PhoneLocation> { TrackedPhoneLocation(iosLocationFixes(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+  single { TrackedPhoneLocation(iosLocationFixes(), CoroutineScope(SupervisorJob() + Dispatchers.Default), get()) }
+    .binds(arrayOf(PhoneLocation::class, GpsMonitor::class))
   // bluetooth-central + location background modes keep the process alive; nothing to start.
   single<BackgroundSessionHost> {
     object : BackgroundSessionHost {

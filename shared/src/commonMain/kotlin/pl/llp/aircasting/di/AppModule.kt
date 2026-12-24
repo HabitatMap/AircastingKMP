@@ -1,6 +1,7 @@
 package pl.llp.aircasting.di
 
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +37,6 @@ import pl.llp.aircasting.data.auth.StoredAuthSession
 import pl.llp.aircasting.data.network.AccountApi
 import pl.llp.aircasting.data.network.AppConfigApi
 import pl.llp.aircasting.data.network.AuthApi
-import pl.llp.aircasting.data.network.DefaultBackendUrl
 import pl.llp.aircasting.data.network.ExploreMapApi
 import pl.llp.aircasting.data.network.ExportApi
 import pl.llp.aircasting.data.network.RemoteSessionExport
@@ -56,6 +56,7 @@ import pl.llp.aircasting.data.local.LocalActiveFixedSessionsRepository
 import pl.llp.aircasting.data.local.FixedSessionDetailsRepository
 import pl.llp.aircasting.data.network.ServerProbe
 import pl.llp.aircasting.data.network.ThresholdAlertsApi
+import pl.llp.aircasting.AppEnvironment
 import pl.llp.aircasting.alerts.RemoteThresholdAlerts
 import pl.llp.aircasting.alerts.ThresholdAlerts
 import pl.llp.aircasting.alerts.ThresholdAlertsViewModel
@@ -63,7 +64,15 @@ import pl.llp.aircasting.data.network.ThresholdSetsApi
 import pl.llp.aircasting.data.network.createAircastingHttpClient
 import pl.llp.aircasting.data.local.AccountDataWiper
 import pl.llp.aircasting.data.local.InterruptedSessions
+import pl.llp.aircasting.data.local.RecordingsSummary
 import pl.llp.aircasting.data.network.upload.MobileUploadLoop
+import pl.llp.aircasting.diagnostics.CrashContext
+import pl.llp.aircasting.diagnostics.CrashReporter
+import pl.llp.aircasting.diagnostics.ProblemReporter
+import pl.llp.aircasting.diagnostics.SentryProblemReporter
+import pl.llp.aircasting.diagnostics.reportedAccount
+import pl.llp.aircasting.domain.session.FixedUploadQueue
+import pl.llp.aircasting.domain.session.UploadOutbox
 import pl.llp.aircasting.domain.StationStream
 import pl.llp.aircasting.domain.ThresholdDefaultsSync
 import pl.llp.aircasting.explore.ExploreMapRepository
@@ -85,6 +94,7 @@ import pl.llp.aircasting.record.NewSessionViewModel
 import pl.llp.aircasting.record.PinPickerViewModel
 import pl.llp.aircasting.record.RecordingViewModel
 import pl.llp.aircasting.record.StorageSyncViewModel
+import pl.llp.aircasting.recording.GpsMonitor
 import pl.llp.aircasting.recording.FixedSessionRegistrar
 import pl.llp.aircasting.recording.FixedSessionStarter
 import pl.llp.aircasting.recording.MicrophoneRecorder
@@ -93,6 +103,7 @@ import pl.llp.aircasting.recording.standardOffsetHours
 import pl.llp.aircasting.data.network.AccountSessions
 import pl.llp.aircasting.recording.storage.SavedSessionCheck
 import pl.llp.aircasting.recording.storage.StorageSyncer
+import pl.llp.aircasting.recording.storage.SyncActivity
 import pl.llp.aircasting.scan.ScanViewModel
 import pl.llp.aircasting.settings.account.AccountRepository
 import pl.llp.aircasting.settings.account.AccountSignOut
@@ -196,7 +207,13 @@ val recordModule = module {
   factory { SavedSessionCheck(get(), get(), AccountSessions(get(), get(), get())::has) }
   viewModel { RecordingViewModel(get(), get(), get(), get(), get(), get(), get()) }
   // A new syncer per wizard: its state starts Idle, and its importers are one-per-sync.
-  factory { StorageSyncer(get(), get<RecordingEngine>().recording, get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+  factory {
+    StorageSyncer(
+      get(), get<RecordingEngine>().recording, get(), get(), get(), get(), get(), get(), get(), get(), get(),
+      activity = get(),
+    )
+  }
+  single { SyncActivity() }
   viewModel { (finishing: String?) -> StorageSyncViewModel(get(), get(), get<RecordingEngine>().recording, get(), finishing) }
 }
 
@@ -222,8 +239,9 @@ val appSettingsModule = module {
 val networkModule = module {
   single {
     val settings = get<AppSettingsRepository>()
+    val environment = get<AppEnvironment>()
     createAircastingHttpClient(platformHttpEngine()) {
-      settings.preferences.value.dataServerUrl ?: DefaultBackendUrl
+      settings.preferences.value.dataServerUrl ?: environment.backendUrl
     }
   }
   single<ServerProbe> { HttpServerProbe(platformHttpEngine()) }
@@ -286,11 +304,16 @@ val helpModule = module {
   single { AppConfigApi(get()) }
   single<HelpRepository> { NetworkHelpRepository(get()) }
   viewModelOf(::HelpViewModel)
+  single { RecordingsSummary(get()) }
+  single<ProblemReporter> {
+    SentryProblemReporter(get<RecordingsSummary>()::text, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+  }
 }
 
-fun initKoin(extra: KoinAppDeclaration = {}) = startKoin {
+fun initKoin(environment: AppEnvironment, extra: KoinAppDeclaration = {}) = startKoin {
   extra()
   modules(
+    module { single { environment } },
     platformModule(),
     databaseModule,
     bleModule,
@@ -308,6 +331,7 @@ fun initKoin(extra: KoinAppDeclaration = {}) = startKoin {
   clearSessionsOnSignOut(it.koin)
   walkSessionsOnSignIn(it.koin)
   startRecordingEngine(it.koin)
+  startCrashContext(it.koin)
   refreshThresholdDefaults(it.koin)
 }
 
@@ -324,6 +348,24 @@ private fun startRecordingEngine(koin: Koin) {
   }
 }
 
+
+/** Only where the platform provides a [CrashReporter]. A failure here must not take the app down. */
+private fun startCrashContext(koin: Koin) {
+  val context = CrashContext(
+    reporter = koin.getOrNull<CrashReporter>() ?: return,
+    link = koin.get<AirBeamLink>().state,
+    airBeamSession = koin.get<RecordingEngine>().recordingUuid,
+    micSession = koin.get<MicrophoneRecorder>().recordingUuid,
+    account = reportedAccount(koin.get<AuthSession>().state, koin.get<AppSettingsRepository>().preferences),
+    sync = koin.get<SyncActivity>().phase,
+    mtu = koin.get<AirBeamLink>()::mtu,
+    countPending = koin.get<UploadOutbox>()::countPending,
+    countPendingFixed = koin.get<FixedUploadQueue>()::countAll,
+    lastFix = koin.get<GpsMonitor>()::lastFix,
+  )
+  val onFailure = CoroutineExceptionHandler { _, e -> Logger.withTag("CrashContext").w(e) { "report keys stopped" } }
+  CoroutineScope(SupervisorJob() + Dispatchers.Default + onFailure).launch { context.run() }
+}
 
 /** Runs for the life of the process; nothing cancels it. */
 private fun startUploadLoop(koin: Koin) {

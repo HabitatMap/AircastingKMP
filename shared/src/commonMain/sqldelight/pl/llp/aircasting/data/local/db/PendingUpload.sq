@@ -25,6 +25,15 @@ acknowledge:
 DELETE FROM pending_uploads
 WHERE stream_id = :streamId AND time = :time;
 
+countPending:
+SELECT COUNT(*) FROM pending_uploads;
+
+countPendingBySession:
+SELECT COUNT(*)
+FROM pending_uploads
+JOIN measurement_streams ON measurement_streams.id = pending_uploads.stream_id
+WHERE measurement_streams.session_uuid = :sessionUuid;
+
 selectSessionsWithPending:
 SELECT DISTINCT sessions.uuid
 FROM pending_uploads

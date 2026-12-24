@@ -2,8 +2,11 @@ package pl.llp.aircasting.recording
 
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,6 +55,9 @@ class MicrophoneRecorder(
 
   private val active = MutableStateFlow<Active?>(null)
 
+  /** Uuid of the session recording on the microphone right now; null when there is none. */
+  val recordingUuid: Flow<String?> = active.map { it?.uuid }.distinctUntilChanged()
+
   /** Same role as in [RecordingEngine]: once finish clears [active], no write can land after `end_time`. */
   private val writes = Mutex()
 
@@ -91,11 +97,13 @@ class MicrophoneRecorder(
     active.value = null
     host.stop()
     sessions.finish(uuid, clock.now())
+    log.i { "$uuid: stopped" }
     true
   }
 
   private suspend fun record(session: Active) = coroutineScope {
     launch { location.track() }
+    var firstReadingSaved = false
     levels.levels()
       .skipWarmUp(clock)
       .firstOfEachSecond(clock)
@@ -112,6 +120,10 @@ class MicrophoneRecorder(
               )
             )
           )
+          if (!firstReadingSaved) {
+            firstReadingSaved = true
+            log.i { "${session.uuid}: first reading" }
+          }
         }
       }
 

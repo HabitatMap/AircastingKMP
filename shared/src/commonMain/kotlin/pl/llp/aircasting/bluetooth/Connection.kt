@@ -35,6 +35,9 @@ interface AirBeamConnection {
   val status: StateFlow<ConnectionStatus>
   val deviceState: StateFlow<DeviceReportedState>?
 
+  /** The negotiated Bluetooth MTU; null where there is none (classic serial). */
+  val mtu: Int? get() = null
+
   /**
    * Everything the device measures — live, and for Mini V2 the stored backlog it streams after
    * a reconnect. Buffered from connect on, so nothing is lost before the first collector; meant
@@ -111,7 +114,7 @@ sealed interface ConfigResult {
 sealed interface SessionConfig {
   val uuid: Uuid
 
-  // Configs end up in logs; each toString() leaves the credentials out.
+  // Configs end up in logs, which crash reports upload: toString() leaves out credentials, network name and location.
 
   data class Mobile(
     override val uuid: Uuid,
@@ -135,7 +138,7 @@ sealed interface SessionConfig {
     val pm1Index: Int = 0,
     val pm25Index: Int = 1
   ) : SessionConfig {
-    override fun toString() = "FixedWiFi(uuid=$uuid, ssid=$ssid)"
+    override fun toString() = "FixedWiFi(uuid=$uuid)"
   }
 
   data class FixedCellular(

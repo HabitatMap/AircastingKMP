@@ -24,6 +24,9 @@ data class ActiveSync(
 
   val remaining: Duration
     get() = ((reached - from) / interval / READINGS_PER_SECOND).seconds.coerceAtLeast(Duration.ZERO)
+
+  /** For the log: what arrived, and up to where the gap would reach if nothing else does. */
+  val summary: String get() = "$saved readings saved, back to $reached, missing since $from"
 }
 
 /** Measured on hardware (2026-12-24): 583 stored measurements in 4.1 s. */

@@ -1,5 +1,6 @@
 package pl.llp.aircasting.recording
 
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -43,6 +44,8 @@ class SessionFinisher(
   /** Process-lifetime: leaving the screen must not leave the session open. */
   private val scope: CoroutineScope,
 ) {
+  private val log = Logger.withTag("SessionFinisher")
+
   private val _state = MutableStateFlow(FinishingSession())
   val state: StateFlow<FinishingSession> = _state.asStateFlow()
 
@@ -50,6 +53,7 @@ class SessionFinisher(
 
   suspend fun finish(uuid: String) {
     if (engine.activeSync.value?.uuid != uuid) return engine.finish(uuid)
+    log.i { "$uuid: waiting for Active sync before finishing" }
     _state.value = FinishingSession(uuid)
     waiting = scope.launch { finishAfterSync(uuid) }
   }
@@ -70,6 +74,7 @@ class SessionFinisher(
       _state.value = FinishingSession(uuid, done)
     } else {
       // The AirBeam still holds the rest: the session stays open and the link goes on reconnecting.
+      log.w { "$uuid: not finished, the AirBeam dropped during Active sync" }
       _state.value = FinishingSession(uuid, SyncState.Failed(SyncFailure.Download(DownloadFailure.LinkLost)))
     }
   }
@@ -78,6 +83,7 @@ class SessionFinisher(
   suspend fun discard() {
     val uuid = _state.value.uuid ?: return
     val running = waiting?.takeIf { it.isActive } ?: return
+    log.i { "$uuid: user discards the rest of Active sync" }
     running.cancelAndJoin()
     if (sessions.find(uuid)?.status != SessionStatus.FINISHED) engine.finish(uuid)
     _state.value = FinishingSession(uuid)

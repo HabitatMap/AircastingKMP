@@ -230,7 +230,11 @@ class StorageSyncer(
     when (session?.type) {
       SessionType.FIXED -> report.fixedQueued += fixed.import(session.uuid, readings)
       SessionType.MOBILE -> mobile.import(session.uuid, readings)
-      null -> log.w { "Mini V2 readings without a saved session; dropped" }
+      null -> {
+        // Once per sync: a line per chunk would push everything else out of a report.
+        if (mobile.count.skipped == 0) log.w { "Mini V2 readings without a saved session; dropped" }
+        mobile.skip(readings)
+      }
     }
   }
 

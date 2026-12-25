@@ -58,7 +58,8 @@ class MobileStorageImporter(
     return insert(target, readings.mapNotNull { reading -> reading.measuredAt?.let { reading to it } }, location = null)
   }
 
-  private fun skip(readings: List<SensorReading>): Int {
+  /** Counts readings that have no session here to go into. */
+  fun skip(readings: List<SensorReading>): Int {
     count = count.copy(skipped = count.skipped + readings.size)
     return 0
   }

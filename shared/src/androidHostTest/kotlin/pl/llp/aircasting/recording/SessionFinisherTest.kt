@@ -1,5 +1,6 @@
 package pl.llp.aircasting.recording
 
+import co.touchlab.kermit.Severity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -20,11 +21,14 @@ import pl.llp.aircasting.data.local.LocalMeasurementStreamRepository
 import pl.llp.aircasting.data.local.LocalSessionRepository
 import pl.llp.aircasting.data.local.LocalUploadOutbox
 import pl.llp.aircasting.data.local.testDatabase
+import pl.llp.aircasting.diagnostics.RecordedLog
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.recording.storage.SyncFailure
 import pl.llp.aircasting.recording.storage.SyncOutcome
 import pl.llp.aircasting.recording.storage.SyncState
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -52,6 +56,21 @@ class SessionFinisherTest {
   private val engine =
     RecordingEngine(link, sessions, streams, measurements, Still, QuietHost, clock, TimeZone.UTC)
   private val miniV2 = DiscoveredAirBeam(DeviceId("id"), "AirBeamMini-1234", AirBeamDevice.Mini.V2)
+
+  private val engineLog = RecordedLog("RecordingEngine")
+  private val finisherLog = RecordedLog("SessionFinisher")
+
+  @BeforeTest
+  fun listenToTheLog() {
+    engineLog.start()
+    finisherLog.start()
+  }
+
+  @AfterTest
+  fun stopListening() {
+    engineLog.stop()
+    finisherLog.stop()
+  }
 
   private fun TestScope.finisher() = SessionFinisher(engine, link, sessions, backgroundScope)
 
@@ -241,6 +260,68 @@ class SessionFinisherTest {
     finisher().finish(uuid)
 
     assertEquals(SessionStatus.FINISHED, status(uuid))
+  }
+
+  @Test
+  fun `a finish that waited is logged with what the replay brought`() = runTest {
+    val uuid = recordingOn()
+    reconnectAfter(50.minutes)
+
+    finisher().finish(uuid)
+    replay(49.minutes)
+    replay(1.minutes)
+    advanceTimeBy(4.seconds)
+
+    assertEquals(listOf("$uuid: waiting for Active sync before finishing"), finisherLog.at(Severity.Info))
+    assertTrue("$uuid: Active sync quiet, 2 readings saved, back to ${start + 1.minutes}, missing since $start" in engineLog.at(Severity.Info))
+    assertEquals(emptyList(), engineLog.at(Severity.Warn))
+  }
+
+  /** Readings lost by choice must not look like a bug in a report. */
+  @Test
+  fun `a discard is logged with how far the replay got`() = runTest {
+    val uuid = recordingOn()
+    reconnectAfter(50.minutes)
+    val finisher = finisher()
+    finisher.finish(uuid)
+    replay(49.minutes)
+    advanceTimeBy(2.seconds)
+
+    finisher.discard()
+
+    assertEquals("$uuid: user discards the rest of Active sync", finisherLog.at(Severity.Info).last())
+    assertEquals(
+      listOf("$uuid: Active sync interrupted, 1 readings saved, back to ${start + 49.minutes}, missing since $start"),
+      engineLog.at(Severity.Warn),
+    )
+  }
+
+  @Test
+  fun `a drop during the replay is logged once and so is the finish it stopped`() = runTest {
+    val uuid = recordingOn()
+    reconnectAfter(50.minutes)
+    finisher().finish(uuid)
+    replay(49.minutes)
+    runCurrent()
+
+    repeat(3) {
+      link.state.value = LinkState.Reconnecting(miniV2, it + 1)
+      runCurrent()
+    }
+
+    assertEquals(
+      listOf("$uuid: Active sync interrupted, 1 readings saved, back to ${start + 49.minutes}, missing since $start"),
+      engineLog.at(Severity.Warn),
+    )
+    assertEquals(listOf("$uuid: not finished, the AirBeam dropped during Active sync"), finisherLog.at(Severity.Warn))
+  }
+
+  @Test
+  fun `a finish with nothing to replay logs no wait`() = runTest {
+    finisher().finish(recordingOn())
+
+    assertEquals(emptyList(), finisherLog.at(Severity.Info))
+    assertEquals(emptyList(), engineLog.at(Severity.Warn))
   }
 }
 

@@ -483,7 +483,7 @@ class RecordingEngineTest {
 
       assertEquals(
         listOf("No session recording: 2 readings dropped, measured 2026-10-20T10:00:05Z to 2026-10-20T10:00:09Z"),
-        logged.lines,
+        logged.lines.filter { it.startsWith("No session") },
       )
     } finally {
       Logger.setLogWriters(Logger.config.logWriterList - logged)

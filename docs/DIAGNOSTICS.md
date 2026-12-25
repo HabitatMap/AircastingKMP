@@ -56,7 +56,8 @@ are logged on success too, at Info unless noted:
 | `App` | each launch, with release and environment |
 | `Screens` | foreground, background, each screen (route class name, no arguments) and tab |
 | `AirBeamLink` | connected, connect failed (reason), dropped, reconnected and resumed (attempts), disconnecting |
-| `RecordingEngine`, `MicrophoneRecorder` | recording started, first reading (and how long after the start), stopped, left recording on the AirBeam alone; readings that arrived with no session recording (Warn; one line per connection, with the count and time range) |
+| `RecordingEngine`, `MicrophoneRecorder` | recording started, first reading (and how long after the start), stopped, left recording on the AirBeam alone; readings that arrived with no session recording (Warn; one line per connection, with the count and time range); each Active sync, below |
+| `SessionFinisher` | "Finish recording" that waits for an Active sync, the user discarding the rest of it, or the AirBeam dropping meanwhile (Warn; the session stays open) |
 | `BleConnection` | MTU; the state a Mini V2 reports on connect and each change, or none in time (Warn); raw V2 frames, `Storage chunk` for those of a storage sync (Verbose) |
 | `SessionUpload` | created, finished or deleted on the server |
 | `Upload` | measurements uploaded per pass, with the count (Debug; once a minute while recording) |
@@ -75,12 +76,25 @@ Cleared in 3m 20s, download 3m 12s; Mobile 4212 of 4212 lines, 2 corrupt; FixedW
   the corruption gate does not notice. Mini V1's count may include its uuid lines, which we don't count
   (not checked on hardware).
 - **Mini V2** has `13 of 26 bytes` instead, and the estimate next to the real download time.
-- **Skipped** readings had no session or stream on this phone to go into; `StorageImport` says which session.
+- **Skipped** readings had no session or stream on this phone to go into; `StorageImport` says which session. All of
+  a Mini V2's are skipped when it wasn't restarted before the sync: it then names no saved session.
 - **Left** is what this sync's fixed sessions still have to upload; it is missing when the upload was not reached.
 - **These endings are also an `Error`**, so they reach Sentry without a problem report: the AirBeam stopped sending
   or refused to send, too many corrupt lines, and storage cleared although mobile readings were skipped (they are
   gone). A lost link and a failed upload stay warnings. A refused discard or clear is reported by `BleConnection`.
 - Never the text of a corrupt line: an AirBeam3 line holds a location.
+
+An **Active sync** (a Mini V2 replaying what it stored, newest first, after a reconnect) logs one line when it ends:
+
+```
+<uuid>: Active sync quiet, 744 readings saved, back to 2026-12-25T07:31:59Z, missing since 2026-12-25T07:31:58Z
+```
+
+- **Quiet**: nothing more came for 3 s, so it is taken as complete. **Interrupted** (Warn): the AirBeam dropped, or the
+  session was finished or left on its own, before that.
+- **Missing since** is the last reading saved before the drop. **Back to** well after it means the time between is not
+  on the phone: the AirBeam still has it, unless the session was finished, which wipes it.
+- Never an `Error`: a drop or a discard is not ours to fix, and the AirBeam doesn't say how much it holds.
 
 Not logged: each reading, and the Active tab's fixed-session poll every minute, which would fill the file.
 

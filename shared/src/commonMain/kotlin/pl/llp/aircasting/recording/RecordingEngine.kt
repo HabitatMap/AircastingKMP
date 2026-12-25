@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.launch
@@ -166,7 +167,7 @@ class RecordingEngine(
   suspend fun finish(uuid: String): Unit = writes.withLock {
     if (active.value?.uuid == uuid) {
       active.value = null
-      _activeSync.value = null
+      interruptActiveSync()
       link.endSession()
       link.disconnect()
       host.stop()
@@ -179,7 +180,7 @@ class RecordingEngine(
   suspend fun goStandalone(uuid: String) = writes.withLock {
     val session = active.value?.takeIf { it.uuid == uuid } ?: return@withLock
     active.value = null
-    _activeSync.value = null
+    interruptActiveSync()
     link.disconnect()
     sessions.updateStatus(session.uuid, SessionStatus.DISCONNECTED)
     host.stop()
@@ -229,12 +230,17 @@ class RecordingEngine(
     _activeSync.value = session.replay
   }
 
+  /** The link or the session is gone before the replay went quiet. No-op without one. */
+  private fun interruptActiveSync() {
+    _activeSync.getAndUpdate { null }?.let { log.w { "${it.uuid}: Active sync interrupted, ${it.summary}" } }
+  }
+
   private suspend fun endQuietActiveSync() {
     _activeSync.collectLatest { sync ->
       if (sync == null) return@collectLatest
       delay(ActiveSyncQuiet)
       if (_activeSync.compareAndSet(sync, null)) {
-        log.i { "${sync.uuid}: Active sync quiet, ${sync.saved} readings back to ${sync.reached}, dropped after ${sync.from}" }
+        log.i { "${sync.uuid}: Active sync quiet, ${sync.summary}" }
       }
     }
   }
@@ -283,7 +289,7 @@ class RecordingEngine(
       writes.withLock {
         active.value?.let {
           // Before the status, which brings back "Finish recording".
-          if (status == SessionStatus.RECORDING) expectReplay(it) else _activeSync.value = null
+          if (status == SessionStatus.RECORDING) expectReplay(it) else interruptActiveSync()
           sessions.updateStatus(it.uuid, status)
         }
       }

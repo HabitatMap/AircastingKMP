@@ -1,5 +1,8 @@
 package pl.llp.aircasting.recording
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
@@ -24,6 +27,7 @@ import pl.llp.aircasting.data.local.LocalUploadOutbox
 import pl.llp.aircasting.data.local.testDatabase
 import pl.llp.aircasting.domain.GeoLocation
 import pl.llp.aircasting.domain.session.Measurement
+import pl.llp.aircasting.domain.session.MeasurementRepository
 import pl.llp.aircasting.domain.session.Session
 import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.domain.session.SessionType
@@ -43,12 +47,14 @@ class RecordingEngineTest {
   // Unconfined: repository writes run inline, so `runCurrent()` alone settles the collector.
   private val sessions = LocalSessionRepository(db.sessionQueries, Dispatchers.Unconfined)
   private val streams = LocalMeasurementStreamRepository(db.measurementStreamQueries, Dispatchers.Unconfined)
-  private val measurements =
-    LocalMeasurementRepository(
-      db.measurementQueries,
-      db.pendingUploadQueries,
-      Dispatchers.Unconfined
-    )
+  private val stored = LocalMeasurementRepository(db.measurementQueries, db.pendingUploadQueries, Dispatchers.Unconfined)
+  private var inserts = 0
+  private val measurements = object : MeasurementRepository by stored {
+    override suspend fun insertRecorded(measurements: List<Measurement>): Int {
+      inserts++
+      return stored.insertRecorded(measurements)
+    }
+  }
   private val outbox = LocalUploadOutbox(db.pendingUploadQueries, Dispatchers.Unconfined)
   private val link = FakeAirBeamLink()
   private val host = FakeBackgroundHost()
@@ -460,6 +466,42 @@ class RecordingEngineTest {
     assertNull(session.endTime)
   }
 
+  /** "Finish & sync now" detaches the session, then its wizard connects again: what arrives then has nowhere to go. */
+  @Test
+  fun `readings without a recording session are logged once with their count and time range`() = runTest {
+    val logged = EngineWarnings()
+    Logger.addLogWriter(logged)
+    try {
+      engine.goStandalone(recording())
+      link.state.value = LinkState.Connected(miniV2)
+      runCurrent()
+      link.send(pm25(12.0, Instant.parse("2026-10-20T10:00:09Z")))
+      link.send(pm25(11.0, Instant.parse("2026-10-20T10:00:05Z"))) // replayed after a live one
+      runCurrent()
+      link.state.value = LinkState.Idle
+      runCurrent()
+
+      assertEquals(
+        listOf("No session recording: 2 readings dropped, measured 2026-10-20T10:00:05Z to 2026-10-20T10:00:09Z"),
+        logged.lines.filter { it.startsWith("No session") },
+      )
+    } finally {
+      Logger.setLogWriters(Logger.config.logWriterList - logged)
+    }
+  }
+
+  /** Active sync delivers faster than one transaction per reading can store; what waits is lost with the app. */
+  @Test
+  fun `readings that arrive together are saved in one transaction`() = runTest {
+    val uuid = recording()
+    val before = inserts
+
+    repeat(60) { link.send(pm25(it.toDouble(), Instant.parse("2026-10-20T10:00:05Z") + it.seconds)) }
+    runCurrent()
+    assertEquals(1, inserts - before)
+    assertEquals(60, outbox.pending(uuid, limit = 100).size)
+  }
+
   // --- helpers ---
 
   private fun TestScope.running() {
@@ -510,5 +552,12 @@ private class FakePhoneLocation(var fix: GeoLocation?) : PhoneLocation {
     } finally {
       tracking = false
     }
+  }
+}
+
+private class EngineWarnings : LogWriter() {
+  val lines = mutableListOf<String>()
+  override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+    if (tag == "RecordingEngine" && severity == Severity.Warn) lines += message
   }
 }

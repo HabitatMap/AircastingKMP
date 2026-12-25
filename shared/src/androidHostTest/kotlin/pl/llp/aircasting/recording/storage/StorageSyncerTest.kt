@@ -419,6 +419,25 @@ class StorageSyncerTest {
     assertEquals(listOf("Storage cleared with mobile readings that had nowhere to go"), logged.at(Severity.Error))
   }
 
+  /** An AirBeam that wasn't restarted names no saved session, so its readings can't be stored; it wipes them itself. */
+  @Test
+  fun `mini v2 readings without a saved session count as skipped and are an error`() = runTest {
+    connect(AirBeamDevice.Mini.V2)
+    link.deviceState = DeviceReportedState.Running
+    fun chunk(second: Long) = StorageEvent.Readings(
+      listOf(SensorReading(pm25, "µg/m³", 9.0, Instant.fromEpochSeconds(1_700_000_000 + second))), records = 1,
+    )
+    link.storage = listOf(StorageEvent.SizeReported(26), chunk(0), chunk(1), StorageEvent.Finished)
+
+    syncer().sync()
+
+    // Once, not per chunk: Sentry keeps the last 100 lines only.
+    assertEquals(listOf("Mini V2 readings without a saved session; dropped"), logged.at(Severity.Warn))
+    val summary = logged.at(Severity.Info).last()
+    assertTrue("mobile readings: 0 stored, 0 already here, 2 skipped" in summary, summary)
+    assertEquals(listOf("Storage cleared with mobile readings that had nowhere to go"), logged.at(Severity.Error))
+  }
+
   @Test
   fun a_lost_link_or_a_failed_upload_or_a_clean_sync_is_no_error() = runTest {
     connect(AirBeamDevice.AirBeam3)

@@ -84,12 +84,14 @@ fun CardButton(
   contentColor: Color,
   modifier: Modifier = Modifier,
   icon: DrawableResource? = null,
+  enabled: Boolean = true,
 ) {
   OutlinedButton(
     onClick = onClick,
     modifier = modifier,
+    enabled = enabled,
     shape = RoundedCornerShape(12.dp),
-    border = BorderStroke(1.2.dp, borderColor),
+    border = BorderStroke(1.2.dp, if (enabled) borderColor else borderColor.copy(alpha = 0.38f)),
     colors = ButtonDefaults.outlinedButtonColors(
       containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
       contentColor = contentColor,

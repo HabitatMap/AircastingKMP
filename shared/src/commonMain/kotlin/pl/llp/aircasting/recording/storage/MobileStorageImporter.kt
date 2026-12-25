@@ -40,25 +40,34 @@ class MobileStorageImporter(
   suspend fun import(record: StoredRecord): Int {
     val target = targetFor(record.sessionUuid) ?: return skip(record.readings)
     val time = record.wallClock.toInstant(target.zone)
-    return insert(target, record.readings.map { it to time }, record.location)
+    // Its live readings were stamped by the phone's clock, so the same moment can sit a second or two away
+    // from the stored one: only what is newer is surely not here yet.
+    val newer = record.readings.filter { reading ->
+      target.streams[reading.sensorName]?.newestAtStart?.let { time > it } ?: true
+    }
+    count = count.copy(alreadyHere = count.alreadyHere + record.readings.size - newer.size)
+    return insert(target, newer.map { it to time }, record.location)
   }
 
-  /** Mini V2: each reading carries its own time. */
+  /**
+   * Mini V2: each reading carries the AirBeam's own time, live ones too, so a repeated one has the same
+   * `(stream, time)` and the insert ignores it. No newer-than filter: it replays the newest first.
+   */
   suspend fun import(sessionUuid: String, readings: List<SensorReading>): Int {
     val target = targetFor(sessionUuid) ?: return skip(readings)
     return insert(target, readings.mapNotNull { reading -> reading.measuredAt?.let { reading to it } }, location = null)
   }
 
-  private fun skip(readings: List<SensorReading>): Int {
+  /** Counts readings that have no session here to go into. */
+  fun skip(readings: List<SensorReading>): Int {
     count = count.copy(skipped = count.skipped + readings.size)
     return 0
   }
 
   private suspend fun insert(target: Target, readings: List<Pair<SensorReading, Instant>>, location: GeoLocation?): Int {
     val (known, unknown) = readings.partition { (reading, _) -> reading.sensorName in target.streams }
-    val rows = known.mapNotNull { (reading, time) ->
+    val rows = known.map { (reading, time) ->
       val stream = target.streams.getValue(reading.sensorName)
-      if (stream.newestAtStart != null && time <= stream.newestAtStart) return@mapNotNull null
       Measurement(stream.id, time, reading.value, location ?: target.location)
     }
     val stored = measurements.insertRecorded(rows)

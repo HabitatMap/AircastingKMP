@@ -22,6 +22,8 @@ import pl.llp.aircasting.domain.session.SessionStatus
 import pl.llp.aircasting.domain.session.SessionType
 import pl.llp.aircasting.explore.FakeThresholdsRepository
 import pl.llp.aircasting.mydata.FakeSessionsRefresh
+import pl.llp.aircasting.recording.FinishingSession
+import pl.llp.aircasting.recording.storage.SyncState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -46,6 +48,9 @@ class ActiveViewModelTest {
   )
   private val finished = mutableListOf<String>()
   private val released = mutableListOf<String>()
+  private val finishing = MutableStateFlow(FinishingSession())
+  private var discards = 0
+  private var closes = 0
   private val refresh = FakeSessionsRefresh()
   private val storage = MapSettings()
 
@@ -53,6 +58,7 @@ class ActiveViewModelTest {
     val vm = ActiveViewModel(
       repo, fixedRepo, thresholds, StoredActiveSections(storage), FixedClock(T0), refresh,
       finish = { finished += it }, release = { released += it },
+      finishing = finishing, discard = { discards++ }, closeSync = { closes++ },
     )
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
     return vm
@@ -250,6 +256,37 @@ class ActiveViewModelTest {
     assertEquals(emptyList(), finished)
   }
 
+  /** The engine marks it DISCONNECTED for the sync; without this the card would flash "Connection lost". */
+  @Test
+  fun a_card_being_finished_keeps_its_look_until_the_sync_gives_up() = runTest {
+    repo.mobile.value = listOf(mini("a", pm25 = 12.0, status = SessionStatus.DISCONNECTED), mini("b", status = SessionStatus.DISCONNECTED))
+    finishing.value = FinishingSession("a")
+    val vm = subscribedViewModel()
+    advanceUntilIdle()
+
+    val (a, b) = vm.state.value.mobile
+    assertEquals(CardState.Live to true, a.state to a.finishing)
+    assertEquals(CardState.ConnectionLost to false, b.state to b.finishing)
+    assertNull(vm.state.value.finishSync)
+
+    finishing.value = FinishingSession()
+    advanceUntilIdle()
+    assertEquals(CardState.ConnectionLost, vm.state.value.mobile.first().state)
+  }
+
+  @Test
+  fun the_finish_sync_dialog_shows_the_sync_and_passes_its_buttons_on() = runTest {
+    val vm = subscribedViewModel()
+    finishing.value = FinishingSession("a", SyncState.DownloadingV2(40, 60.seconds))
+    advanceUntilIdle()
+    assertEquals(SyncState.DownloadingV2(40, 60.seconds), vm.state.value.finishSync)
+
+    vm.discardAndFinish()
+    advanceUntilIdle()
+    vm.closeFinishSync()
+    assertEquals(1 to 1, discards to closes)
+  }
+
   @Test
   fun confirming_a_fixed_card_finishes_it_on_the_server_not_locally() = runTest {
     repo.mobile.value = listOf(mini("a"))
@@ -309,11 +346,11 @@ class ActiveViewModelTest {
     )
   }
 
-  private fun mini(uuid: String, pm25: Double? = null) = ActiveMobileSession(
+  private fun mini(uuid: String, pm25: Double? = null, status: SessionStatus = SessionStatus.RECORDING) = ActiveMobileSession(
     session = Session(
       uuid = uuid,
       type = SessionType.MOBILE,
-      status = SessionStatus.RECORDING,
+      status = status,
       name = "Living room",
       tags = emptyList(),
       startTime = T0,

@@ -99,6 +99,7 @@ import pl.llp.aircasting.recording.FixedSessionRegistrar
 import pl.llp.aircasting.recording.FixedSessionStarter
 import pl.llp.aircasting.recording.MicrophoneRecorder
 import pl.llp.aircasting.recording.RecordingEngine
+import pl.llp.aircasting.recording.SessionFinisher
 import pl.llp.aircasting.recording.standardOffsetHours
 import pl.llp.aircasting.data.network.AccountSessions
 import pl.llp.aircasting.recording.storage.SavedSessionCheck
@@ -159,10 +160,14 @@ val recordModule = module {
   viewModel {
     val mic = get<MicrophoneRecorder>()
     val engine = get<RecordingEngine>()
+    val finisher = get<SessionFinisher>()
     ActiveViewModel(
       get(), get(), get(), get(), get(), get(),
-      finish = { uuid -> if (!mic.finish(uuid)) engine.finish(uuid) },
+      finish = { uuid -> if (!mic.finish(uuid)) finisher.finish(uuid) },
       release = { uuid -> engine.goStandalone(uuid) },
+      finishing = finisher.state,
+      discard = finisher::discard,
+      closeSync = finisher::close,
     )
   }
   viewModel(SessionDetailsQualifier) { (uuid: String, sensorName: String?) ->
@@ -214,6 +219,9 @@ val recordModule = module {
     )
   }
   single { SyncActivity() }
+  single {
+    SessionFinisher(get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+  }
   viewModel { (finishing: String?) -> StorageSyncViewModel(get(), get(), get<RecordingEngine>().recording, get(), finishing) }
 }
 

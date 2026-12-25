@@ -227,6 +227,9 @@ Sequence:
 5. When all records have been sent, firmware sends `Ready (0x22)` on Response, then
    auto-clears storage **and** the saved session-config in its main loop's Stop handler.
    **No `DiscardSession` is needed from the app afterwards.**
+   *Rewrite, hardware 2026-12-25:* on a session that is still running, the firmware runs the command a second
+   time once idle, so `ReadyToSync` comes back. The next 1 s session may record nothing, whichever command ended
+   the last one; see `airbeam/03-storage-sync.md` §4.
 6. Failure: `Nack (0x06 SyncFailed)` if an indication does not ACK, or
    `Nack (0x04 ClearStorageFailed)` if the post-sync storage wipe fails. Firmware retains
    records on Nack so the app can retry.

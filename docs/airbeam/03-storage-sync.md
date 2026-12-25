@@ -1,7 +1,7 @@
 # AirBeam Communication — Feature 3: Storage sync ("Recover & sync data")
 
 > **What this is.** The spec and plan for pulling the measurements an AirBeam stored while no
-> phone was connected — AirBeam3 and Mini V1 (SD card, V1 protocol) and Mini V2 (flash, V2
+> phone was connected — AirBeam3 (SD card) and Mini V1 (internal storage), both V1 protocol, and Mini V2 (flash, V2
 > protocol) — into the app and the backend. Wire facts come from the legacy app
 > (`HabitatMap/AircastingAndroid`, read 2026-12-01) and firmware notes; decisions are dated.
 >
@@ -33,6 +33,15 @@ all of that succeeded — the device's storage is cleared.
   stops at `Busy`: the engine still counts a reconnecting session as recording), then the same
   wizard opens as `StorageSyncRoute(finishing = uuid)`. A successful sync finishes that session
   (decision 3a).
+
+- **Active tab → "Finish recording"** on a Mini V2 is *not* a storage sync (*2026-12-25*). It ends with `0x11`,
+  which wipes what Active sync hasn't replayed yet: on hardware 53 of 54 minutes, 3 s after a reconnect. So
+  `SessionFinisher` first waits for the Active sync to go quiet: `RecordingEngine.activeSync`, no replayed reading
+  saved for 3 s (legacy's `activeSyncDrainingFlow` rule), counted from the reconnect. Otherwise it finishes at once.
+  A dialog shows after 1 s if more than about a second of replay is left; its percent is an estimate from how far
+  back the replay has got. "Discard & finish" sends `0x11` right away, as legacy. If the link drops meanwhile the
+  session stays open and keeps reconnecting; legacy finishes and wipes.
+  Legacy `SyncAndFinishV2SessionDialog` sends `0x16` here. **Don't:** see "`0x16` on a running session" in §4.
 
 Legacy's Let's Begin "Sync storage" tile is *not* carried over (the Record card replaces it).
 
@@ -197,6 +206,24 @@ Full byte layouts: [`ble_mobile_app_guide.md` §C-BLE](../ble_mobile_app_guide.m
    pm25 u16 LE)]`, up to 30 records each.
 4. `Ready 0x22` → done; **firmware wipes its storage itself**. `Nack 0x06` → failed, data kept.
 
+**After a session ends, the next 1 s session often records nothing** (hardware, *2026-12-25*; firmware 1.0.1
+source). `0x13` gets its `Ack` and `Ready` as usual, but the status stays `Idle` and no reading comes. It doesn't
+matter whether `0x11` or `0x16` ended the previous session, or how long the app keeps the link afterwards.
+
+- **Likely cause, from the source:** ending a session makes the firmware send the particle sensor both
+  `CMD_SLEEP` (`sensor_thread.rs`, old session) and `CMD_WAKE` (`pre_warm()`, next session) from two threads, in
+  no fixed order. If the sleep wins, the next session waits for a sleeping sensor.
+- **Interval matters:** a 5 s session sends `CMD_WAKE` again after its first read; a 1 s one doesn't since
+  firmware `7a4c6a8`. By the source, 1 min has the same gap as 1 s (not tried).
+- **Measured, no restart in between:** 1 s after a session that recorded: 3 of 4 mute. 1 s after a mute one: 4 of 4
+  mute. 5 s after a mute one: 2 of 2 recorded, one only after 8 s.
+- **Gets it going again:** switching the AirBeam off and on, or a 5 s session. The fix belongs in the firmware.
+
+**`0x16` on a running session** delivers everything stored, but the firmware also queues the command and runs it
+again once idle: `ReadyToSync` → `Ready` → `Idle` → `ReadyToSync`. "Finish recording" doesn't send it (§1);
+"Finish & sync now" asks the user to restart the AirBeam first, so it meets a saved session. Without the restart the
+app doesn't know which session the readings belong to and drops them: not supported, on purpose (*2026-12-25*).
+
 **Mobile vs fixed** is the local session's type (no step on V2). Session unknown locally →
 legacy dropped the records.
 
@@ -223,6 +250,11 @@ Rewrite: `recording/storage/MobileStorageImporter` (P3), one instance per sync.
   once when the sync first reaches the session. Why the filter and not just `(stream, time)`
   dedup: the live readings got the phone's clock, the stored ones the AirBeam's, so the same
   moment can land a second or two apart — without the filter the overlap would be stored twice.
+  **V1 only** (*2026-12-24*). A Mini V2 stamps live and stored readings with the same clock, so
+  `(stream, time)` dedups them, and it replays the **newest first**: after a partial Active sync the filter
+  would drop everything older.
+  Legacy dropped the filter for the V2 too (`a76d43451`). For V1 it means a storage sync doesn't fill gaps between
+  live readings: intentional (*confirmed 2026-12-25*).
 - Session `RECORDING` / `FINISHED` → skip.
 - Session unknown → see decision 3. *P3 skips it (logged); creating it is still open* — it
   would also need the server-side create the upload loop does for recorded sessions.

@@ -65,6 +65,14 @@ data class ActiveSessionCard(
   val isFixed: Boolean = false,
   /** Fixed only: the server's link opened on [selected]. */
   val shareLink: String? = null,
+  /** "Finish recording" was confirmed and is still syncing: its button is off. */
+  val finishing: Boolean = false,
+)
+
+/** The session is DISCONNECTED for its finishing sync, but its AirBeam isn't lost: the card stays as it was. */
+fun ActiveSessionCard.asFinishing() = copy(
+  finishing = true,
+  state = if (state != CardState.ConnectionLost) state else if (lastSeen == null) CardState.NoDataYet else CardState.Live,
 )
 
 fun activeSessionCard(

@@ -40,7 +40,7 @@ abstraction so all four plug in interchangeably. Details of the V1/V2 protocols 
 |--------|-----------|---------------|----------|---------|-----------|----------------|---------------|
 | **AirBeam2** (non-syncable) | Classic BT **RFCOMM/SPP** (`BluetoothSocket`) | ASCII→hex framed (V1) | mobile | none | at-configure once | none | ❌ **No** — SPP has no CoreBluetooth equivalent |
 | **AirBeam3** | BLE GATT (`0000ffdd`) | ASCII→hex framed (V1) | mobile + fixed | from `NN%` in notification | at-configure once | SD-card CSV over BLE | ✅ |
-| **AirBeam Mini V1** | BLE GATT (`0000ffdd`) | ASCII→hex framed (V1) | mobile + fixed | dedicated char `ffe7` + `NN%` | at-configure once | SD-card CSV over BLE | ✅ |
+| **AirBeam Mini V1** | BLE GATT (`0000ffdd`) | ASCII→hex framed (V1) | mobile + fixed | dedicated char `ffe7` + `NN%` | at-configure once | Internal storage, CSV over BLE | ✅ |
 | **AirBeam Mini V2** | BLE GATT (`a0e1f000`) + WiFi | Binary little-endian opcodes (V2) | mobile + fixed | Status byte[1], signed (sign = charging) | `SetTime 0x15`, initial + hourly (mobile only) | BLE stream (`StartBleSync 0x16`); firmware-side WiFi for fixed | ✅ |
 
 Key facts:
@@ -180,7 +180,9 @@ Enums:
    Before disconnecting, legacy `AirBeamConnector` sends Mini V2 `DiscardSession (0x11)`
    (`AirBeamMiniV2Configurator.discardSession`). Without it the device keeps recording the
    finished session and streams that backlog over Sync on the next connect.
-   *Rewrite:* `RecordingEngine.finish` → `AirBeamLink.endSession()` → `disconnect()`;
+   *Rewrite:* `SessionFinisher` first lets a Mini V2 finish an Active sync that is under way
+   (`airbeam/03-storage-sync.md` §1), then
+   `RecordingEngine.finish` → `AirBeamLink.endSession()` → `disconnect()`;
    going standalone skips `endSession`. Where 0x11 can't be sent (finish while reconnecting,
    a standalone session), `RecordingEngine` also drops device-stamped readings older than
    the session start (floored to the whole second). Found on hardware 2026-11-16: a new
@@ -560,12 +562,12 @@ UI consumes the DB reactively: Room `LiveData` → repository projections → `S
 Five distinct flows. Business logic (parsing, routing, dedup, progress math) is **KEEP**;
 transports (BLE, WiFi-SoftAP, file I/O) are **PLATFORM**; HTTP is **CHANGE-LIKELY** (→Ktor).
 
-1. **SD-card CSV sync (AB3 / Mini V1).** User-launched wizard. On BLE connect, device streams
+1. **CSV storage sync (AB3 from its SD card, Mini V1 from internal storage).** User-launched wizard. On BLE connect, device streams
    metadata + measurement lines over BLE; `SDCardReader` state-machines the steps
    (MOBILE / FIXED_WIFI / FIXED_CELLULAR), writes per-session CSV files, a **20%-corruption
    gate** (`SDCardCSVFileChecker`) rejects bad steps, then mobile → local insert
    (only measurements newer than DB last-time), fixed → local insert + chunked backend POST
-   (~1 month/chunk). Trailing backend `sync()`, then clears the SD card. The wizard has an
+   (~1 month/chunk). Trailing backend `sync()`, then clears that storage. The wizard has an
    "unplug your AirBeam" step (V1 only; skipped on V2).
    **Rewrite spec, wire details and decisions** (all three syncable devices, Mini V1 sends only
    two steps, split lines, binary fixed upload, no averaging, no status change): see

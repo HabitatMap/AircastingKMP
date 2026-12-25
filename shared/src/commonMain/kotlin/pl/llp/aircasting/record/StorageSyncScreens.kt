@@ -152,7 +152,7 @@ private fun Strings.outcome(outcome: SyncOutcome) = when (outcome) {
   SyncOutcome.Discarded -> storageSyncDiscarded
 }
 
-private fun Strings.failure(reason: SyncFailure) = when (reason) {
+internal fun Strings.failure(reason: SyncFailure) = when (reason) {
   SyncFailure.SessionRecording -> storageSyncBusyBody
   SyncFailure.NotConnected -> "$storageSyncNotConnected $storageSyncNothingCleared"
   SyncFailure.NotOnPhone -> "$storageSyncNotOnPhone $storageSyncNothingCleared"
@@ -171,4 +171,4 @@ private fun Strings.label(step: StorageStep) = when (step) {
 }
 
 /** "About N min", never 0: a 20 s sync still reads as 1 min. */
-private fun Duration.wholeMinutesUp(): Int = ((inWholeSeconds + 59) / 60).toInt().coerceAtLeast(1)
+internal fun Duration.wholeMinutesUp(): Int = ((inWholeSeconds + 59) / 60).toInt().coerceAtLeast(1)

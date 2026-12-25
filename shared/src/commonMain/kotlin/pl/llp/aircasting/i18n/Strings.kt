@@ -453,6 +453,13 @@ interface Strings {
   val activeFinishBody: String
   val activeKeepRecording: String
   val activeFinishSession: String
+
+  /** "Finish recording" on a Mini V2 that still holds readings: synced before the session ends. */
+  val activeFinishSyncTitle: String
+  val activeFinishSyncBody: String
+  val activeFinishSyncDone: String
+  val activeFinishSyncRetry: String
+  val activeDiscardAndFinish: String
   val activeFixedSessions: String
   val activeNoFixedTitle: String
   val activeNoFixedBody: String

@@ -112,6 +112,8 @@ private fun ActiveRoute(
     },
     onConfirmFinish = vm::confirmFinish,
     onDismissFinish = vm::dismissFinish,
+    onDiscardAndFinish = vm::discardAndFinish,
+    onCloseFinishSync = vm::closeFinishSync,
     onStartMobileSession = { onStartNewSession(RecordingMethod.AirBeamMobile) },
     onStartFixedSession = { onStartNewSession(RecordingMethod.AirBeamFixed) },
     onStartMicSession = { onStartNewSession(RecordingMethod.PhoneMicrophone) },

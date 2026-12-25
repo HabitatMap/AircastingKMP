@@ -3,8 +3,11 @@ package pl.llp.aircasting.recording
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -58,8 +61,17 @@ class RecordingEngine(
   private val log = Logger.withTag("RecordingEngine")
 
   /** [since]: the start, floored to the whole second a device stamps; anything older isn't ours. */
-  private class Active(val uuid: String, val streamIds: Map<StreamSpec, Long>, val since: Instant) {
-    var firstReadingSaved = false
+  private class Active(
+    val uuid: String,
+    val device: AirBeamDevice,
+    val streamIds: Map<StreamSpec, Long>,
+    val since: Instant,
+    val interval: Duration,
+  ) {
+    /** Null until the first reading is saved. */
+    var newestSaved: Instant? = null
+    /** What it was to replay after the last reconnect; kept once [activeSync] considers that done. */
+    var replay: ActiveSync? = null
   }
 
   /** Readings that arrived with no [active] session to go into; see [logDropped]. */
@@ -68,6 +80,14 @@ class RecordingEngine(
 
   /** The session recording over the link right now; null when there is none. */
   private val active = MutableStateFlow<Active?>(null)
+
+  private val _activeSync = MutableStateFlow<ActiveSync?>(null)
+  /**
+   * The Active sync under way on the link; null without one. The AirBeam announces neither its start nor its
+   * end, so it runs from a reconnect until none of its readings was saved for [ActiveSyncQuiet].
+   */
+  val activeSync: StateFlow<ActiveSync?> = _activeSync.asStateFlow()
+
   /**
    * Every write for the active session goes through here, and checks [active] inside it. So once
    * stop / standalone has cleared it, a save or a status change that was already on its way
@@ -80,6 +100,7 @@ class RecordingEngine(
   suspend fun run(): Unit = coroutineScope {
     launch { saveReadings() }
     launch { trackLocation() }
+    launch { endQuietActiveSync() }
     followLink()
   }
 
@@ -125,7 +146,9 @@ class RecordingEngine(
     )
     sessions.insert(session)
     val streamIds = specs.associateWith { streams.findOrCreate(session.uuid, it.sensorName, it.unitSymbol) }
-    active.value = Active(session.uuid, streamIds, since = Instant.fromEpochSeconds(startTime.epochSeconds))
+    active.value = Active(
+      session.uuid, target.device, streamIds, since = Instant.fromEpochSeconds(startTime.epochSeconds), effectiveInterval,
+    )
     host.start()
     log.i { "Recording ${session.uuid} on ${target.name}" }
     return result
@@ -143,6 +166,7 @@ class RecordingEngine(
   suspend fun finish(uuid: String): Unit = writes.withLock {
     if (active.value?.uuid == uuid) {
       active.value = null
+      _activeSync.value = null
       link.endSession()
       link.disconnect()
       host.stop()
@@ -155,6 +179,7 @@ class RecordingEngine(
   suspend fun goStandalone(uuid: String) = writes.withLock {
     val session = active.value?.takeIf { it.uuid == uuid } ?: return@withLock
     active.value = null
+    _activeSync.value = null
     link.disconnect()
     sessions.updateStatus(session.uuid, SessionStatus.DISCONNECTED)
     host.stop()
@@ -181,9 +206,36 @@ class RecordingEngine(
     val rows = readings.mapNotNull { rowFor(session, it) }
     if (rows.isEmpty()) return
     measurements.insertRecorded(rows)
-    if (!session.firstReadingSaved) {
-      session.firstReadingSaved = true
+    if (session.newestSaved == null) {
       log.i { "${session.uuid}: first reading, ${rows.first().time - session.since} after the start" }
+    }
+    session.newestSaved = maxOf(session.newestSaved ?: session.since, rows.maxOf { it.time })
+    noteReplayed(session, rows)
+  }
+
+  /** After a reconnect: from here on, readings older than now are the AirBeam's stored ones. */
+  private fun expectReplay(session: Active) {
+    if (session.device != AirBeamDevice.Mini.V2) return // the only one that replays
+    val until = Instant.fromEpochSeconds(clock.now().epochSeconds) // whole seconds, as the AirBeam stamps
+    session.replay = ActiveSync(session.uuid, from = session.newestSaved ?: session.since, until, session.interval)
+    _activeSync.value = session.replay
+  }
+
+  private fun noteReplayed(session: Active, rows: List<Measurement>) {
+    val sync = session.replay ?: return
+    val replayed = rows.filter { it.time < sync.until }
+    if (replayed.isEmpty() || link.state.value !is LinkState.Connected) return
+    session.replay = sync.copy(reached = minOf(sync.reached, replayed.minOf { it.time }), saved = sync.saved + replayed.size)
+    _activeSync.value = session.replay
+  }
+
+  private suspend fun endQuietActiveSync() {
+    _activeSync.collectLatest { sync ->
+      if (sync == null) return@collectLatest
+      delay(ActiveSyncQuiet)
+      if (_activeSync.compareAndSet(sync, null)) {
+        log.i { "${sync.uuid}: Active sync quiet, ${sync.saved} readings back to ${sync.reached}, dropped after ${sync.from}" }
+      }
     }
   }
 
@@ -228,10 +280,22 @@ class RecordingEngine(
         is LinkState.Reconnecting, is LinkState.Failed -> SessionStatus.DISCONNECTED
         LinkState.Idle, is LinkState.Connecting -> return@collect
       }
-      writes.withLock { active.value?.let { sessions.updateStatus(it.uuid, status) } }
+      writes.withLock {
+        active.value?.let {
+          // Before the status, which brings back "Finish recording".
+          if (status == SessionStatus.RECORDING) expectReplay(it) else _activeSync.value = null
+          sessions.updateStatus(it.uuid, status)
+        }
+      }
     }
   }
 }
+
+/**
+ * Legacy `AirBeamMiniV2Configurator`: no chunk for this long means the AirBeam has replayed everything. On hardware
+ * (2026-12-24) the first came 1 s after the reconnect and the rest at most 0.3 s apart.
+ */
+private val ActiveSyncQuiet = 3.seconds
 
 /** Keeps one transaction short enough for a stop or a status change to get in between. */
 private const val MaxBatch = 500

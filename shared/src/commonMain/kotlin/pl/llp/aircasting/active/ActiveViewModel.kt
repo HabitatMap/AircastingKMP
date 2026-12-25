@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 import pl.llp.aircasting.domain.ThresholdsRepository
 import pl.llp.aircasting.domain.session.SessionsRefresh
 import pl.llp.aircasting.recording.PhoneMicDeviceId
+import pl.llp.aircasting.recording.FinishingSession
+import pl.llp.aircasting.recording.storage.SyncState
 import kotlin.time.Clock
 
 data class ActiveUiState(
@@ -30,6 +32,8 @@ data class ActiveUiState(
   val refreshing: Boolean = false,
   /** Sections the user folded; stored, so they stay folded after a restart. */
   val collapsed: Set<ActiveSection> = emptySet(),
+  /** What the dialog of a finish that syncs first shows; null = no dialog. */
+  val finishSync: SyncState? = null,
 )
 
 /** The overlays and the indicator, as one combine source: combine's typed overloads stop at five flows. */
@@ -46,6 +50,10 @@ class ActiveViewModel(
   private val finish: suspend (uuid: String) -> Unit,
   /** Takes a session off the link and leaves it open: see [releaseForSync]. */
   private val release: suspend (uuid: String) -> Unit,
+  /** `SessionFinisher`: the session a Mini V2 is still handing over, and its dialog's two ways out. */
+  finishing: StateFlow<FinishingSession>,
+  private val discard: suspend () -> Unit,
+  private val closeSync: () -> Unit,
 ) : ViewModel() {
   /** Chosen chip per session uuid. Kept in memory only; legacy also persists it (SelectedStreams). */
   private val selectedSensors = MutableStateFlow(emptyMap<String, String>())
@@ -82,6 +90,9 @@ class ActiveViewModel(
       refreshing = refreshing,
     )
   }.combine(sections.collapsed) { state, collapsed -> state.copy(collapsed = collapsed) }
+    .combine(finishing) { state, now ->
+      state.copy(mobile = state.mobile.map { if (it.uuid == now.uuid) it.asFinishing() else it }, finishSync = now.sync)
+    }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActiveUiState())
 
 
@@ -116,6 +127,13 @@ class ActiveViewModel(
   fun requestFinish(uuid: String) {
     confirming.value = uuid
   }
+
+  /** The sync dialog's "Discard & finish". */
+  fun discardAndFinish() {
+    viewModelScope.launch { discard() }
+  }
+
+  fun closeFinishSync() = closeSync()
 
   fun dismissFinish() {
     confirming.value = null

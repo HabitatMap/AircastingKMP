@@ -79,6 +79,8 @@ fun ActiveScreen(
   onFinishAndSync: (uuid: String) -> Unit,
   onConfirmFinish: () -> Unit,
   onDismissFinish: () -> Unit,
+  onDiscardAndFinish: () -> Unit,
+  onCloseFinishSync: () -> Unit,
   onStartMobileSession: () -> Unit,
   onStartFixedSession: () -> Unit,
   onStartMicSession: () -> Unit,
@@ -183,6 +185,7 @@ fun ActiveScreen(
   state.confirmingFinish?.let { card ->
     FinishDialog(card.name, onConfirm = onConfirmFinish, onDismiss = onDismissFinish)
   }
+  state.finishSync?.let { FinishSyncDialog(it, onDiscard = onDiscardAndFinish, onClose = onCloseFinishSync) }
   state.actions?.let { card ->
     ActiveActionsSheet(
       card,
@@ -275,7 +278,7 @@ private fun SessionCard(
 
       CardState.Offline -> Waiting(strings.activeWifiLostTitle, strings.activeWifiLostBody)
     }
-    Footer(card.state, onFinish, onFinishAndSync, onSeeDetails)
+    Footer(card.state, !card.finishing, onFinish, onFinishAndSync, onSeeDetails)
   }
 }
 
@@ -460,7 +463,13 @@ private fun EmptySectionCard(title: String, body: String, action: String, onActi
 }
 
 @Composable
-private fun Footer(state: CardState, onFinish: () -> Unit, onFinishAndSync: () -> Unit, onSeeDetails: () -> Unit) {
+private fun Footer(
+  state: CardState,
+  canFinish: Boolean,
+  onFinish: () -> Unit,
+  onFinishAndSync: () -> Unit,
+  onSeeDetails: () -> Unit,
+) {
   val strings = LocalStrings.current
   val colors = MaterialTheme.colorScheme
   Column(
@@ -493,7 +502,8 @@ private fun Footer(state: CardState, onFinish: () -> Unit, onFinishAndSync: () -
           colors.error,
           colors.error,
           Modifier.weight(1f),
-          Res.drawable.ic_stop_circle
+          Res.drawable.ic_stop_circle,
+          enabled = canFinish,
         )
         CardButton(
           strings.activeSeeDetails,

@@ -3,6 +3,7 @@ package pl.llp.aircasting.bluetooth
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import pl.llp.aircasting.bluetooth.storage.StorageEvent
 import pl.llp.aircasting.bluetooth.v2_firmware_specific.DeviceReportedState
+import kotlin.time.Duration
 
 /** The link as the recording side sees it: tests set its answers and push its state. */
 class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) : AirBeamLink {
@@ -67,6 +69,8 @@ class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) 
 
   /** What the next [downloadStorage] emits. */
   var storage: List<StorageEvent> = listOf(StorageEvent.Finished)
+  /** How long [downloadStorage] takes before its last event. */
+  var storageTakes = Duration.ZERO
   /** [downloadStorage] emits nothing and never ends. */
   var hangs = false
   var downloads = 0
@@ -75,7 +79,9 @@ class FakeAirBeamLink(var configureResult: ConfigResult = ConfigResult.Success) 
   override fun downloadStorage(): Flow<StorageEvent> = flow {
     downloads++
     if (hangs) awaitCancellation()
-    storage.forEach { emit(it) }
+    storage.dropLast(1).forEach { emit(it) }
+    delay(storageTakes)
+    emit(storage.last())
   }
 
   var discardResult = true

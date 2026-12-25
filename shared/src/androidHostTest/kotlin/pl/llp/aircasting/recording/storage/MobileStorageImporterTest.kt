@@ -124,6 +124,18 @@ class MobileStorageImporterTest {
     assertEquals(phone, stored(pm25).single().location)
   }
 
+  /** Its live and stored readings share the AirBeam's clock, and it replays the newest first. */
+  @Test
+  fun `a mini v2 reading older than the newest stored one is imported and a repeated one is not`() = runTest {
+    val pm25 = seedSession()
+    measurements.insertRecorded(listOf(Measurement(pm25, instant, 1.0, phone)))
+    val importer = importer()
+    fun at(time: Instant) = listOf(SensorReading("AirBeam3-PM2.5", "µg/m³", 9.0, time))
+
+    assertEquals(1, importer.import(uuid, at(instant - 60.seconds)))
+    assertEquals(0, importer.import(uuid, at(instant)))
+  }
+
   @Test
   fun a_mini_v2_reading_keeps_its_own_time() = runTest {
     val pm25 = seedSession()

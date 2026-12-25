@@ -223,6 +223,11 @@ Rewrite: `recording/storage/MobileStorageImporter` (P3), one instance per sync.
   once when the sync first reaches the session. Why the filter and not just `(stream, time)`
   dedup: the live readings got the phone's clock, the stored ones the AirBeam's, so the same
   moment can land a second or two apart — without the filter the overlap would be stored twice.
+  **V1 only** (*2026-12-24*). A Mini V2 stamps live and stored readings with the same clock, so
+  `(stream, time)` dedups them, and it replays the **newest first**: after a partial Active sync the filter
+  would drop everything older.
+  Legacy dropped the filter for the V2 too (`a76d43451`). For V1 it means a storage sync doesn't fill gaps between
+  live readings: intentional (*confirmed 2026-12-25*).
 - Session `RECORDING` / `FINISHED` → skip.
 - Session unknown → see decision 3. *P3 skips it (logged); creating it is still open* — it
   would also need the server-side create the upload loop does for recorded sessions.
